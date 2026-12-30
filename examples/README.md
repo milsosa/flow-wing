@@ -6,6 +6,7 @@ They run offline, with no build step, on Node 22.18 or later:
 npm install
 node examples/signup.ts
 node examples/checkout.ts
+node examples/hold-trip.ts
 node examples/orders/demo.ts
 node examples/durable/demo.ts
 ```
@@ -13,6 +14,8 @@ node examples/durable/demo.ts
 - [signup.ts](signup.ts): piping, nested flows, `all`, `each`, `attempt`, shared context and cancelling.
 - [checkout.ts](checkout.ts): everything together, with branches, conditional retries and matching on failures through
   [ts-pattern](https://github.com/gvergnaud/ts-pattern). The [README](../README.md#all-of-it-together) has a diagram of it.
+- [hold-trip.ts](hold-trip.ts): a flow in a web request. It asks several services at once, leaves out the slow ones, holds a
+  flight and a hotel together, and stops when the customer closes the page.
 - [orders/](orders/order.ts): closer to production. See below.
 - [durable/](durable/durable.ts): a prototype of flows that carry on after a crash. See [below](#durable-flows).
 

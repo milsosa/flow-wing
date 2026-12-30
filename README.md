@@ -2,23 +2,41 @@
 
 > Small, typed, pipeable flows on top of async/await
 
-A **step** is any function. A **flow** is an async function made of steps, so a flow can be a step of another flow.
-That is the whole model. There are no dependencies.
+A web shop holds a flight and a hotel while the customer waits. A slow airline must not keep them waiting, and nothing may
+stay held if the hotel is full or the customer closes the page:
 
 ```ts
-import { all, flow } from 'flow-wing';
+import { all, attempt, each, flow, retry, timeout } from 'flow-wing';
 
-const signup = flow<string, { db: Db }>('signup')
-  .pipe(parseEmail)
-  .pipe('create user', (email, { context }) => context.db.createUser(email))
-  .pipe(all({ user: (user) => user, plan: loadPlan, friends: loadFriends }));
+const findFlight = flow<string>('findFlight')
+  .pipe(listAirlines)
+  .pipe(each(attempt(timeout(askAirline, 200)))) // too slow? leave it out
+  .pipe('cheapest', pickCheapest);
 
-const { user, plan, friends } = await signup('milton@example.com', { context: { db } });
+const findHotel = retry(timeout(askHotels, 200), { attempts: 2 });
+
+const holdOffer = flow<Offer>('holdOffer').tap(hold, { undo: release });
+
+const holdTrip = flow<string>('holdTrip')
+  .pipe('find', all({ flight: findFlight, hotel: findHotel }))
+  .pipe('choose', ({ flight, hotel }) => [flight, hotel])
+  .tap('hold', each(holdOffer)); // one can't be held? release the other
+
+const offers = await holdTrip('Lisbon', { signal }); // aborted when the customer leaves
 ```
+
+This is what it does when the hotel is full, with each line of code above the calls it makes:
+
+![The flight and the hotel are searched at once. Then both are held, the hotel turns out to be full, and the flight is released](docs/hold-trip.svg)
+
+Run it with a real web server: [examples/hold-trip.ts](examples/hold-trip.ts).
+
+A **step** is any function, such as `askHotels`. A **flow** is an async function made of steps, so a flow can be a step of
+another flow. That is the whole model. There are no dependencies.
 
 What you get over plain `await`:
 
-- **Errors that say where.** `signup > all > plan: connection refused`, with the original error as `cause`.
+- **Errors that say where.** `holdTrip > hold > [1] > hold: the hotel is full`, with the original error as `cause`.
 - **Cancelling that works.** A cancelled flow rejects at once, one `AbortSignal` goes to every step, and a failure in
   `all` or `each` aborts the siblings.
 - **Rollback.** Say how to undo a step, and the flow does it when a later one fails.
@@ -42,6 +60,14 @@ It needs Node 22.12 or later.
 
 `flow<Input, Context>(name)` starts an empty flow, and `.pipe(step)` adds a step that gets the previous output. It returns a
 new flow and leaves the old one alone, so you can branch from a common start.
+
+```ts
+const signup = flow<string, { db: Db }>('signup')
+  .pipe(parseEmail)
+  .pipe('create user', (email, { context }) => context.db.createUser(email));
+
+const user = await signup('milton@example.com', { context: { db } });
+```
 
 ![Three steps, one after the other: each one gets the answer of the one before it](docs/motion/pipe.svg)
 

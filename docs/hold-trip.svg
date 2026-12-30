@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-20 -16 680 522" width="680" height="522" role="img" aria-label="The hotel is full, so the flight is released" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif"><rect class="card" x="-20" y="-16" width="680" height="522" rx="12" fill="#fff"/>
+<style>@keyframes hb0{0%,0%{transform:scaleX(0)}8%,100%{transform:scaleX(1)}}.hb0{animation:hb0 8.33s linear infinite;transform-origin:130px 0}@keyframes hb1{0%,8%{opacity:0}9.5%,100%{opacity:1}}.hb1{animation:hb1 8.33s linear infinite}@keyframes hb2{0%,8%{opacity:0}9.5%,100%{opacity:1}}.hb2{animation:hb2 8.33s linear infinite}@keyframes hb3{0%,0%{transform:scaleX(0)}6%,100%{transform:scaleX(1)}}.hb3{animation:hb3 8.33s linear infinite;transform-origin:130px 0}@keyframes hb4{0%,6%{opacity:0}7.5%,100%{opacity:1}}.hb4{animation:hb4 8.33s linear infinite}@keyframes hb5{0%,6%{opacity:0}7.5%,100%{opacity:1}}.hb5{animation:hb5 8.33s linear infinite}@keyframes hb6{0%,0%{transform:scaleX(0)}10%,100%{transform:scaleX(1)}}.hb6{animation:hb6 8.33s linear infinite;transform-origin:130px 0}@keyframes hb7{0%,10%{opacity:0}11.5%,100%{opacity:1}}.hb7{animation:hb7 8.33s linear infinite}@keyframes hb8{0%,10%{opacity:0}11.5%,100%{opacity:1}}.hb8{animation:hb8 8.33s linear infinite}@keyframes hb9{0%,0%{transform:scaleX(0)}40%,100%{transform:scaleX(1)}}.hb9{animation:hb9 8.33s linear infinite;transform-origin:130px 0}@keyframes hb10{0%,40%{opacity:0}41.5%,100%{opacity:1}}.hb10{animation:hb10 8.33s linear infinite}@keyframes hb11{0%,40%{opacity:0}41.5%,100%{opacity:1}}.hb11{animation:hb11 8.33s linear infinite}@keyframes hb12{0%,40%{transform:scaleX(0)}44%,100%{transform:scaleX(1)}}.hb12{animation:hb12 8.33s linear infinite;transform-origin:398.57px 0}@keyframes hb13{0%,44%{opacity:0}45.5%,100%{opacity:1}}.hb13{animation:hb13 8.33s linear infinite}@keyframes hb14{0%,40%{transform:scaleX(0)}60%,100%{transform:scaleX(1)}}.hb14{animation:hb14 8.33s linear infinite;transform-origin:398.57px 0}@keyframes hb15{0%,60%{opacity:0}61.5%,100%{opacity:1}}.hb15{animation:hb15 8.33s linear infinite}@keyframes hb16{0%,60%{opacity:0}61.5%,100%{opacity:1}}.hb16{animation:hb16 8.33s linear infinite}@keyframes hb17{0%,60%{transform:scaleX(0)}65%,100%{transform:scaleX(1)}}.hb17{animation:hb17 8.33s linear infinite;transform-origin:532.86px 0}@keyframes hb18{0%,65%{opacity:0}66.5%,100%{opacity:1}}.hb18{animation:hb18 8.33s linear infinite}@keyframes hb19{0%,65%{transform:scaleX(0)}70%,100%{transform:scaleX(1)}}.hb19{animation:hb19 8.33s linear infinite;transform-origin:566.43px 0}@keyframes hb20{0%,70%{opacity:0}71.5%,100%{opacity:1}}.hb20{animation:hb20 8.33s linear infinite}@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style>
+<text x="0" y="15" fill="#111827" font-size="14" font-weight="600">The hotel is full, so the flight is released</text>
+<text x="0" y="88" fill="#374151" font-size="12" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" xml:space="preserve">await holdTrip(city, { signal: page.signal })</text>
+<text x="0" y="116" fill="#374151" font-size="12" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" xml:space="preserve">.pipe('find', all({ flight: findFlight, hotel: findHotel }))</text>
+<text x="640" y="116" fill="#6b7280" font-size="12" text-anchor="end">at once</text>
+<text x="16" y="138" fill="#6b7280" font-size="12" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" xml:space="preserve">findFlight: each(attempt(timeout(askAirline, 200)))</text>
+<text x="640" y="138" fill="#6b7280" font-size="12" text-anchor="end">at once</text>
+<path d="M130 164H600" stroke="#e5e7eb"/><text x="32" y="168" fill="#374151" font-size="13">Air One</text>
+<path d="M130 196H600" stroke="#e5e7eb"/><text x="32" y="200" fill="#374151" font-size="13">Fly Two</text>
+<path d="M130 228H600" stroke="#e5e7eb"/><text x="32" y="232" fill="#374151" font-size="13">Sky Three</text>
+<text x="16" y="266" fill="#6b7280" font-size="12" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" xml:space="preserve">findHotel: retry(timeout(askHotels, 200), { attempts: 2 })</text>
+<path d="M130 292H600" stroke="#e5e7eb"/><text x="32" y="296" fill="#374151" font-size="13">hotels</text>
+<text x="0" y="326" fill="#374151" font-size="12" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" xml:space="preserve">.pipe('choose', ({ flight, hotel }) =&gt; [flight, hotel])</text>
+<text x="640" y="326" fill="#6b7280" font-size="12" text-anchor="end">then</text>
+<text x="0" y="354" fill="#374151" font-size="12" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" xml:space="preserve">.tap('hold', each(holdOffer))</text>
+<text x="640" y="354" fill="#6b7280" font-size="12" text-anchor="end">then, at once</text>
+<text x="16" y="376" fill="#6b7280" font-size="12" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" xml:space="preserve">holdOffer: .tap(hold, { undo: release })</text>
+<path d="M130 402H600" stroke="#e5e7eb"/><text x="32" y="406" fill="#374151" font-size="13">hold flight</text>
+<path d="M130 434H600" stroke="#e5e7eb"/><text x="32" y="438" fill="#374151" font-size="13">hold hotel</text>
+<text x="0" y="44" fill="#6b7280" font-size="12">code and calls</text>
+<text x="130" y="44" fill="#6b7280" font-size="12" text-anchor="middle">0</text>
+<path d="M130 48V52" stroke="#6b7280"/>
+<text x="197.14" y="44" fill="#6b7280" font-size="12" text-anchor="middle">50 ms</text>
+<path d="M197.14 48V52" stroke="#6b7280"/>
+<text x="264.29" y="44" fill="#6b7280" font-size="12" text-anchor="middle">100 ms</text>
+<path d="M264.29 48V52" stroke="#6b7280"/>
+<text x="331.43" y="44" fill="#6b7280" font-size="12" text-anchor="middle">150 ms</text>
+<path d="M331.43 48V52" stroke="#6b7280"/>
+<text x="398.57" y="44" fill="#6b7280" font-size="12" text-anchor="middle">200 ms</text>
+<path d="M398.57 48V52" stroke="#6b7280"/>
+<text x="465.71" y="44" fill="#6b7280" font-size="12" text-anchor="middle">250 ms</text>
+<path d="M465.71 48V52" stroke="#6b7280"/>
+<text x="532.86" y="44" fill="#6b7280" font-size="12" text-anchor="middle">300 ms</text>
+<path d="M532.86 48V52" stroke="#6b7280"/>
+<path d="M600 48V52" stroke="#6b7280"/>
+<path d="M130 52H632m-5 -4l5 4l-5 4" stroke="#6b7280" fill="none"/><text x="640" y="44" fill="#6b7280" font-size="12" text-anchor="end">time</text>
+<rect class="hb0" x="130" y="291" width="53.71" height="2" fill="#1d4ed8"/>
+<circle class="hb1" cx="183.71" cy="292" r="6" fill="#1d4ed8"/>
+<text class="hb2" x="183.71" y="283" fill="#1d4ed8" font-size="11" text-anchor="middle">200</text>
+<rect class="hb3" x="130" y="163" width="40.29" height="2" fill="#1d4ed8"/>
+<circle class="hb4" cx="170.29" cy="164" r="6" fill="#1d4ed8"/>
+<text class="hb5" x="170.29" y="155" fill="#1d4ed8" font-size="11" text-anchor="middle">180</text>
+<rect class="hb6" x="130" y="195" width="67.14" height="2" fill="#1d4ed8"/>
+<circle class="hb7" cx="197.14" cy="196" r="6" fill="#1d4ed8"/>
+<text class="hb8" x="197.14" y="187" fill="#1d4ed8" font-size="11" text-anchor="middle">120</text>
+<rect class="hb9" x="130" y="227" width="268.57" height="2" fill="#1d4ed8"/>
+<path class="hb10" d="M393.57 223l10 10m0 -10l-10 10" stroke="#dc2626" stroke-width="2" fill="none"/>
+<text class="hb11" x="398.57" y="245" fill="#dc2626" font-size="11" text-anchor="middle" stroke="#fff" stroke-width="4" paint-order="stroke">timed out</text>
+<rect class="hb12" x="398.57" y="401" width="26.86" height="2" fill="#1d4ed8"/>
+<circle class="hb13" cx="425.43" cy="402" r="6" fill="#1d4ed8"/>
+<rect class="hb14" x="398.57" y="433" width="134.29" height="2" fill="#1d4ed8"/>
+<path class="hb15" d="M527.86 429l10 10m0 -10l-10 10" stroke="#dc2626" stroke-width="2" fill="none"/>
+<text class="hb16" x="532.86" y="451" fill="#dc2626" font-size="11" text-anchor="middle" stroke="#fff" stroke-width="4" paint-order="stroke">full</text>
+<rect class="hb17" x="532.86" y="433" width="33.57" height="2" fill="#d97706"/>
+<circle class="hb18" cx="566.43" cy="434" r="6" fill="#d97706"/>
+<rect class="hb19" x="566.43" y="401" width="33.57" height="2" fill="#d97706"/>
+<circle class="hb20" cx="600" cy="402" r="6" fill="#d97706"/>
+<circle cx="130" cy="478" r="5" fill="#1d4ed8"/>
+<text x="141" y="482" fill="#6b7280" font-size="12">done</text>
+<path d="M196 474l8 8m0 -8l-8 8" stroke="#dc2626" stroke-width="2"/>
+<text x="211" y="482" fill="#6b7280" font-size="12">failed</text>
+<circle cx="270" cy="478" r="5" fill="#d97706"/>
+<text x="281" y="482" fill="#6b7280" font-size="12">undone</text>
+</svg>
