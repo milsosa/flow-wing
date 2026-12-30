@@ -1,4 +1,5 @@
 import { toFlowError } from '../errors.ts';
+import { markHandled } from '../internal/handled.ts';
 import type { Settled } from '../types/options.ts';
 import type { Step } from '../types/step.ts';
 import { wrap } from './wrap.ts';
@@ -15,7 +16,9 @@ export function settle<In, Out, Context>(
       return { ok: true, value: await call() };
     } catch (error) {
       if (scope.signal.aborted) throw error;
-      return { ok: false, error: toFlowError(error, scope.path) };
+      const failed = { ok: false, error: toFlowError(error, scope.path) } as const;
+      markHandled(failed, failed.error, scope.path);
+      return failed;
     }
   });
 }

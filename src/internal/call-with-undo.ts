@@ -17,7 +17,7 @@ export async function callWithUndo<In, Out, Context>(
   scope[undoList]?.push(() => {
     // Undoing has to work after the run was cancelled, so it gets a signal of its own.
     const undoScope = createScope({ ...scope, signal: new AbortController().signal, [undoList]: [] });
-    return callStep((_, stepScope) => undo(input, { ...stepScope, output }), input, undoScope, `undo ${label}`);
+    return callStep((_, stepScope) => undo(input, { ...stepScope, output }), input, undoScope, `undo ${label}`, 'undo');
   });
   // This undo covers the whole step, so the undos of the steps inside it are not needed once it's done.
   output = await callStep(step, input, createScope({ ...scope, [undoList]: [] }), label);

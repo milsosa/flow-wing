@@ -1,4 +1,5 @@
 import type { undoList, UndoList } from '../internal/undo.ts';
+import type { Hooks } from './hooks.ts';
 
 /** Any function, sync or async, that takes an input. Flows are steps too. */
 export type Step<In, Out, Context = unknown> = (input: In, scope: Scope<Context>) => Out;
@@ -14,6 +15,8 @@ export interface Scope<Context = unknown> {
   readonly signal: AbortSignal;
   /** Where this step sits, from the outermost flow inwards. */
   readonly path: readonly string[];
+  /** Told about every step, given by the caller. One, or several. */
+  readonly hooks?: Hooks | readonly Hooks[] | undefined;
   /**
    * Calls another step from inside this one, keeping the context, signal and path.
    * @example flow<User>().pipe((user, { run }) => run(user.isPro ? proSetup : freeSetup, user))
