@@ -136,7 +136,7 @@ known as a saga.
 - An undo that fails doesn't stop the others. The error lists it in `undoErrors`: that work is still there, so tell someone.
 - A flow inside another one is undone too if the outer one fails later, unless you give it an `undo` of its own.
 - If a step fails and you catch that, so the flow carries on, what had finished inside the step is still undone.
-- The list of undos is in memory. It doesn't survive a crash of the process.
+- The list of undos is in memory. It doesn't survive a crash of the process, unless the run is [durable](#engines-decide-how-steps-run).
 
 `undo` is for failures. To clean up in any case, such as closing a file or releasing a lock, use JavaScript's own `await
 using` in a step, and `run` the steps that need it:
@@ -348,7 +348,8 @@ A run has one engine at most, so you never have to work out in which order sever
 A cancelled run waits for its engine, which may still have to save what a step did, or say that it was done before. An
 engine that can stop earlier can listen to `step.signal`.
 
-This is enough to build **durable flows**, which carry on after a crash.
+This is enough to build **durable flows**, which carry on after a crash. [examples/durable](examples/README.md#durable-flows)
+is a prototype that saves every answer, with adapters for memory and SQLite. It isn't part of the package.
 
 ## Development
 
