@@ -2,7 +2,7 @@ import { builtIn, callStep, createRun, FlowError, rollBack, undoList } from './r
 import type { Run, Step, UndoList } from './run.ts';
 
 /** What the caller passes to a flow. A flow that declares a context requires it. */
-export type RunOptions<Context> = Partial<Pick<Run, 'signal' | 'path' | 'middleware'>> & { readonly context: Context };
+export type RunOptions<Context> = Partial<Pick<Run, 'signal' | 'path' | 'hooks'>> & { readonly context: Context };
 
 type RunArgs<Context> = unknown extends Context
   ? [options?: Partial<RunOptions<Context>>]
@@ -17,7 +17,7 @@ export interface StepOptions<In, Out, Context> {
   readonly undo?: (input: In, run: Run<Context> & { readonly output: Out | undefined }) => unknown;
 }
 
-/** An async function that can be extended with `.pipe()`. */
+/** An async function that can be extended with `.pipe()` and `.do()`. */
 export interface Flow<In, Out, Context = unknown> {
   (input: In, ...args: RunArgs<Context>): Promise<Out>;
 
@@ -35,6 +35,20 @@ export interface Flow<In, Out, Context = unknown> {
     step: Step<Out, Next, Context>,
     options?: StepOptions<Out, Awaited<Next>, Context>,
   ): Flow<In, Awaited<Next>, Context>;
+
+  /**
+   * Like `.pipe()`, but the next step gets the same input as this one. For steps whose output doesn't matter.
+   * @example flow<Order>('order').do(reserveStock).do(chargeCard).pipe(ship) // each one gets the order
+   */
+  do<Ignored>(
+    step: Step<Out, Ignored, Context>,
+    options?: StepOptions<Out, Awaited<Ignored>, Context>,
+  ): Flow<In, Out, Context>;
+  do<Ignored>(
+    name: string,
+    step: Step<Out, Ignored, Context>,
+    options?: StepOptions<Out, Awaited<Ignored>, Context>,
+  ): Flow<In, Out, Context>;
 }
 
 type AnyStep = Step<unknown, unknown>;
@@ -44,20 +58,25 @@ type AnyRunOptions = Partial<Run>;
 interface NamedStep extends AnyOptions {
   readonly label: string;
   readonly step: AnyStep;
+  /** Whether the next step gets this step's output, or the same input. */
+  readonly passOn: 'output' | 'input';
 }
 
 function build(name: string, steps: readonly NamedStep[]): Flow<unknown, unknown> {
   const execute = async (input: unknown, options: AnyRunOptions = {}): Promise<unknown> => {
-    const { context, signal = new AbortController().signal, path, middleware, [undoList]: parentUndos } = options;
+    const { context, signal = new AbortController().signal, path, hooks, [undoList]: parentUndos } = options;
     const undos: UndoList = [];
-    const run = createRun({ context, signal, path: path ?? [], middleware, [undoList]: undos });
+    const run = createRun({ context, signal, path: path ?? [], hooks, [undoList]: undos });
 
     try {
-      // Started by a caller, not by another flow: run as a step, so that middleware sees the whole flow.
+      // Started by a caller, not by another flow: run as a step, so that the hooks see the whole flow.
       if (!path) return await callStep(self, input, run);
 
       let value = input;
-      for (const { label, step, undo } of steps) value = await callWithUndo(step, value, run, label, undo);
+      for (const { label, step, undo, passOn } of steps) {
+        const output = await callWithUndo(step, value, run, label, undo);
+        if (passOn === 'output') value = output;
+      }
       // The flow around this one can still fail, and then has to undo these steps too.
       parentUndos?.push(...undos);
       return value;
@@ -66,17 +85,20 @@ function build(name: string, steps: readonly NamedStep[]): Flow<unknown, unknown
     }
   };
 
-  const pipe = (
-    ...args: [step: AnyStep, options?: AnyOptions] | [name: string, step: AnyStep, options?: AnyOptions]
-  ) => {
-    const [label, step, options] =
-      typeof args[0] === 'string'
-        ? (args as [string, AnyStep, AnyOptions?])
-        : ([args[0].name || `step ${steps.length + 1}`, ...args] as [string, AnyStep, AnyOptions?]);
-    return build(name, [...steps, { ...options, label, step }]);
-  };
+  const add =
+    (passOn: NamedStep['passOn']) =>
+    (...args: [step: AnyStep, options?: AnyOptions] | [name: string, step: AnyStep, options?: AnyOptions]) => {
+      const [label, step, options] =
+        typeof args[0] === 'string'
+          ? (args as [string, AnyStep, AnyOptions?])
+          : ([args[0].name || `step ${steps.length + 1}`, ...args] as [string, AnyStep, AnyOptions?]);
+      return build(name, [...steps, { ...options, label, step, passOn }]);
+    };
 
-  const self = Object.assign(builtIn(name, execute), { pipe }) as Flow<unknown, unknown>;
+  const self = Object.assign(builtIn(name, execute), { pipe: add('output'), do: add('input') }) as Flow<
+    unknown,
+    unknown
+  >;
   return self;
 }
 

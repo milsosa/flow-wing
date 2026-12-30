@@ -1,128 +1,85 @@
 // A production-style order: every call can fail, hang, answer too late, or be cut off by a crash.
 // test/orders runs it through every one of those failures, alone and in pairs.
-import { flow, FlowError, retry, timeout } from '../../src/index.ts';
-import type { Run, Step } from '../../src/index.ts';
+import { flow, retry, timeout } from '../../src/index.ts';
+import type { FlowError, Run, Step } from '../../src/index.ts';
 import { Refused } from './services.ts';
 import type { Order, Outcome, Services } from './services.ts';
 
 /** One second per try, three tries, and random waits so that clients don't all retry at the same moment. */
-const safely = <In, Out>(step: Step<In, Out, Services>) =>
+const safely = <In, Out, Context>(step: Step<In, Out, Context>) =>
   retry(timeout(step, 1000), {
     attempts: 3,
     delay: (failures) => Math.random() * 100 * 2 ** failures,
     when: ({ cause }) => !(cause instanceof Refused), // "card declined" won't change by asking again
   });
 
-const steps = flow<Order, Services>('steps')
-  .pipe(
-    'start',
-    safely(async (order, { context }) => {
-      await context.orders.start(order.id); // refused if an earlier run began to cancel this order
-      return order;
-    }),
-  )
-  .pipe(
-    'reserve',
-    safely(async (order, { context }) => {
-      await context.stock.reserve(order.id);
-      return order;
-    }),
-  )
-  .pipe(
-    'charge',
-    safely(async (order, { context }) => {
-      await context.bank.charge(order.id);
-      return order;
-    }),
-  )
-  .pipe(
-    'ship',
-    safely((order, { context }) => context.courier.ship(order.id)),
-  );
+type Call = Run<Services>;
+const startOrder = ({ id }: Order, { context }: Call) => context.orders.start(id);
+const reserveStock = ({ id }: Order, { context }: Call) => context.stock.reserve(id);
+const chargeCard = ({ id }: Order, { context }: Call) => context.bank.charge(id);
+const shipParcel = ({ id }: Order, { context }: Call) => context.courier.ship(id);
+
+const cancelOrder = ({ id }: Order, { context }: Call) => context.orders.cancel(id);
+const cancelParcel = ({ id }: Order, { context }: Call) => context.courier.cancel(id);
+const refundCard = ({ id }: Order, { context }: Call) => context.bank.refund(id);
+const releaseStock = ({ id }: Order, { context }: Call) => context.stock.release(id);
+
+/** `startOrder` is refused if an earlier run began to cancel this order. */
+const place = flow<Order, Services>('place')
+  .do(safely(startOrder))
+  .do(safely(reserveStock))
+  .do(safely(chargeCard))
+  .pipe(safely(shipParcel));
 
 /**
- * First it records that the order is cancelled, so that no later run starts it again while a slow cancellation is still on
- * its way. Then it undoes the newest step first, and stops where it fails: no refund for a parcel that was sent.
+ * `cancelOrder` records that the order is cancelled, so that no later run starts it again while a slow cancellation is
+ * still on its way. The rest undoes the newest step first, and stops where it fails: no refund for a parcel that was sent.
  */
-const cancelOrder = flow<Order, Services>('cancelOrder')
-  .pipe(
-    'cancel order',
-    safely(async (order, { context }) => {
-      await context.orders.cancel(order.id);
-      return order;
-    }),
-  )
-  .pipe(
-    'cancel parcel',
-    safely(async (order, { context }) => {
-      await context.courier.cancel(order.id);
-      return order;
-    }),
-  )
-  .pipe(
-    'refund',
-    safely(async (order, { context }) => {
-      await context.bank.refund(order.id);
-      return order;
-    }),
-  )
-  .pipe(
-    'release',
-    safely((order, { context }) => context.stock.release(order.id)),
-  );
+const cancel = flow<Order, Services>('cancel')
+  .do(safely(cancelOrder))
+  .do(safely(cancelParcel))
+  .do(safely(refundCard))
+  .do(safely(releaseStock));
 
 /**
  * One undo for all the steps, instead of one beside each step. Undos beside the steps only cover this run, but an
  * earlier run may have charged the card and crashed. Cancelling what never happened is harmless.
  */
-export const placeOrder = flow<Order, Services>('placeOrder').pipe('steps', steps, { undo: cancelOrder });
+const placeOrder = flow<Order, Services>('placeOrder').pipe(place, { undo: cancel });
 
 /**
  * Turns success or failure into the one outcome of this order. It starts a run of its own, so an order that is placed
  * stays placed if saving or publishing fails later.
  */
-async function decide(order: Order, { context, path, middleware }: Run<Services>): Promise<Outcome> {
+async function decide(order: Order, { context, path, hooks }: Call): Promise<Outcome> {
+  const orderId = order.id;
   try {
-    return {
-      type: 'OrderShipped',
-      orderId: order.id,
-      tracking: await placeOrder(order, { context, path, middleware }),
-    };
+    return { type: 'OrderShipped', orderId, tracking: await placeOrder(order, { context, path, hooks }) };
   } catch (error) {
-    if (!(error instanceof FlowError)) throw error;
-    const failed = { orderId: order.id, reason: error.message };
-    if (error.undoErrors.length === 0) return { type: 'OrderRejected', ...failed };
-    if (error.undoErrors.some(({ cause }) => cause instanceof Refused))
-      return { type: 'OrderNeedsAttention', ...failed };
+    const { message: reason, undoErrors } = error as FlowError;
+    if (undoErrors.length === 0) return { type: 'OrderRejected', orderId, reason };
+    if (undoErrors.some(({ cause }) => cause instanceof Refused))
+      return { type: 'OrderNeedsAttention', orderId, reason };
     throw error; // Couldn't cancel it for now, so try again when the message is delivered again.
   }
 }
+
+const claim = async (order: Order, { context }: Run<Worker>) => ({
+  order,
+  saved: await context.orders.claim(order.id, context.worker),
+});
+const save = (outcome: Outcome, { context }: Run<Worker>) => context.orders.save(outcome, context.worker);
+const publish = (outcome: Outcome, { context }: Run<Worker>) => context.events.publish(outcome);
+
+/** The services, and a name for whoever handles this delivery of the message. */
+type Worker = Services & { readonly worker: string };
 
 /**
  * Handles one message. If it rejects, or the process dies, the broker delivers the message again.
  * That is safe at any point: every call can be repeated, and the outcome is saved before it is published.
  */
-export const onOrderPlaced = flow<{ order: Order; worker: string }, Services>('onOrderPlaced')
-  .pipe(
-    'claim',
-    safely(async ({ order, worker }, { context }) => ({
-      order,
-      worker,
-      saved: await context.orders.claim(order.id, worker),
-    })),
-  )
-  .pipe('decide', async ({ order, worker, saved }, run) => ({
-    worker,
-    outcome: saved ?? (await decide(order, run)),
-  }))
-  .pipe(
-    'save',
-    safely(async ({ outcome, worker }, { context }) => {
-      await context.orders.save(outcome, worker);
-      return outcome;
-    }),
-  )
-  .pipe(
-    'publish',
-    safely((outcome, { context }) => context.events.publish(outcome)),
-  );
+export const onOrderPlaced = flow<Order, Worker>('onOrderPlaced')
+  .pipe(safely(claim))
+  .pipe('decide', ({ order, saved }, run) => saved ?? decide(order, run))
+  .do(safely(save))
+  .do(safely(publish));

@@ -167,7 +167,7 @@ async function simulate({ faults, duplicate = false, lateBy = 15_000 }: Scenario
         crash = () => reject(new Error('crashed'));
       });
       const context = connect(() => crash());
-      const handled = onOrderPlaced({ order: { id: '42' }, worker: `${copy}${delivery}` }, { context });
+      const handled = onOrderPlaced({ id: '42' }, { context: { ...context, worker: `${copy}${delivery}` } });
       try {
         return await Promise.race([handled, crashed]);
       } catch {

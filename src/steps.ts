@@ -1,6 +1,9 @@
 import { builtIn, callStep, createRun, FlowError } from './run.ts';
 import type { Run, Step } from './run.ts';
 
+// `attempt`, `retry` and `timeout` change how a step runs, but aren't steps of their own. They take the step's name and run it
+// without a label, so paths and hooks only show the step.
+
 export interface Concurrency {
   /** How many steps may run at once. Unlimited by default. */
   readonly concurrency?: number;
@@ -52,9 +55,9 @@ export function each<Item, Out, Context>(
 export function attempt<In, Out, Context>(
   step: Step<In, Out, Context>,
 ): Step<In, Promise<Attempt<Awaited<Out>>>, Context> {
-  return builtIn('attempt', async (input, run) => {
+  return builtIn(step.name, async (input, run) => {
     try {
-      return { ok: true, value: await run.to(step)(input) };
+      return { ok: true, value: await callStep(step, input, run, '') };
     } catch (error) {
       if (run.signal.aborted) throw error;
       return { ok: false, error: error as FlowError };
@@ -82,7 +85,7 @@ export function retry<In, Out, Context>(
   assertPositiveInteger('attempts', attempts);
   const tryOnce = attempt(step);
 
-  return builtIn('retry', async (input, run): Promise<Awaited<Out>> => {
+  return builtIn(step.name, async (input, run): Promise<Awaited<Out>> => {
     for (let failures = 1; ; failures++) {
       const result = await tryOnce(input, run);
       if (result.ok) return result.value;
@@ -102,11 +105,12 @@ export function timeout<In, Out, Context>(
 ): Step<In, Promise<Awaited<Out>>, Context> {
   assertPositiveInteger('ms', ms);
 
-  return builtIn('timeout', async (input, run): Promise<Awaited<Out>> => {
+  return builtIn(step.name, async (input, run): Promise<Awaited<Out>> => {
     const clock = new AbortController();
     const timer = setTimeout(() => clock.abort(new DOMException(`took longer than ${ms} ms`, 'TimeoutError')), ms);
     try {
-      return await callStep(step, input, createRun({ ...run, signal: AbortSignal.any([run.signal, clock.signal]) }));
+      const signal = AbortSignal.any([run.signal, clock.signal]);
+      return await callStep(step, input, createRun({ ...run, signal }), '');
     } finally {
       clearTimeout(timer);
     }

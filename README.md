@@ -22,13 +22,13 @@ What you get over plain `await`:
 - **Cancelling that works.** A cancelled flow rejects at once, one `AbortSignal` goes to every step, and a failure in
   `all` or `each` aborts the siblings.
 - **Rollback.** Say how to undo a step, and the flow does it when a later one fails.
-- **Middleware** that runs around every step, for logs, tracing or skipping work that is already done.
+- **Hooks** that are told when every step starts and ends, for logs, metrics and tracing.
 - **A shared context** without threading it through every call.
 - **Types that follow the data** from step to step, including through `all` and pattern matching.
 
 If you don't need those, `await` is simpler.
 
-![Nine ways to use flow-wing: compose, do different things at once, do one thing to every item, branch, retry, handle errors, limit the time, add middleware, and roll back](docs/patterns.svg)
+![Nine ways to use flow-wing: compose, do different things at once, do one thing to every item, branch, retry, handle errors, limit the time, watch every step, and roll back](docs/patterns.svg)
 
 ## Install
 
@@ -41,17 +41,24 @@ It needs Node 22.12 or later.
 ## Flows
 
 `flow<Input, Context>(name)` starts an empty flow, and `.pipe(step)` adds a step. Each step receives the previous output.
-`.pipe()` returns a new flow and leaves the old one alone, so you can branch from a common start.
+`.do(step)` adds a step whose output doesn't matter: the next step gets the same input. Both return a new flow and leave the
+old one alone, so you can branch from a common start.
+
+```ts
+const placeOrder = flow<Order>('placeOrder')
+  .do(reserveStock) // each of these gets the order
+  .do(chargeCard)
+  .pipe(ship); // the output of the flow
+```
 
 A step is called as `step(input, run)`. `run` has:
 
-|              |                                                                                      |
-| ------------ | ------------------------------------------------------------------------------------ |
-| `context`    | the value the caller passed as `context`                                             |
-| `signal`     | an `AbortSignal`, to pass on to `fetch` and friends                                  |
-| `path`       | where the step sits, such as `['signup', 'create user']`                             |
-| `middleware` | the caller's middleware, see [Middleware](#middleware)                               |
-| `to(step)`   | calls another step from inside this one, see [Choosing a branch](#choosing-a-branch) |
+|            |                                                                                      |
+| ---------- | ------------------------------------------------------------------------------------ |
+| `context`  | the value the caller passed as `context`                                             |
+| `signal`   | an `AbortSignal`, to pass on to `fetch` and friends                                  |
+| `path`     | where the step sits, such as `['signup', 'create user']`                             |
+| `to(step)` | calls another step from inside this one, see [Choosing a branch](#choosing-a-branch) |
 
 Steps are labelled by function name. Minifiers change those, so pass a name, `.pipe('create user', fn)`,
 when the label matters.
@@ -127,26 +134,24 @@ If your process can crash and start again, use one undo for the whole flow, beca
 old one finished. [The order example](examples/README.md#orders) shows how, and is tested against thousands of
 combinations of failures.
 
-## Middleware
+## Watching a run
 
-Middleware runs around every step, as it does around a request in a web framework. Nested steps, undos and the flow itself
-are included:
+Hooks are told when a step starts and ends. Nested steps, undos and the flow itself are included:
 
 ```ts
-const timed: Middleware = async ({ path, kind }, next) => {
-  const start = performance.now();
-  try {
-    return await next();
-  } finally {
-    console.log(kind, path.join(' > '), performance.now() - start);
-  }
+const log: Hooks = {
+  onEnd: ({ path, kind }, { ok, ms }) => console.log(ok ? 'ok' : 'failed', kind, path.join(' > '), ms),
 };
 
-await placeOrder(order, { middleware: [timed] });
+await placeOrder(order, { hooks: log });
 ```
 
-`next()` runs the step and resolves to its output, or rejects. What the middleware returns becomes the output, so it can
-also skip a step whose output it already has. `kind` is `step` or `undo`. With several, the first one is the outermost.
+- `onStart(step)` gets the `path`, the `input`, and the `kind`, which is `step` or `undo`.
+- `onEnd(step, result)` gets the same `step` object, and `{ ok: true, value, ms }` or `{ ok: false, error, ms }`.
+- Hooks only watch. They can't change, delay or fail a step, so a flow does the same with or without them. If a hook throws,
+  that surfaces as an uncaught exception.
+- `retry`, `timeout` and `attempt` aren't steps of their own, so a step that needed three tries is reported once. To log each
+  failed try, do it in `when`.
 
 ## Choosing a branch
 

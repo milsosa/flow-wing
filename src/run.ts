@@ -6,8 +6,8 @@ export interface Run<Context = unknown> {
   readonly signal: AbortSignal;
   /** Where this step sits, from the outermost flow inwards. */
   readonly path: readonly string[];
-  /** Functions that wrap every step, given by the caller. The first one is the outermost. */
-  readonly middleware?: readonly Middleware[] | undefined;
+  /** Told about every step, given by the caller. */
+  readonly hooks?: Hooks | undefined;
   /**
    * Calls another step from inside this one, keeping the context, signal and path.
    * @example flow<User>().pipe((user, { to }) => (user.isPro ? to(proSetup)(user) : to(freeSetup)(user)))
@@ -27,18 +27,24 @@ export interface StepInfo {
   readonly input: unknown;
 }
 
+/** How a step ended, and how long it took in milliseconds. */
+export type StepResult = { readonly ms: number } & (
+  | { readonly ok: true; readonly value: unknown }
+  | { readonly ok: false; readonly error: FlowError }
+);
+
 /**
- * Code that runs around every step, like middleware in a web framework: do something, call `next()` to run the step,
- * do something after. What you return becomes the step's output, so you can also skip a step by not calling `next`.
+ * Called when a step starts and ends, for logs, metrics and tracing. Hooks only watch: they can't change or delay a step.
+ * Both get the same `step` object. A hook that throws doesn't fail the step: it's reported as an uncaught exception.
  * @example
- * const log: Middleware = async ({ path }, next) => {
- *   console.log('start', path.join(' > '));
- *   const output = await next();
- *   console.log('done', path.join(' > '));
- *   return output;
+ * const log: Hooks = {
+ *   onEnd: ({ path }, { ok, ms }) => console.log(ok ? 'ok' : 'failed', path.join(' > '), ms),
  * };
  */
-export type Middleware = (step: StepInfo, next: () => Promise<unknown>) => Promise<unknown>;
+export interface Hooks {
+  readonly onStart?: (step: StepInfo) => void;
+  readonly onEnd?: (step: StepInfo, result: StepResult) => void;
+}
 
 /** Every failure inside a flow rejects with this. `cause` is what the step threw, or why the run was cancelled. */
 export class FlowError extends Error {
@@ -72,43 +78,53 @@ export function createRun<Context>(
   return run;
 }
 
-/** Runs one step as a child of `parent`, and records where it failed if it throws. */
+/**
+ * Runs one step as a child of `parent`, tells the hooks, and records where it failed if it throws.
+ * Without a label it runs as a part of its parent, not as a step of its own.
+ */
 export async function callStep<In, Out, Context>(
   step: Step<In, Out, Context>,
   input: In,
   parent: Run<Context>,
-  label = step.name || 'anonymous',
+  label = step.name,
   kind: StepInfo['kind'] = 'step',
 ): Promise<Awaited<Out>> {
-  const { signal, middleware = [] } = parent;
-  const path = [...parent.path, label];
+  const { signal } = parent;
+  const hooks = label ? parent.hooks : undefined;
+  const path = label ? [...parent.path, label] : parent.path;
   const children = new Set<Promise<unknown>>();
-  const run = createRun({ ...parent, path }, children);
-
-  const runStep = async (): Promise<unknown> => {
-    signal.throwIfAborted();
-    const result = step(input, run);
-    // Built-in steps stop by themselves, because the steps inside them do.
-    if (builtIns.has(step)) return result;
-    const output = await (result instanceof Promise ? untilAborted(result, signal, children) : result);
-    signal.throwIfAborted();
-    return output;
-  };
-
-  // The last middleware wraps the step, the one before wraps that, and so on.
-  const wrapped = middleware.reduceRight<() => Promise<unknown>>(
-    (next, wrap) => async () => wrap({ path, kind, input }, next),
-    runStep,
-  );
+  const info: StepInfo = { path, kind, input };
+  const start = performance.now();
+  report(() => hooks?.onStart?.(info));
 
   try {
-    return (await wrapped()) as Awaited<Out>;
-  } catch (error) {
+    signal.throwIfAborted();
+    const result = step(input, createRun({ ...parent, path }, children));
+    // Built-in steps stop by themselves, because the steps inside them do.
+    const raced = result instanceof Promise && !builtIns.has(step) ? untilAborted(result, signal, children) : result;
+    const value = await raced;
+    if (!builtIns.has(step)) signal.throwIfAborted();
+    report(() => hooks?.onEnd?.(info, { ok: true, value, ms: performance.now() - start }));
+    return value;
+  } catch (cause) {
     // Steps started through `to` may still be running, and have to be undone too once they're done.
     await Promise.allSettled(children);
     // A nested step already recorded a more precise path below this one.
-    if (error instanceof FlowError && path.every((part, i) => error.path[i] === part)) throw error;
-    throw new FlowError(path, signal.aborted ? signal.reason : error);
+    const isPrecise = cause instanceof FlowError && path.every((part, i) => cause.path[i] === part);
+    const error = isPrecise ? cause : new FlowError(path, signal.aborted ? signal.reason : cause);
+    report(() => hooks?.onEnd?.(info, { ok: false, error, ms: performance.now() - start }));
+    throw error;
+  }
+}
+
+/** Calls a hook. If it throws, the error surfaces on its own, as it does for the listeners of an `EventTarget`. */
+function report(callHook: () => void): void {
+  try {
+    callHook();
+  } catch (error) {
+    queueMicrotask(() => {
+      throw error;
+    });
   }
 }
 

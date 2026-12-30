@@ -1,25 +1,15 @@
 // Run it: node examples/orders/demo.ts
-import type { Middleware } from '../../src/index.ts';
+import type { Hooks } from '../../src/index.ts';
 import { onOrderPlaced } from './order.ts';
 import { InMemory, Refused } from './services.ts';
 
-const log: Middleware = async ({ path, kind }, next) => {
-  if (path.includes('timeout')) return next(); // only the steps we named ourselves
-  const name = `${kind === 'undo' ? 'undo ' : ''}${path.join(' > ')}`;
-  try {
-    const output = await next();
-    console.log('  ok    ', name);
-    return output;
-  } catch (error) {
-    console.log('  failed', name);
-    throw error;
-  }
+const log: Hooks = {
+  onEnd: ({ path, kind }, { ok }) => console.log(ok ? '  ok    ' : '  failed', kind, path.join(' > ')),
 };
 
 async function run(title: string, services: InMemory) {
   console.log(`\n${title}`);
-  const message = { order: { id: '42' }, worker: 'worker-1' };
-  await onOrderPlaced(message, { context: services, middleware: [log] });
+  await onOrderPlaced({ id: '42' }, { context: { ...services, worker: 'worker-1' }, hooks: log });
   console.log(services.published);
 }
 

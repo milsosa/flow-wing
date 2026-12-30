@@ -1,6 +1,6 @@
 import { describe, expect, expectTypeOf, it, vi } from 'vitest';
 import { all, attempt, each, flow, FlowError, retry, timeout } from '../src/index.ts';
-import type { Flow, Middleware, StepInfo } from '../src/index.ts';
+import type { Flow, Hooks, StepInfo } from '../src/index.ts';
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 const boom = () => {
@@ -197,7 +197,7 @@ describe('attempt', () => {
     const f = flow<number[]>('f').pipe(each(attempt((n) => (n === 2 ? boom() : n))));
     const [one, two] = await f([1, 2]);
     expect(one).toEqual({ ok: true, value: 1 });
-    expect(two).toMatchObject({ ok: false, error: { path: ['f', 'each', '[1]', 'anonymous'] } });
+    expect(two).toMatchObject({ ok: false, error: { path: ['f', 'each', '[1]'] } });
   });
 
   it('does not hide a cancelled run', async () => {
@@ -231,7 +231,7 @@ describe('retry', () => {
   it('gives up with the last error', async () => {
     const step = failing(new Error('1'), new Error('2'), new Error('3'));
     const f = flow<string>('f').pipe(retry(flow<string>('load').pipe('get', step), { attempts: 2 }));
-    expect((await failure(f('in'))).message).toBe('f > retry > load > get: 2');
+    expect((await failure(f('in'))).message).toBe('f > load > get: 2');
     expect(step).toHaveBeenCalledTimes(2);
   });
 
@@ -291,7 +291,7 @@ describe('cancelling', () => {
       await to(all({ a: retry(attempt(timeout(deaf, 9_000)), { attempts: 2 }) }))(undefined);
     });
     const error = await failure(f(undefined, { signal: AbortSignal.timeout(30) }));
-    expect(error.path).toEqual(['f', 'route', 'all', 'a', 'attempt', 'timeout', 'deaf', 'second']);
+    expect(error.path).toEqual(['f', 'route', 'all', 'a', 'second']);
     expect(error.cause).toMatchObject({ name: 'TimeoutError' });
   });
 
@@ -334,7 +334,7 @@ describe('timeout', () => {
         5,
       ),
     );
-    expect((await failure(f())).message).toBe('f > timeout > load > get: took longer than 5 ms');
+    expect((await failure(f())).message).toBe('f > load > get: took longer than 5 ms');
   });
 
   it('aborts the signal of the step', async () => {
@@ -348,69 +348,82 @@ describe('timeout', () => {
   });
 });
 
-describe('middleware', () => {
+describe('hooks', () => {
   const pathOf = ({ path, kind }: StepInfo) => `${kind} ${path.join(' > ')}`;
 
-  it('wraps every step, the flow itself, nested ones and retries included', async () => {
+  it('are told about every step, the flow itself, nested ones and retries included', async () => {
     const seen: string[] = [];
-    const wrap: Middleware = async (step, next) => {
-      seen.push(`start ${pathOf(step)}`);
-      try {
-        return await next();
-      } finally {
-        seen.push(`end ${pathOf(step)}`);
-      }
+    const hooks: Hooks = {
+      onStart: (step) => seen.push(`start ${pathOf(step)}`),
+      onEnd: (step, { ok }) => seen.push(`${ok ? 'ok' : 'failed'} ${pathOf(step)}`),
     };
     let calls = 0;
     const flaky = flow<number>('load').pipe('get', (n) => (++calls === 1 ? boom() : n));
-    expect(await flow<number>('f').pipe(retry(flaky, { attempts: 2 }))(7, { middleware: [wrap] })).toBe(7);
+    expect(await flow<number>('f').pipe(retry(flaky, { attempts: 2 }))(7, { hooks })).toBe(7);
     expect(seen).toEqual([
       'start step f',
-      'start step f > retry',
-      'start step f > retry > load',
-      'start step f > retry > load > get',
-      'end step f > retry > load > get',
-      'end step f > retry > load',
-      'start step f > retry > load',
-      'start step f > retry > load > get',
-      'end step f > retry > load > get',
-      'end step f > retry > load',
-      'end step f > retry',
-      'end step f',
+      'start step f > load', // once: `retry` changes how the step runs, but isn't a step itself
+      'start step f > load > get',
+      'failed step f > load > get',
+      'start step f > load > get',
+      'ok step f > load > get',
+      'ok step f > load',
+      'ok step f',
     ]);
   });
 
-  it('can skip a step by returning its output', async () => {
-    const charge = vi.fn(() => 'charged');
-    const wrap: Middleware = async ({ path }, next) => (path.at(-1) === 'charge' ? 'charged before' : next());
-    expect(
-      await flow('f')
-        .pipe('charge', charge)
-        .pipe((s) => s.length)(undefined, { middleware: [wrap] }),
-    ).toBe(14);
-    expect(charge).not.toHaveBeenCalled();
+  it('get the output or the error, the time it took, and the same step object at the start and end', async () => {
+    const onStart = vi.fn();
+    const onEnd = vi.fn();
+    const f = flow<number>('f')
+      .pipe('double', async (n) => n * 2)
+      .pipe('fail', boom);
+    const error = await failure(f(2, { hooks: { onStart, onEnd } }));
+    expect(onEnd.mock.calls).toEqual([
+      [
+        { path: ['f', 'double'], kind: 'step', input: 2 },
+        { ok: true, value: 4, ms: expect.any(Number) },
+      ],
+      [
+        { path: ['f', 'fail'], kind: 'step', input: 4 },
+        { ok: false, error, ms: expect.any(Number) },
+      ],
+      [
+        { path: ['f'], kind: 'step', input: 2 },
+        { ok: false, error, ms: expect.any(Number) },
+      ],
+    ]);
+    expect(onEnd.mock.calls[2]?.[0]).toBe(onStart.mock.calls[0]?.[0]);
   });
 
-  it('runs several from the outside in', async () => {
-    const seen: string[] = [];
-    const named =
-      (name: string): Middleware =>
-      async (_, next) => {
-        seen.push(`${name} before`);
-        const output = await next();
-        seen.push(`${name} after`);
-        return output;
-      };
-    await flow()(undefined, { middleware: [named('a'), named('b')] });
-    expect(seen).toEqual(['a before', 'b before', 'b after', 'a after']);
+  it("can't break a step: what they throw is reported on its own", async () => {
+    const reported = vi.spyOn(globalThis, 'queueMicrotask').mockImplementation(() => {});
+    const hooks: Hooks = { onStart: boom, onEnd: boom };
+    expect(await flow('f').pipe('a', () => 1)(undefined, { hooks })).toBe(1);
+    expect(reported).toHaveBeenCalledTimes(4);
+    expect(() => reported.mock.calls[0]?.[0]()).toThrow('boom');
+    reported.mockRestore();
+  });
+});
+
+describe('do', () => {
+  it('runs a step and passes its input on', async () => {
+    const seen: unknown[] = [];
+    const f = flow<number>('f')
+      .do('log', async (n) => seen.push(n))
+      .do((n) => seen.push(n))
+      .pipe((n) => n + 1);
+    expect(await f(1)).toBe(2);
+    expect(seen).toEqual([1, 1]);
   });
 
-  it('names the step it was wrapping when it throws', async () => {
-    const wrap: Middleware = async ({ path }, next) => (path.at(-1) === 'b' ? boom() : next());
-    const f = flow('f')
-      .pipe('a', () => 1)
-      .pipe('b', () => 2);
-    expect((await failure(f(undefined, { middleware: [wrap] }))).message).toBe('f > b: boom');
+  it('fails and undoes like any other step', async () => {
+    const undo = vi.fn();
+    const f = flow<number>('f')
+      .do('a', () => 'output', { undo: (input, { output }) => undo(input, output) })
+      .do('b', boom);
+    expect((await failure(f(1))).message).toBe('f > b: boom');
+    expect(undo).toHaveBeenCalledWith(1, 'output');
   });
 });
 
@@ -536,15 +549,5 @@ describe('undo', () => {
     expect(error.cause).toMatchObject({ message: 'no courier' });
     expect(error.undoErrors.map(({ path }) => path)).toEqual([['order', 'undo charge']]);
     expect(error.message).toBe('order > ship: no courier; could not undo: order > undo charge: boom');
-  });
-
-  it('undoes everything when the hook fails after the last step', async () => {
-    const { log, order } = setup();
-    const wrap: Middleware = async ({ path }, next) => {
-      const output = await next();
-      return path.length === 1 ? boom() : output;
-    };
-    await failure(order(1, { middleware: [wrap] }));
-    expect(log).toEqual(undone);
   });
 });

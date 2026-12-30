@@ -13,7 +13,7 @@
 <text x="899" y="100" font-size="13" fill="#1f2937" text-anchor="middle" font-weight="600">Our server crashes</text>
 <text x="899" y="118" font-size="12" fill="#475569" text-anchor="middle" font-weight="400">then starts again</text>
 <text x="24" y="118" font-size="13" fill="#1f2937" text-anchor="start" font-weight="600">Placing the order</text>
-<text x="24" y="154" font-size="13" fill="#1f2937" text-anchor="start" font-weight="400">Pick up the order</text>
+<text x="24" y="154" font-size="13" fill="#1f2937" text-anchor="start" font-weight="400">Claim the order</text>
 <rect x="200" y="130" width="150" height="38" rx="6" fill="#dcfce7"/>
 <text x="275" y="154" font-size="13" fill="#166534" text-anchor="middle" font-weight="600">✓ Shipped</text>
 <rect x="356" y="130" width="150" height="38" rx="6" fill="#dcfce7"/>

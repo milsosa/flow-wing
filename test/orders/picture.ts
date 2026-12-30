@@ -22,7 +22,7 @@ const columns: { title: string; subtitle: string; includes: (fault: Fault) => bo
 ];
 
 const placing: [Call, string][] = [
-  ['claim order', 'Pick up the order'],
+  ['claim order', 'Claim the order'],
   ['start order', 'Mark it as started'],
   ['reserve stock', 'Reserve the stock'],
   ['charge card', 'Charge the card'],
