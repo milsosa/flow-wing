@@ -1,17 +1,14 @@
-import globals from "globals";
-import tseslint from "typescript-eslint";
-import prettierConfig from "eslint-config-prettier";
+import globals from 'globals';
+import tseslint from 'typescript-eslint';
+import prettierConfig from 'eslint-config-prettier';
 
 export default tseslint.config(
   {
-    ignores: ["dist", "node_modules"],
+    ignores: ['dist', 'node_modules'],
   },
   {
-    files: ["**/*.ts"],
-    extends: [
-      ...tseslint.configs.recommended,
-      prettierConfig,
-    ],
+    files: ['**/*.ts'],
+    extends: [...tseslint.configs.recommended, prettierConfig],
     languageOptions: {
       globals: {
         ...globals.node,
@@ -21,5 +18,11 @@ export default tseslint.config(
         project: true,
       },
     },
-  }
+    rules: {
+      // A flow called without `await` loses its errors.
+      '@typescript-eslint/no-floating-promises': 'error',
+      // A promise in a condition is always true. Async callbacks, such as event listeners, are fine.
+      '@typescript-eslint/no-misused-promises': ['error', { checksVoidReturn: false }],
+    },
+  },
 );
