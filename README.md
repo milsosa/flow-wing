@@ -55,7 +55,6 @@ when the label matters.
 
 ```ts
 all({ user: loadUser, posts: loadPosts }) // same input to each, gives { user, posts }
-all([loadUser, loadPosts]) // gives [user, posts]
 each(loadUser, { concurrency: 5 }) // one call per item of an array, keeps the order
 ```
 
@@ -128,7 +127,7 @@ Version 3 is a rewrite and shares no API with v2.
 | --- | --- |
 | `flow.waterfall([a, b])` | `flow().pipe(a).pipe(b)` |
 | `flow.parallel({ a, b }, { concurrency })` | `all({ a, b }, { concurrency })` |
-| `flow.series([a, b])` | `all([a, b], { concurrency: 1 })` |
+| `flow.series([a, b])` | `all({ a, b }, { concurrency: 1 })` |
 | `(ctx, input) => ...` | `(input, { context }) => ...` |
 | `.run(ctx)` giving `{ results, errors, context }` | `f(input, { context })` giving the result |
 | `abortOnError: false` | `attempt(step)` |

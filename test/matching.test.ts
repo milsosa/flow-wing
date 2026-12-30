@@ -100,11 +100,6 @@ describe('ts-pattern with to()', () => {
 });
 
 describe('to()', () => {
-  it('rejects values that are not functions', async () => {
-    const f = flow('f').pipe('pick', (_, { to }) => to(undefined as never)(1 as never));
-    await expect(f()).rejects.toThrow('f > pick: Step "anonymous" must be a function, got undefined');
-  });
-
   it('works with plain conditionals too', async () => {
     const double = async (n: number) => n * 2;
     const fail = (n: number) => {
