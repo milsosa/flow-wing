@@ -2,12 +2,70 @@
 
 > Composable async flows that are resilient, undoable, cancellable and traceable
 
-**Version 3 is being built.** The [plan](https://github.com/milsosa/flow-wing/issues/25) says what it will do. It is a
-rewrite, and shares no API with version 2.
+A web shop holds a flight and a hotel while the customer waits. A slow airline must not keep them waiting, and nothing may
+stay held if the hotel is full or the customer closes the page:
+
+```ts
+import { all, each, flow, retry, settle, timeout } from 'flow-wing';
+
+const findFlight = flow<string>('findFlight')
+  .pipe(listAirlines)
+  .pipe(each(settle(timeout(askAirline, 200)))) // too slow? leave it out
+  .pipe('cheapest', pickCheapest);
+
+const findHotel = retry(timeout(askHotels, 200), { attempts: 2 });
+
+const holdOffer = flow<Offer>('holdOffer').also(hold, { undo: release });
+
+const holdTrip = flow<string>('holdTrip')
+  .pipe('find', all({ flight: findFlight, hotel: findHotel }))
+  .pipe('choose', ({ flight, hotel }) => [flight, hotel])
+  .also('hold', each(holdOffer)); // one can't be held? release the other
+
+const offers = await holdTrip('Lisbon', { signal }); // aborted when the customer leaves
+```
+
+This is what it does when the hotel is full, with each line of code above the calls it makes:
+
+![The flight and the hotel are searched at once. Then both are held, the hotel turns out to be full, and the flight is released](docs/hold-trip.svg)
+
+Run it with a real web server: [examples/hold-trip.ts](examples/hold-trip.ts).
+
+A **step** is any function, such as `askHotels`. A **flow** is an async function made of steps, so a flow can be a step of
+another flow. That is the whole model. There are no dependencies.
+
+What you get:
+
+- **Composable.** Everything is a step: a function, a retry, a whole flow. So anything fits inside anything:
+  `each(settle(retry(timeout(sendInvite, 2000), { attempts: 3 })))`
+- **Resilient.** Try again only when it's worth it, limit the time, or turn a failure into a value and carry on:
+  `retry(callBank, { attempts: 3, shouldRetry: ({ cause }) => cause instanceof BankTimeout })`
+- **Undoable.** Say how to undo a step right beside it. If a later step fails, the undos run, newest first:
+  `.also(chargeCard, { undo: refundCard })`
+- **Cancellable.** One signal reaches every step, so nothing new starts, and the undos run:
+  `placeOrder(order, { signal })`
+- **Traceable.** Every step has a name, and errors, logs, traces and metrics all use it. Start with your console, and swap in
+  `openTelemetry()` for production: `placeOrder(order, { hooks: logTo(console) })`
+- **Typed.** Each step knows what the one before it returned: after `.pipe(all({ user: loadUser, plan: loadPlan }))`, the next
+  step gets `{ user, plan }`.
+
+They also work together, which is the hard part to write by hand: a retry stops when the customer leaves, and a charge that
+timed out is still refunded.
+
+An error names the step that failed, `holdTrip > hold > [1] > hold: the hotel is full`, even where a stack trace gets
+cut off. The original error, with its stack, is in `cause`.
+
+For two or three simple steps, plain `await` is enough.
+
+## Install
+
+```bash
+npm install flow-wing
+```
+
+It needs Node 22.12 or later. If you used version 2, see [MIGRATION.md](MIGRATION.md).
 
 ## Flows
-
-A **step** is any function. A **flow** is an async function made of steps, so a flow can be a step of another flow.
 
 `flow<Input, Context>(name)` starts an empty flow, and `.pipe(step)` adds a step that gets the previous output. It returns a
 new flow and leaves the old one alone, so you can branch from a common start.
@@ -22,12 +80,12 @@ const user = await signup('jane@example.com', { context: { db } });
 
 A step is called as `step(input, scope)`. `scope` has:
 
-|                    |                                                          |
-| ------------------ | -------------------------------------------------------- |
-| `context`          | the value the caller passed as `context`                 |
-| `path`             | where the step sits, such as `['signup', 'create user']` |
-| `signal`           | an `AbortSignal`, to pass on to `fetch` and friends      |
-| `run(step, input)` | calls another step from inside this one                  |
+|                    |                                                                                      |
+| ------------------ | ------------------------------------------------------------------------------------ |
+| `context`          | the value the caller passed as `context`                                             |
+| `path`             | where the step sits, such as `['signup', 'create user']`                             |
+| `signal`           | an `AbortSignal`, to pass on to `fetch` and friends                                  |
+| `run(step, input)` | calls another step from inside this one, see [Choosing a branch](#choosing-a-branch) |
 
 Steps are labelled by function name. Minifiers change those, so pass a name, `.pipe('create user', fn)`,
 when the label matters.
@@ -137,8 +195,8 @@ known as a saga.
 - A flow inside another one is undone too if the outer one fails later, unless you give it an `undo` of its own.
 - The list of undos is in memory. It doesn't survive a crash of the process, unless the run is [durable](#engines-decide-how-steps-run).
 
-`undo` is for failures. To clean up in any case, such as closing a file or releasing a lock, use JavaScript's own `await
-using` in a step, and `run` the steps that need it:
+`undo` is for failures. To clean up in any case, such as closing a file or releasing a lock, use JavaScript's own
+`await using` in a step, and `run` the steps that need it:
 
 ```ts
 .pipe('with lock', async (order, { run }) => {
@@ -348,5 +406,5 @@ is a prototype that saves every answer, with adapters for memory and SQLite. It 
 
 ## Development
 
-It needs Node 22.12 or later. `npm test`, `npm run typecheck` and `npm run lint` check the source. `npm run test:package`
+`npm test`, `npm run typecheck` and `npm run lint` check the source. `npm run test:package`
 builds the package, installs it into an empty project and uses it from there.
