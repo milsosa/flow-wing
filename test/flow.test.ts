@@ -1,6 +1,6 @@
 import { describe, expect, expectTypeOf, it, vi } from 'vitest';
 import { all, attempt, each, flow, FlowError, retry, timeout } from '../src/index.ts';
-import type { Around, Flow, StepInfo } from '../src/index.ts';
+import type { Flow, Middleware, StepInfo } from '../src/index.ts';
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 const boom = () => {
@@ -348,12 +348,12 @@ describe('timeout', () => {
   });
 });
 
-describe('around', () => {
+describe('middleware', () => {
   const pathOf = ({ path, kind }: StepInfo) => `${kind} ${path.join(' > ')}`;
 
   it('wraps every step, the flow itself, nested ones and retries included', async () => {
     const seen: string[] = [];
-    const around: Around = async (step, next) => {
+    const wrap: Middleware = async (step, next) => {
       seen.push(`start ${pathOf(step)}`);
       try {
         return await next();
@@ -363,7 +363,7 @@ describe('around', () => {
     };
     let calls = 0;
     const flaky = flow<number>('load').pipe('get', (n) => (++calls === 1 ? boom() : n));
-    expect(await flow<number>('f').pipe(retry(flaky, { attempts: 2 }))(7, { around })).toBe(7);
+    expect(await flow<number>('f').pipe(retry(flaky, { attempts: 2 }))(7, { middleware: [wrap] })).toBe(7);
     expect(seen).toEqual([
       'start step f',
       'start step f > retry',
@@ -382,21 +382,35 @@ describe('around', () => {
 
   it('can skip a step by returning its output', async () => {
     const charge = vi.fn(() => 'charged');
-    const around: Around = async ({ path }, next) => (path.at(-1) === 'charge' ? 'charged before' : next());
+    const wrap: Middleware = async ({ path }, next) => (path.at(-1) === 'charge' ? 'charged before' : next());
     expect(
       await flow('f')
         .pipe('charge', charge)
-        .pipe((s) => s.length)(undefined, { around }),
+        .pipe((s) => s.length)(undefined, { middleware: [wrap] }),
     ).toBe(14);
     expect(charge).not.toHaveBeenCalled();
   });
 
+  it('runs several from the outside in', async () => {
+    const seen: string[] = [];
+    const named =
+      (name: string): Middleware =>
+      async (_, next) => {
+        seen.push(`${name} before`);
+        const output = await next();
+        seen.push(`${name} after`);
+        return output;
+      };
+    await flow()(undefined, { middleware: [named('a'), named('b')] });
+    expect(seen).toEqual(['a before', 'b before', 'b after', 'a after']);
+  });
+
   it('names the step it was wrapping when it throws', async () => {
-    const around: Around = async ({ path }, next) => (path.at(-1) === 'b' ? boom() : next());
+    const wrap: Middleware = async ({ path }, next) => (path.at(-1) === 'b' ? boom() : next());
     const f = flow('f')
       .pipe('a', () => 1)
       .pipe('b', () => 2);
-    expect((await failure(f(undefined, { around }))).message).toBe('f > b: boom');
+    expect((await failure(f(undefined, { middleware: [wrap] }))).message).toBe('f > b: boom');
   });
 });
 
@@ -526,11 +540,11 @@ describe('undo', () => {
 
   it('undoes everything when the hook fails after the last step', async () => {
     const { log, order } = setup();
-    const around: Around = async ({ path }, next) => {
+    const wrap: Middleware = async ({ path }, next) => {
       const output = await next();
       return path.length === 1 ? boom() : output;
     };
-    await failure(order(1, { around }));
+    await failure(order(1, { middleware: [wrap] }));
     expect(log).toEqual(undone);
   });
 });

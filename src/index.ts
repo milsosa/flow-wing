@@ -3,4 +3,4 @@ export { all, attempt, each, retry, timeout } from './steps.ts';
 export { FlowError } from './run.ts';
 export type { Flow, RunOptions, StepOptions } from './flow.ts';
 export type { Attempt, Concurrency, Retry } from './steps.ts';
-export type { Around, Run, Step, StepInfo } from './run.ts';
+export type { Middleware, Run, Step, StepInfo } from './run.ts';

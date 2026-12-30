@@ -6,8 +6,8 @@ export interface Run<Context = unknown> {
   readonly signal: AbortSignal;
   /** Where this step sits, from the outermost flow inwards. */
   readonly path: readonly string[];
-  /** The caller's lifecycle hook, if there is one. */
-  readonly around?: Around | undefined;
+  /** Functions that wrap every step, given by the caller. The first one is the outermost. */
+  readonly middleware?: readonly Middleware[] | undefined;
   /**
    * Calls another step from inside this one, keeping the context, signal and path.
    * @example flow<User>().pipe((user, { to }) => (user.isPro ? to(proSetup)(user) : to(freeSetup)(user)))
@@ -28,15 +28,17 @@ export interface StepInfo {
 }
 
 /**
- * Wraps every step, nested ones and the flow itself included. Call `next` to run the step and get its output.
- * What you return becomes the output, so you can also skip a step whose output you already have.
+ * Code that runs around every step, like middleware in a web framework: do something, call `next()` to run the step,
+ * do something after. What you return becomes the step's output, so you can also skip a step by not calling `next`.
  * @example
- * const logged: Around = async ({ path }, next) => {
+ * const log: Middleware = async ({ path }, next) => {
  *   console.log('start', path.join(' > '));
- *   return next();
+ *   const output = await next();
+ *   console.log('done', path.join(' > '));
+ *   return output;
  * };
  */
-export type Around = (step: StepInfo, next: () => Promise<unknown>) => Promise<unknown>;
+export type Middleware = (step: StepInfo, next: () => Promise<unknown>) => Promise<unknown>;
 
 /** Every failure inside a flow rejects with this. `cause` is what the step threw, or why the run was cancelled. */
 export class FlowError extends Error {
@@ -78,12 +80,12 @@ export async function callStep<In, Out, Context>(
   label = step.name || 'anonymous',
   kind: StepInfo['kind'] = 'step',
 ): Promise<Awaited<Out>> {
-  const { signal, around } = parent;
+  const { signal, middleware = [] } = parent;
   const path = [...parent.path, label];
   const children = new Set<Promise<unknown>>();
   const run = createRun({ ...parent, path }, children);
 
-  const next = async () => {
+  const runStep = async (): Promise<unknown> => {
     signal.throwIfAborted();
     const result = step(input, run);
     // Built-in steps stop by themselves, because the steps inside them do.
@@ -93,8 +95,14 @@ export async function callStep<In, Out, Context>(
     return output;
   };
 
+  // The last middleware wraps the step, the one before wraps that, and so on.
+  const wrapped = middleware.reduceRight<() => Promise<unknown>>(
+    (next, wrap) => async () => wrap({ path, kind, input }, next),
+    runStep,
+  );
+
   try {
-    return (await (around ? around({ path, kind, input }, next) : next())) as Awaited<Out>;
+    return (await wrapped()) as Awaited<Out>;
   } catch (error) {
     // Steps started through `to` may still be running, and have to be undone too once they're done.
     await Promise.allSettled(children);

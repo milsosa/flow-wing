@@ -22,13 +22,13 @@ What you get over plain `await`:
 - **Cancelling that works.** A cancelled flow rejects at once, one `AbortSignal` goes to every step, and a failure in
   `all` or `each` aborts the siblings.
 - **Rollback.** Say how to undo a step, and the flow does it when a later one fails.
-- **One lifecycle hook** around every step, for logs, tracing or skipping work that is already done.
+- **Middleware** that runs around every step, for logs, tracing or skipping work that is already done.
 - **A shared context** without threading it through every call.
 - **Types that follow the data** from step to step, including through `all` and pattern matching.
 
 If you don't need those, `await` is simpler.
 
-![Nine ways to use flow-wing: compose, do different things at once, do one thing to every item, branch, retry, handle errors, limit the time, hook into every step, and roll back](docs/patterns.svg)
+![Nine ways to use flow-wing: compose, do different things at once, do one thing to every item, branch, retry, handle errors, limit the time, add middleware, and roll back](docs/patterns.svg)
 
 ## Install
 
@@ -45,13 +45,13 @@ It needs Node 22.12 or later.
 
 A step is called as `step(input, run)`. `run` has:
 
-| | |
-| --- | --- |
-| `context` | the value the caller passed as `context` |
-| `signal` | an `AbortSignal`, to pass on to `fetch` and friends |
-| `path` | where the step sits, such as `['signup', 'create user']` |
-| `around` | the caller's lifecycle hook, see [Lifecycle](#lifecycle) |
-| `to(step)` | calls another step from inside this one, see [Choosing a branch](#choosing-a-branch) |
+|              |                                                                                      |
+| ------------ | ------------------------------------------------------------------------------------ |
+| `context`    | the value the caller passed as `context`                                             |
+| `signal`     | an `AbortSignal`, to pass on to `fetch` and friends                                  |
+| `path`       | where the step sits, such as `['signup', 'create user']`                             |
+| `middleware` | the caller's middleware, see [Middleware](#middleware)                               |
+| `to(step)`   | calls another step from inside this one, see [Choosing a branch](#choosing-a-branch) |
 
 Steps are labelled by function name. Minifiers change those, so pass a name, `.pipe('create user', fn)`,
 when the label matters.
@@ -59,8 +59,8 @@ when the label matters.
 ## Running steps together
 
 ```ts
-all({ user: loadUser, posts: loadPosts }) // same input to each, gives { user, posts }
-each(loadUser, { concurrency: 5 }) // one call per item of an array, keeps the order
+all({ user: loadUser, posts: loadPosts }); // same input to each, gives { user, posts }
+each(loadUser, { concurrency: 5 }); // one call per item of an array, keeps the order
 ```
 
 The first failure rejects the flow straight away and aborts the others.
@@ -70,7 +70,7 @@ The first failure rejects the flow straight away and aborts the others.
 A flow rejects with a `FlowError`, which has `path` and `cause`. To carry on instead, wrap a step in `attempt`:
 
 ```ts
-each(attempt(sendInvite)) // gives { ok: true, value } or { ok: false, error } for each item
+each(attempt(sendInvite)); // gives { ok: true, value } or { ok: false, error } for each item
 ```
 
 ## Retrying
@@ -123,14 +123,17 @@ known as a saga.
 - A flow inside another one is undone too if the outer one fails later, unless you give it an `undo` of its own.
 - The list of undos is in memory. It doesn't survive a crash of the process.
 
-[examples/orders.ts](examples/orders.ts) shows this in an event-driven order.
+If your process can crash and start again, use one undo for the whole flow, because a new run doesn't know which steps the
+old one finished. [The order example](examples/README.md#orders) shows how, and is tested against thousands of
+combinations of failures.
 
-## Lifecycle
+## Middleware
 
-`around` wraps every step, nested ones, undos and the flow itself included:
+Middleware runs around every step, as it does around a request in a web framework. Nested steps, undos and the flow itself
+are included:
 
 ```ts
-const timed: Around = async ({ path, kind }, next) => {
+const timed: Middleware = async ({ path, kind }, next) => {
   const start = performance.now();
   try {
     return await next();
@@ -139,11 +142,11 @@ const timed: Around = async ({ path, kind }, next) => {
   }
 };
 
-await placeOrder(order, { around: timed });
+await placeOrder(order, { middleware: [timed] });
 ```
 
-`next()` runs the step and resolves to its output, or rejects. What the hook returns becomes the output, so it can also skip
-a step whose output it already has. `kind` is `step` or `undo`.
+`next()` runs the step and resolves to its output, or rejects. What the middleware returns becomes the output, so it can
+also skip a step whose output it already has. `kind` is `step` or `undo`. With several, the first one is the outermost.
 
 ## Choosing a branch
 
@@ -200,17 +203,17 @@ This is [examples/checkout.ts](examples/checkout.ts), which uses most of them:
 
 Version 3 is a rewrite and shares no API with v2.
 
-| v2 | v3 |
-| --- | --- |
-| `flow.waterfall([a, b])` | `flow().pipe(a).pipe(b)` |
-| `flow.parallel({ a, b }, { concurrency })` | `all({ a, b }, { concurrency })` |
-| `flow.series([a, b])` | `all({ a, b }, { concurrency: 1 })` |
-| `(ctx, input) => ...` | `(input, { context }) => ...` |
+| v2                                                | v3                                        |
+| ------------------------------------------------- | ----------------------------------------- |
+| `flow.waterfall([a, b])`                          | `flow().pipe(a).pipe(b)`                  |
+| `flow.parallel({ a, b }, { concurrency })`        | `all({ a, b }, { concurrency })`          |
+| `flow.series([a, b])`                             | `all({ a, b }, { concurrency: 1 })`       |
+| `(ctx, input) => ...`                             | `(input, { context }) => ...`             |
 | `.run(ctx)` giving `{ results, errors, context }` | `f(input, { context })` giving the result |
-| `abortOnError: false` | `attempt(step)` |
-| `.asTask()`, `Task.create()` | not needed, flows and functions are steps |
-| callback tasks | `util.promisify` |
-| `TaskError` (VError) | `FlowError`, with `path` and `cause` |
+| `abortOnError: false`                             | `attempt(step)`                           |
+| `.asTask()`, `Task.create()`                      | not needed, flows and functions are steps |
+| callback tasks                                    | `util.promisify`                          |
+| `TaskError` (VError)                              | `FlowError`, with `path` and `cause`      |
 
 ## Development
 

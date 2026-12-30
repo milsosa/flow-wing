@@ -91,18 +91,20 @@ const orders: Order[] = [
 
 for (const order of orders) console.log(await checkout(order));
 
-// Watch it run: `around` wraps every step.
+// Watch it run: middleware wraps every step.
 bankCalls = 0;
 await chargeCard(
   { card: '4111', total: 400 },
   {
-    around: async ({ path }, next) => {
-      const start = performance.now();
-      try {
-        return await next();
-      } finally {
-        console.log(path.join(' > '), `${(performance.now() - start).toFixed(1)} ms`);
-      }
-    },
+    middleware: [
+      async ({ path }, next) => {
+        const start = performance.now();
+        try {
+          return await next();
+        } finally {
+          console.log(path.join(' > '), `${(performance.now() - start).toFixed(1)} ms`);
+        }
+      },
+    ],
   },
 );
