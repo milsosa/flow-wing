@@ -1,4 +1,4 @@
-import { createRun, FlowError, named, runStep } from './run.ts';
+import { builtIn, callStep, createRun, FlowError } from './run.ts';
 import type { Run, Step } from './run.ts';
 
 export interface Concurrency {
@@ -18,10 +18,10 @@ export function all<In, Out, Context>(
   const entries = Object.entries<Step<In, Out[keyof Out], Context>>(steps);
   const mapConcurrently = createMapper(options);
 
-  return named('all', async (input, run) => {
+  return builtIn('all', async (input, run) => {
     const results = await mapConcurrently(entries, run, async ([key, step], childRun) => [
       key,
-      await runStep(step, input, childRun, key),
+      await callStep(step, input, childRun, key),
     ]);
     return Object.fromEntries(results);
   });
@@ -34,8 +34,8 @@ export function each<Item, Out, Context>(
 ): Step<readonly Item[], Promise<Awaited<Out>[]>, Context> {
   const mapConcurrently = createMapper(options);
 
-  return named('each', (items, run) =>
-    mapConcurrently(items, run, (item, childRun, index) => runStep(step, item, childRun, `[${index}]`)),
+  return builtIn('each', (items, run) =>
+    mapConcurrently(items, run, (item, childRun, index) => callStep(step, item, childRun, `[${index}]`)),
   );
 }
 
@@ -43,11 +43,11 @@ export function each<Item, Out, Context>(
 export function attempt<In, Out, Context>(
   step: Step<In, Out, Context>,
 ): Step<In, Promise<Attempt<Awaited<Out>>>, Context> {
-  return named('attempt', async (input, run) => {
+  return builtIn('attempt', async (input, run) => {
     try {
       return { ok: true, value: await run.to(step)(input) };
     } catch (error) {
-      run.signal.throwIfAborted();
+      if (run.signal.aborted) throw error;
       return { ok: false, error: error as FlowError };
     }
   });
@@ -70,12 +70,30 @@ export function retry<In, Out, Context>(
   assertPositiveInteger('attempts', attempts);
   const tryOnce = attempt(step);
 
-  return named('retry', async (input, run): Promise<Awaited<Out>> => {
+  return builtIn('retry', async (input, run): Promise<Awaited<Out>> => {
     for (let failures = 1; ; failures++) {
       const result = await tryOnce(input, run);
       if (result.ok) return result.value;
       if (failures === attempts || !when(result.error)) throw result.error;
       await sleep(typeof delay === 'number' ? delay : delay(failures), run.signal);
+    }
+  });
+}
+
+/** Fails a step that takes longer than `ms`, without cancelling the rest of the run. */
+export function timeout<In, Out, Context>(
+  step: Step<In, Out, Context>,
+  ms: number,
+): Step<In, Promise<Awaited<Out>>, Context> {
+  assertPositiveInteger('ms', ms);
+
+  return builtIn('timeout', async (input, run): Promise<Awaited<Out>> => {
+    const clock = new AbortController();
+    const timer = setTimeout(() => clock.abort(new DOMException(`took longer than ${ms} ms`, 'TimeoutError')), ms);
+    try {
+      return await callStep(step, input, createRun({ ...run, signal: AbortSignal.any([run.signal, clock.signal]) }));
+    } finally {
+      clearTimeout(timer);
     }
   });
 }
@@ -110,7 +128,7 @@ function createMapper({ concurrency = Infinity }: Concurrency = {}) {
     fn: (item: Item, run: Run<Context>, index: number) => Promise<Result>,
   ): Promise<Result[]> => {
     const siblings = new AbortController();
-    const childRun = createRun(run.context, AbortSignal.any([run.signal, siblings.signal]), run.path);
+    const childRun = createRun({ ...run, signal: AbortSignal.any([run.signal, siblings.signal]) });
     const results = new Array<Result>(items.length);
     const queue = items.entries();
 

@@ -1,8 +1,8 @@
-import { createRun, named, runStep } from './run.ts';
+import { builtIn, callStep, createRun } from './run.ts';
 import type { Run, Step } from './run.ts';
 
 /** What the caller passes to a flow. A flow that declares a context requires it. */
-export type RunOptions<Context> = Partial<Pick<Run, 'signal' | 'path'>> & { readonly context: Context };
+export type RunOptions<Context> = Partial<Pick<Run, 'signal' | 'path' | 'onStep'>> & { readonly context: Context };
 
 type RunArgs<Context> = unknown extends Context
   ? [options?: Partial<RunOptions<Context>>]
@@ -21,11 +21,11 @@ type AnyStep = Step<unknown, unknown>;
 
 function build(name: string, steps: readonly { label: string; step: AnyStep }[]): Flow<unknown, unknown> {
   const execute = async (input: unknown, options: Partial<RunOptions<unknown>> = {}): Promise<unknown> => {
-    const { context, signal = new AbortController().signal, path = [name] } = options;
-    const run = createRun(context, signal, path);
+    const { context, signal = new AbortController().signal, path = [name], onStep } = options;
+    const run = createRun({ context, signal, path, ...(onStep && { onStep }) });
     let value = input;
     for (const { step, label } of steps) {
-      value = await runStep(step, value, run, label);
+      value = await callStep(step, value, run, label);
     }
     return value;
   };
@@ -35,7 +35,7 @@ function build(name: string, steps: readonly { label: string; step: AnyStep }[])
     return build(name, [...steps, { label, step }]);
   };
 
-  return Object.assign(named(name, execute), { pipe }) as Flow<unknown, unknown>;
+  return Object.assign(builtIn(name, execute), { pipe }) as Flow<unknown, unknown>;
 }
 
 /**

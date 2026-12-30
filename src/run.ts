@@ -6,6 +6,8 @@ export interface Run<Context = unknown> {
   readonly signal: AbortSignal;
   /** Where this step sits, from the outermost flow inwards. */
   readonly path: readonly string[];
+  /** Called when any step starts and ends, for logs, timings and tracing. It must not throw. */
+  readonly onStep?: (event: StepEvent) => void;
   /** Calls another step from inside this one, keeping the context, signal and path. */
   readonly to: <In, Out>(step: Step<In, Out, Context>) => (input: In) => Promise<Awaited<Out>>;
 }
@@ -13,7 +15,13 @@ export interface Run<Context = unknown> {
 /** Any function, sync or async, that takes an input. Flows are steps too. */
 export type Step<In, Out, Context = unknown> = (input: In, run: Run<Context>) => Out;
 
-/** Every failure inside a flow rejects with this. `cause` is whatever the step threw. */
+export type StepEvent = { readonly path: readonly string[] } & (
+  | { readonly type: 'start' }
+  | { readonly type: 'success'; readonly ms: number; readonly output: unknown }
+  | { readonly type: 'failure'; readonly ms: number; readonly error: FlowError }
+);
+
+/** Every failure inside a flow rejects with this. `cause` is what the step threw, or why the run was cancelled. */
 export class FlowError extends Error {
   readonly path: readonly string[];
 
@@ -24,35 +32,75 @@ export class FlowError extends Error {
   }
 }
 
-export function createRun<Context>(context: Context, signal: AbortSignal, path: readonly string[]): Run<Context> {
+/** `children` collects the steps called through `to` that are still running. */
+export function createRun<Context>(
+  settings: Omit<Run<Context>, 'to'>,
+  children = new Set<Promise<unknown>>(),
+): Run<Context> {
   const run: Run<Context> = {
-    context,
-    signal,
-    path,
-    to: (step) => (input) => runStep(step, input, run, step.name || 'anonymous'),
+    ...settings,
+    to: (step) => (input) => {
+      const child = callStep(step, input, run).finally(() => children.delete(child));
+      children.add(child);
+      return child;
+    },
   };
   return run;
 }
 
-/** Runs one step as a child of `parent`, and records where it failed if it throws. */
-export async function runStep<In, Out, Context>(
+/** Runs one step as a child of `parent`, reports it, and records where it failed if it throws. */
+export async function callStep<In, Out, Context>(
   step: Step<In, Out, Context>,
   input: In,
   parent: Run<Context>,
-  label: string,
+  label = step.name || 'anonymous',
 ): Promise<Awaited<Out>> {
+  const { signal, onStep } = parent;
   const path = [...parent.path, label];
+  const children = new Set<Promise<unknown>>();
+  const run = createRun({ ...parent, path }, children);
+
+  const start = performance.now();
+  onStep?.({ type: 'start', path });
   try {
-    parent.signal.throwIfAborted();
-    return await step(input, createRun(parent.context, parent.signal, path));
-  } catch (error) {
-    // A nested step already recorded a more precise path below this one.
-    if (error instanceof FlowError && path.every((part, i) => error.path[i] === part)) throw error;
-    throw new FlowError(path, error);
+    signal.throwIfAborted();
+    const result = step(input, run);
+    // Built-in steps stop by themselves, because the steps inside them do.
+    const canHang = result instanceof Promise && !builtIns.has(step);
+    const output = await (canHang ? untilAborted(result, signal, children) : result);
+    signal.throwIfAborted();
+    onStep?.({ type: 'success', path, ms: performance.now() - start, output });
+    return output;
+  } catch (cause) {
+    const error = locate(signal.aborted ? signal.reason : cause, cause, path);
+    onStep?.({ type: 'failure', path, ms: performance.now() - start, error });
+    throw error;
   }
 }
 
-/** Sets a function's name explicitly, because bundlers may rename the function itself. */
-export function named<Fn extends object>(name: string, fn: Fn): Fn {
-  return Object.defineProperty(fn, 'name', { value: name, configurable: true });
+/** Keeps the error of a nested step, which has a more precise path. Wraps anything else. */
+function locate(reason: unknown, thrown: unknown, path: readonly string[]): FlowError {
+  const isNested = thrown instanceof FlowError && path.every((part, i) => thrown.path[i] === part);
+  return isNested ? thrown : new FlowError(path, reason);
+}
+
+/** Settles like `output`, unless the run is cancelled first: JavaScript can't stop a running function. */
+function untilAborted<Out>(output: Out, signal: AbortSignal, children: Set<Promise<unknown>>): Promise<Awaited<Out>> {
+  return new Promise((resolve, reject) => {
+    // The children are being cancelled too, and their errors say more precisely where.
+    const cancel = () => Promise.all(children).then(() => reject(signal.reason), reject);
+    if (signal.aborted) cancel(); // the step itself cancelled the run
+    signal.addEventListener('abort', cancel, { once: true });
+    Promise.resolve(output)
+      .finally(() => signal.removeEventListener('abort', cancel))
+      .then(resolve as (value: Out) => void, reject);
+  });
+}
+
+const builtIns = new WeakSet<object>();
+
+/** Marks a step made by this library. Its name is set here because bundlers may rename functions. */
+export function builtIn<Fn extends object>(name: string, step: Fn): Fn {
+  builtIns.add(step);
+  return Object.defineProperty(step, 'name', { value: name, configurable: true });
 }

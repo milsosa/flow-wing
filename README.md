@@ -19,14 +19,15 @@ const { user, plan, friends } = await signup('milton@example.com', { context: { 
 What you get over plain `await`:
 
 - **Errors that say where.** `signup > all > plan: connection refused`, with the original error as `cause`.
-- **Cancelling that reaches everything.** One `AbortSignal` goes to every step, and a failure in `all` or `each`
-  aborts the siblings.
+- **Cancelling that works.** A cancelled flow rejects at once, one `AbortSignal` goes to every step, and a failure in
+  `all` or `each` aborts the siblings.
+- **One place to watch.** Every step reports when it starts and ends, for logs, timings and tracing.
 - **A shared context** without threading it through every call.
 - **Types that follow the data** from step to step, including through `all` and pattern matching.
 
 If you don't need those, `await` is simpler.
 
-![Six ways to use flow-wing: compose, do different things at once, do one thing to every item, branch, retry, and handle errors](docs/patterns.svg)
+![Eight ways to use flow-wing: compose, do different things at once, do one thing to every item, branch, retry, handle errors, limit the time, and watch it run](docs/patterns.svg)
 
 ## Install
 
@@ -48,6 +49,7 @@ A step is called as `step(input, run)`. `run` has:
 | `context` | the value the caller passed as `context` |
 | `signal` | an `AbortSignal`, to pass on to `fetch` and friends |
 | `path` | where the step sits, such as `['signup', 'create user']` |
+| `onStep` | the caller's listener, see [Watching a run](#watching-a-run) |
 | `to(step)` | calls another step from inside this one, see [Choosing a branch](#choosing-a-branch) |
 
 Steps are labelled by function name. Minifiers change those, so pass a name, `.pipe('create user', fn)`,
@@ -60,8 +62,7 @@ all({ user: loadUser, posts: loadPosts }) // same input to each, gives { user, p
 each(loadUser, { concurrency: 5 }) // one call per item of an array, keeps the order
 ```
 
-The first failure rejects the flow straight away and aborts the others. JavaScript can't stop a function from outside,
-so a step only stops early if it uses `signal`.
+The first failure rejects the flow straight away and aborts the others.
 
 ## Failures
 
@@ -91,6 +92,39 @@ chances. Without it, every failure is retried. `retry` takes a whole flow too, a
 ```ts
 await signup(email, { context, signal: AbortSignal.timeout(5000) });
 ```
+
+The flow rejects at once, and the error names the step that was running. JavaScript can't stop a function from outside,
+so that step carries on in the background unless it uses `signal`. Pass it on wherever you can, as in
+`fetch(url, { signal })`.
+
+To limit one step instead of the whole flow, wrap it in `timeout`. The rest of the flow can then retry or carry on:
+
+```ts
+retry(timeout(callBank, 2000), { attempts: 3 });
+```
+
+## Watching a run
+
+```ts
+await chargeCard(bill, {
+  onStep: (event) => {
+    if (event.type !== 'start') console.log(event.type, event.path.join(' > '), `${event.ms.toFixed(1)} ms`);
+  },
+});
+```
+
+```
+failure chargeCard > retry > timeout > callBank 0.1 ms
+failure chargeCard > retry > timeout 0.6 ms
+failure chargeCard > retry > timeout > callBank 0.1 ms
+failure chargeCard > retry > timeout 0.5 ms
+success chargeCard > retry > timeout > callBank 0.0 ms
+success chargeCard > retry > timeout 0.3 ms
+success chargeCard > retry 62.8 ms
+```
+
+An event has a `type` of `start`, `success` (with `output`) or `failure` (with `error`), a `path`, and `ms` once the step has
+ended. Outputs can hold private data, so choose what you log. `onStep` must not throw.
 
 ## Choosing a branch
 

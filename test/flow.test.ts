@@ -1,6 +1,6 @@
 import { describe, expect, expectTypeOf, it, vi } from 'vitest';
-import { all, attempt, each, flow, FlowError, retry } from '../src/index.ts';
-import type { Flow } from '../src/index.ts';
+import { all, attempt, each, flow, FlowError, retry, timeout } from '../src/index.ts';
+import type { Flow, StepEvent } from '../src/index.ts';
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 const boom = () => {
@@ -258,15 +258,44 @@ describe('retry', () => {
 });
 
 describe('cancelling', () => {
-  it('stops before the next step and rejects with the reason as cause', async () => {
+  it('starts no further step, and rejects with the reason as cause', async () => {
     const controller = new AbortController();
     const second = vi.fn();
     const f = flow('f')
       .pipe('first', () => controller.abort('user left'))
       .pipe('second', second);
     const error = await failure(f(undefined, { signal: controller.signal }));
-    expect([error.path, error.cause]).toEqual([['f', 'second'], 'user left']);
+    expect([error.path, error.cause]).toEqual([['f', 'first'], 'user left']);
     expect(second).not.toHaveBeenCalled();
+  });
+
+  it('rejects at once when a step ignores the signal', async () => {
+    const f = flow('f').pipe('deaf', () => sleep(10_000));
+    const error = await failure(f(undefined, { signal: AbortSignal.timeout(5) }));
+    expect(error.path).toEqual(['f', 'deaf']);
+    expect(error.cause).toMatchObject({ name: 'TimeoutError' });
+  });
+
+  it('names the innermost step, also through to() and every built-in', async () => {
+    const deaf = flow<unknown>('deaf')
+      .pipe('first', () => sleep(1))
+      .pipe('second', () => sleep(10_000));
+    const f = flow('f').pipe('route', async (_, { to }) => {
+      await sleep(1);
+      await to(all({ a: retry(attempt(timeout(deaf, 9_000)), { attempts: 2 }) }))(undefined);
+    });
+    const error = await failure(f(undefined, { signal: AbortSignal.timeout(30) }));
+    expect(error.path).toEqual(['f', 'route', 'all', 'a', 'attempt', 'timeout', 'deaf', 'second']);
+    expect(error.cause).toMatchObject({ name: 'TimeoutError' });
+  });
+
+  it('does not report an earlier failure that the step already handled', async () => {
+    const f = flow('f').pipe('step', async (_, { to }) => {
+      await to(boom)(undefined).catch(() => {});
+      await sleep(10_000);
+    });
+    const error = await failure(f(undefined, { signal: AbortSignal.timeout(5) }));
+    expect([error.path, (error.cause as Error).name]).toEqual([['f', 'step'], 'TimeoutError']);
   });
 
   it('reaches steps inside all and each', async () => {
@@ -277,5 +306,63 @@ describe('cancelling', () => {
       });
     const error = await failure(flow<number[]>().pipe(each(wait))([1, 2], { signal }));
     expect(error.cause).toMatchObject({ name: 'TimeoutError' });
+  });
+});
+
+describe('timeout', () => {
+  it('fails only the slow step, so the flow can carry on or retry', async () => {
+    let calls = 0;
+    const slowOnce = async (n: number) => {
+      if (++calls === 1) await sleep(10_000);
+      return n * 2;
+    };
+    const f = flow<number>().pipe(retry(timeout(slowOnce, 10), { attempts: 2 }));
+    expectTypeOf(f).returns.resolves.toEqualTypeOf<number>();
+    expect(await f(2)).toBe(4);
+  });
+
+  it('says where and how long', async () => {
+    const f = flow('f').pipe(
+      timeout(
+        flow('load').pipe('get', () => sleep(10_000)),
+        5,
+      ),
+    );
+    expect((await failure(f())).message).toBe('f > timeout > load > get: took longer than 5 ms');
+  });
+
+  it('aborts the signal of the step', async () => {
+    const aborted = vi.fn();
+    const listen = (_: void, { signal }: { signal: AbortSignal }) => {
+      signal.addEventListener('abort', aborted);
+      return sleep(10_000);
+    };
+    await failure(flow().pipe(timeout(listen, 5))());
+    expect(aborted).toHaveBeenCalledOnce();
+  });
+});
+
+describe('onStep', () => {
+  it('reports every step, nested ones and retries included', async () => {
+    const events: StepEvent[] = [];
+    let calls = 0;
+    const flaky = flow<number>('load').pipe('get', (n) => (++calls === 1 ? boom() : n));
+    const f = flow<number>('f').pipe(retry(flaky, { attempts: 2 }));
+    await f(7, { onStep: (event) => events.push(event) });
+
+    expect(events.map(({ type, path }) => `${type} ${path.join(' > ')}`)).toEqual([
+      'start f > retry',
+      'start f > retry > load',
+      'start f > retry > load > get',
+      'failure f > retry > load > get',
+      'failure f > retry > load',
+      'start f > retry > load',
+      'start f > retry > load > get',
+      'success f > retry > load > get',
+      'success f > retry > load',
+      'success f > retry',
+    ]);
+    expect(events[3]).toMatchObject({ error: { cause: { message: 'boom' } }, ms: expect.any(Number) });
+    expect(events.at(-1)).toMatchObject({ output: 7 });
   });
 });

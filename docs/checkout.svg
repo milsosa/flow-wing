@@ -31,10 +31,10 @@
 <text x="850" y="380" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" font-weight="400" fill="#1f2937" text-anchor="middle" xml:space="preserve">voucher</text>
 <rect x="40" y="404" width="220" height="96" rx="10" fill="#fff" stroke="#1d4ed8" stroke-width="1.5"/>
 <text x="56" y="424" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="600" fill="#1d4ed8" text-anchor="start" xml:space="preserve">retry</text>
-<text x="100" y="424" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="12" font-weight="400" fill="#64748b" text-anchor="start" xml:space="preserve">BankTimeout, 3 attempts</text>
-<rect x="80" y="440" width="110" height="34" rx="6" fill="#fff" stroke="#1f2937" stroke-width="1.5"/>
-<text x="135.0" y="462.0" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#1f2937" text-anchor="middle" xml:space="preserve">callBank</text>
-<path d="M190 449H222V466H192" fill="none" stroke="#1f2937" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="100" y="424" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="12" font-weight="400" fill="#64748b" text-anchor="start" xml:space="preserve">BankTimeout, 3 tries</text>
+<rect x="56" y="440" width="152" height="34" rx="6" fill="#fff" stroke="#1f2937" stroke-width="1.5"/>
+<text x="132.0" y="462.0" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#1f2937" text-anchor="middle" xml:space="preserve">callBank, 500 ms</text>
+<path d="M208 449H238V466H210" fill="none" stroke="#1f2937" stroke-width="1.6" marker-end="url(#a)"/>
 <rect x="330" y="404" width="120" height="34" rx="6" fill="#fff" stroke="#1f2937" stroke-width="1.5"/>
 <text x="390.0" y="426.0" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#1f2937" text-anchor="middle" xml:space="preserve">review</text>
 <rect x="560" y="404" width="120" height="34" rx="6" fill="#fff" stroke="#1f2937" stroke-width="1.5"/>
