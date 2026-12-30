@@ -34,8 +34,8 @@ when the label matters.
 
 ### `.also()`: run a step, ignore its output
 
-Some steps are there for what they do, not for what they return: reserve stock, charge a card, send an email. `.also(step)` runs
-one, and then hands the **same input** to the next step:
+Some steps are there for what they do, not for what they return: reserve stock, charge a card, send an email.
+`.also(step)` runs one, and then hands the **same input** to the next step:
 
 ```ts
 const placeOrder = flow<Order>('placeOrder')
@@ -60,8 +60,8 @@ With only `.pipe()`, every step would have to return the order just to pass it o
 | The next step gets | what this one returned    | the same value this one got |
 | Use it to          | turn a value into another | make something happen       |
 
-Everything else is the same. The flow waits for the step, and if it fails, the flow fails. It takes a name and an
-`undo` too.
+Everything else is the same. The flow waits for the step, and if it fails, the flow fails. It takes a name and an `undo` too.
+If a failure shouldn't stop the flow, use `.also(settle(sendEmail))`.
 
 It passes on the same object, not a copy, so a step that changes its input changes it for the next steps too.
 
@@ -76,8 +76,30 @@ The first failure rejects the flow straight away and aborts the others.
 
 ## Failures
 
-A flow rejects with a `FlowError`. Its `path` names the step that failed, and `cause` is the original error. `undoErrors` lists the
-[undos](#rolling-back) that failed too.
+A flow rejects with a `FlowError`. Its `path` names the step that failed, and `cause` is the original error.
+`undoErrors` lists the [undos](#rolling-back) that failed too.
+
+To carry on instead, wrap a step in `settle`:
+
+```ts
+each(settle(sendInvite)); // gives { ok: true, value } or { ok: false, error } for each item
+```
+
+## Retrying
+
+```ts
+import { isMatching, P } from 'ts-pattern';
+
+retry(callBank, {
+  attempts: 3, // counting the first
+  delay: (failures) => failures * 200, // or a number, in milliseconds
+  shouldRetry: isMatching({ cause: P.instanceOf(BankTimeout) }), // or any function of the FlowError
+});
+```
+
+`shouldRetry` decides whether a failure is worth another try, so a declined card can fail at once while a timeout gets
+three chances. Without it, every failure is retried. `retry` takes a whole flow too, and then runs it from its start. It
+gives up if an undo of the flow failed, because another try could charge the card twice.
 
 ## Cancelling
 
@@ -85,18 +107,22 @@ A flow rejects with a `FlowError`. Its `path` names the step that failed, and `c
 await signup(email, { context, signal: AbortSignal.timeout(5000) });
 ```
 
-The flow rejects at once, or as soon as it has [rolled back](#rolling-back), and the error names the step that was running. JavaScript can't stop a function from outside, so
-that step carries on in the background unless it uses `signal`. Pass it on wherever you can, as in `fetch(url, { signal })`.
+The flow rejects at once, or as soon as it has [rolled back](#rolling-back), and the error names the step that was
+running. JavaScript can't stop a function from outside, so that step carries on in the background unless it uses
+`signal`. Pass it on wherever you can, as in `fetch(url, { signal })`.
 
-Steps that were started with `run` never outlive the step that started them. When it ends or fails, those that are still
-running are cancelled.
+To limit one step instead of the whole flow, wrap it in `timeout`. The rest of the flow can then retry or carry on:
+
+```ts
+retry(timeout(callBank, 2000), { attempts: 3 });
+```
 
 ## Rolling back
 
 ```ts
 const placeOrder = flow<Order>('placeOrder')
   .pipe('reserve', reserveStock, { undo: releaseStock })
-  .pipe('charge', chargeCard, { undo: refundCard })
+  .pipe('charge', chargeCard, { undo: retry(timeout(refundCard, 5000), { attempts: 3 }) })
   .pipe('ship', ship);
 ```
 
@@ -106,13 +132,13 @@ known as a saga.
 - An undo gets the step's input, and `scope` with the step's `output`.
 - **It also runs for the step that failed**, because a charge that timed out may still have gone through. So it must be
   safe to run when there is nothing to undo. To stop a late charge, cancel it by an id of your own, such as the order's.
-- The flow waits for its undos, even when it's cancelled. One that never answers holds it forever.
+- The flow waits for its undos, even when it's cancelled. Give them a `timeout`, or one that never answers holds it forever.
 - An undo that fails doesn't stop the others. The error lists it in `undoErrors`: that work is still there, so tell someone.
 - A flow inside another one is undone too if the outer one fails later, unless you give it an `undo` of its own.
 - The list of undos is in memory. It doesn't survive a crash of the process.
 
-`undo` is for failures. To clean up in any case, such as closing a file or releasing a lock, use JavaScript's own `await using`
-in a step, and `run` the steps that need it:
+`undo` is for failures. To clean up in any case, such as closing a file or releasing a lock, use JavaScript's own `await
+using` in a step, and `run` the steps that need it:
 
 ```ts
 .pipe('with lock', async (order, { run }) => {
@@ -125,6 +151,73 @@ TypeScript compiles this for older versions of Node. Without TypeScript, it need
 
 If your process can crash and start again, use one undo for the whole flow, because a new run doesn't know which steps the
 old one finished.
+
+## Choosing a branch
+
+Inside a step, `run(step, input)` runs another step or flow with the same context, signal and path. It fits
+[ts-pattern](https://github.com/gvergnaud/ts-pattern), which you install separately:
+
+```ts
+import { match, P } from 'ts-pattern';
+
+const pay = flow<Payment>('pay').pipe('route', (payment, { run }) =>
+  match(payment)
+    .with({ type: 'card' }, (card) => run(chargeCard, card))
+    .with({ type: 'transfer', amount: P.number.gt(1000) }, (transfer) => run(review, transfer))
+    .with({ type: 'transfer', iban: P.select() }, async (iban) => `debited ${iban}`)
+    .with({ type: 'voucher', code: P.select() }, (code) => `used ${code}`)
+    .exhaustive(),
+);
+```
+
+A payment type with no branch is a compile error, and so is sending one to a flow that doesn't accept it. If a card fails,
+the error names the branch: `pay > route > chargeCard > authorize: no funds`.
+
+Failures can be matched too:
+
+```ts
+flow<Payment>('checkout')
+  .pipe(settle(pay))
+  .pipe((result) =>
+    match(result)
+      .with({ ok: true, value: P.select() }, (message) => message)
+      .with({ error: { cause: P.instanceOf(CardDeclined) } }, () => 'try another card')
+      .with({ ok: false }, ({ error }) => {
+        throw error;
+      })
+      .exhaustive(),
+  );
+```
+
+`run` knows nothing about ts-pattern, so `if`, `switch` and other matchers work as well.
+
+Steps started with `run` end with the step that started them. If it fails, or returns without waiting for them, they are cancelled
+and undone. So the loser of a `Promise.race` doesn't carry on, and `Promise.all` works as you'd hope:
+
+```ts
+Promise.all([run(loadUser, id), run(loadPosts, id)]); // if one fails, the other is cancelled
+```
+
+## Changing how a step runs
+
+`settle`, `retry` and `timeout` are made with `wrap`, so yours can do what they do:
+
+```ts
+import { wrap, type Step } from 'flow-wing';
+
+const cached = <Out>(step: Step<string, Out>, cache: Map<string, Awaited<Out>>) =>
+  wrap(step, async (key, scope, call) => {
+    if (!cache.has(key)) cache.set(key, await call());
+    return cache.get(key)!;
+  });
+
+flow<string>().pipe(cached(loadUser, users)); // still called "loadUser" in errors
+```
+
+`call()` runs the step with its input. Cancelling, undoing and nested steps keep working through it.
+
+Every piece takes a step and gives back a step, so they combine freely: `each(settle(retry(loadUser, { attempts: 3 })))`
+loads many users, tries each up to three times, and reports the ones that still fail.
 
 ## Development
 
