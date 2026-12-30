@@ -6,16 +6,21 @@ import type { Hooks, StepInfo } from './run.ts';
 /** The buckets that OpenTelemetry recommends for the duration of HTTP requests, in seconds. */
 const buckets = [0.005, 0.01, 0.025, 0.05, 0.075, 0.1, 0.25, 0.5, 0.75, 1, 2.5, 5, 7.5, 10];
 
+export interface TelemetryOptions {
+  /** Names the span of a step. By default it has the name of the step. */
+  readonly spanName?: (step: StepInfo) => string;
+}
+
 /**
  * Hooks that report every step to OpenTelemetry, the way an API endpoint is.
  * - Traces: a span for each step, nested like the steps are. What a step calls, such as an instrumented `fetch`, becomes a
  *   child of its span.
  * - Metrics: `flow.step.duration`, a histogram in seconds. It also counts the calls, and the failures by `error.type`.
  *
- * Inputs and outputs are not recorded, because they may be private.
+ * Sampling is up to your OpenTelemetry setup. Inputs and outputs are not recorded, because they may be private.
  * @example await placeOrder(order, { hooks: openTelemetry() })
  */
-export function openTelemetry(): Hooks {
+export function openTelemetry({ spanName = ({ name }) => name }: TelemetryOptions = {}): Hooks {
   const tracer = trace.getTracer('flow-wing');
   const duration = metrics.getMeter('flow-wing').createHistogram('flow.step.duration', {
     description: 'How long a step of a flow took',
@@ -26,7 +31,7 @@ export function openTelemetry(): Hooks {
 
   return {
     onStart: (step) => {
-      spans.set(step, tracer.startSpan(step.path.at(-1) ?? 'flow', { attributes: describe(step) }));
+      spans.set(step, tracer.startSpan(spanName(step), { attributes: describe(step) }));
     },
     [callInside]: (step, call) => {
       const span = spans.get(step);

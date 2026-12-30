@@ -146,12 +146,23 @@ const log: Hooks = {
 await placeOrder(order, { hooks: log });
 ```
 
-- `onStart(step)` gets the `path`, the `input`, and the `kind`, which is `step` or `undo`.
+- `onStart(step)` gets the step's `name`, its `path`, the `input`, and the `kind`, which is `step` or `undo`.
 - `onEnd(step, result)` gets the same `step` object, and `{ ok: true, value, ms }` or `{ ok: false, error, ms }`.
+- `when(step)` chooses the steps that the hooks are told about. Without it, they are told about every step.
 - Hooks only watch. They can't change, delay or fail a step, so a flow does the same with or without them. If a hook throws,
   that surfaces as an uncaught exception.
 - `retry`, `timeout` and `attempt` aren't steps of their own, so a step that needed three tries is reported once. To log each
   failed try, do it in `when`.
+
+### Different hooks for different steps
+
+```ts
+const hooks = [
+  log, // every step
+  { when: ({ name }) => name === 'chargeCard', onEnd: alertOnDecline }, // one step
+  { ...openTelemetry(), when: ({ path }) => path.length <= 2 }, // the flow and its own steps, nothing deeper
+];
+```
 
 ### What to log where
 
@@ -185,6 +196,12 @@ This measures every step the way you would measure an API endpoint:
 - **Metrics:** `flow.step.duration` records how long each step takes, in seconds. The same metric counts the calls, and the
   failures by `error.type`, so you can chart the rate, the errors and the 95th percentile of any step, and set alerts on them.
 - **Traces:** every step becomes a span, nested like the steps are.
+
+To name spans your way, pass `openTelemetry({ spanName: ({ path }) => path.join('.') })`.
+
+Sampling is up to your OpenTelemetry setup. A sampler can decide by step, because it gets the step's path as `flow.step`. To
+keep every trace that has a failure, use tail sampling in the collector, because a failure is only known at the end. The
+metrics count every call, sampled or not.
 
 What a step calls, such as an instrumented `fetch` or database client, shows up inside its span. A failed step has the
 error's message. Inputs and outputs are left out, because they may be private. From there the data goes wherever your app

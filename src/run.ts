@@ -21,6 +21,8 @@ export interface Run<Context = unknown> {
 export type Step<In, Out, Context = unknown> = (input: In, run: Run<Context>) => Out;
 
 export interface StepInfo {
+  /** The last part of `path`, such as `chargeCard`. */
+  readonly name: string;
   readonly path: readonly string[];
   /** `undo` when the step is undoing another one. */
   readonly kind: 'step' | 'undo';
@@ -44,6 +46,8 @@ export type StepResult = { readonly ms: number } & (
  * };
  */
 export interface Hooks {
+  /** Which steps to tell these hooks about. Every step, by default. */
+  readonly when?: (step: StepInfo) => boolean;
   readonly onStart?: (step: StepInfo) => void;
   readonly onEnd?: (step: StepInfo, result: StepResult) => void;
   /** Calls the step's function, so that tracing can make its span the active one. Internal. */
@@ -94,10 +98,10 @@ export async function callStep<In, Out, Context>(
   kind: StepInfo['kind'] = 'step',
 ): Promise<Awaited<Out>> {
   const { signal } = parent;
-  const hooks = label ? [parent.hooks ?? []].flat() : [];
   const path = label ? [...parent.path, label] : parent.path;
   const children = new Set<Promise<unknown>>();
-  const info: StepInfo = { path, kind, input };
+  const info: StepInfo = { name: label, path, kind, input };
+  const hooks = label ? [parent.hooks ?? []].flat().filter((hook) => report(() => hook.when?.(info) ?? true)) : [];
   const start = performance.now();
   const end = (result: StepResult) => {
     for (const hook of hooks) report(() => hook.onEnd?.(info, result));
@@ -130,13 +134,14 @@ export async function callStep<In, Out, Context>(
 }
 
 /** Calls a hook. If it throws, the error surfaces on its own, as it does for the listeners of an `EventTarget`. */
-function report(callHook: () => void): void {
+function report<Out>(callHook: () => Out): Out | undefined {
   try {
-    callHook();
+    return callHook();
   } catch (error) {
     queueMicrotask(() => {
       throw error;
     });
+    return undefined;
   }
 }
 

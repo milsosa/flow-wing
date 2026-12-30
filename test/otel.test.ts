@@ -1,6 +1,7 @@
 import { context, metrics, SpanStatusCode, trace } from '@opentelemetry/api';
 import { AsyncLocalStorageContextManager } from '@opentelemetry/context-async-hooks';
-import { TracerProvider, InMemorySpanExporter, SimpleSpanProcessor } from '@opentelemetry/sdk-trace';
+import { InMemorySpanExporter, SamplingDecision, SimpleSpanProcessor, TracerProvider } from '@opentelemetry/sdk-trace';
+import type { Sampler } from '@opentelemetry/sdk-trace';
 import {
   AggregationTemporality,
   InMemoryMetricExporter,
@@ -11,6 +12,7 @@ import { afterEach, expect, it } from 'vitest';
 import { onOrderPlaced } from '../examples/orders/order.ts';
 import { InMemory, Refused } from '../examples/orders/services.ts';
 import { all, each, flow, retry } from '../src/index.ts';
+import type { StepInfo } from '../src/index.ts';
 import { openTelemetry } from '../src/otel.ts';
 
 // The real OpenTelemetry SDK, keeping the spans in memory instead of sending them.
@@ -106,6 +108,39 @@ it('keeps orders that run at the same time apart, with the same hooks', async ()
         .map((order) => order.replace('onOrderPlaced', '')),
     ).size,
   ).toBe(1);
+});
+
+it('can name spans differently, and leave steps out without breaking the nesting', async () => {
+  const f = flow('f').do(
+    'outer',
+    flow('g').do(
+      'noise',
+      flow('h').do('inner', () => {}),
+    ),
+  );
+  const spanName = ({ name, path }: StepInfo) => `${path.length} ${name}`;
+  await f(undefined, { hooks: { ...openTelemetry({ spanName }), when: ({ name }) => name !== 'noise' } });
+  expect(traces()).toEqual({ count: 1, lines: ['1 f', '  2 outer', '    4 inner'] });
+});
+
+it('leaves sampling to OpenTelemetry, which can decide by step', async () => {
+  const { NOT_RECORD, RECORD_AND_SAMPLED } = SamplingDecision;
+  const sampler: Sampler = {
+    shouldSample: (_context, _traceId, _name, _kind, attributes) => ({
+      decision: attributes['flow.step'] === 'f > noise' ? NOT_RECORD : RECORD_AND_SAMPLED,
+    }),
+  };
+  trace.disable();
+  trace.setGlobalTracerProvider(
+    new TracerProvider({ sampler, spanProcessors: [new SimpleSpanProcessor({ exporter })] }),
+  );
+  const f = flow('f')
+    .do('noise', () => {})
+    .do('charge', () => {});
+  await f(undefined, { hooks: openTelemetry() });
+  trace.disable();
+  trace.setGlobalTracerProvider(provider);
+  expect(traces().lines).toEqual(['f', '  charge']);
 });
 
 it('measures every step: how often it runs, how often it fails, and how long it takes', async () => {

@@ -381,15 +381,15 @@ describe('hooks', () => {
     const error = await failure(f(2, { hooks: { onStart, onEnd } }));
     expect(onEnd.mock.calls).toEqual([
       [
-        { path: ['f', 'double'], kind: 'step', input: 2 },
+        { name: 'double', path: ['f', 'double'], kind: 'step', input: 2 },
         { ok: true, value: 4, ms: expect.any(Number) },
       ],
       [
-        { path: ['f', 'fail'], kind: 'step', input: 4 },
+        { name: 'fail', path: ['f', 'fail'], kind: 'step', input: 4 },
         { ok: false, error, ms: expect.any(Number) },
       ],
       [
-        { path: ['f'], kind: 'step', input: 2 },
+        { name: 'f', path: ['f'], kind: 'step', input: 2 },
         { ok: false, error, ms: expect.any(Number) },
       ],
     ]);
@@ -404,6 +404,19 @@ describe('hooks', () => {
     });
     await flow()(undefined, { hooks: [named('logs'), named('metrics')] });
     expect(seen).toEqual(['logs start', 'metrics start', 'logs end', 'metrics end']);
+  });
+
+  it('can choose which steps they are told about', async () => {
+    const seen: string[] = [];
+    const hooks: Hooks = {
+      when: ({ name }) => name === 'b',
+      onStart: ({ name }) => seen.push(`start ${name}`),
+      onEnd: ({ name }) => seen.push(`end ${name}`),
+    };
+    await flow('f')
+      .do('a', () => {})
+      .do('b', () => {})(undefined, { hooks });
+    expect(seen).toEqual(['start b', 'end b']);
   });
 
   it("can't break a step: what they throw is reported on its own", async () => {
