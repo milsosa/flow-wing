@@ -1,12 +1,14 @@
-import { isFrom, toFlowError } from '../errors.ts';
+import { isFrom, toFlowError, withUndoErrors } from '../errors.ts';
 import type { Scope, Step } from '../types/step.ts';
 import { InnerSteps } from './inner-steps.ts';
 import { isSelfStopping } from './self-stopping.ts';
+import { handOver, rollBack, undoList } from './undo.ts';
+import type { UndoList } from './undo.ts';
 import { untilAborted } from './until-aborted.ts';
 
 /**
  * Runs one step as a child of `parent` until it ends or is cancelled, and then ends the steps that it started.
- * It records where the step failed if it throws.
+ * If it throws, this undoes what had finished inside it, and records where it failed.
  */
 export async function callStep<In, Out, Context>(
   step: Step<In, Out, Context>,
@@ -18,20 +20,26 @@ export async function callStep<In, Out, Context>(
   const path = label ? [...parent.path, label] : parent.path;
   const { signal } = parent;
   const innerSteps = new InnerSteps(signal);
+  const undos: UndoList = [];
   try {
     signal.throwIfAborted();
     // Async, so that it never throws, and a query builder that is only like a promise becomes a real one.
-    const call = async () => step(input, createScope({ ...parent, path }, innerSteps));
-    if (isSelfStopping(step)) return await call();
-
-    const output = await untilAborted(call(), signal, innerSteps);
-    signal.throwIfAborted();
-    await innerSteps.end(new DOMException('the step that started it has ended', 'AbortError'));
+    const call = async () => step(input, createScope({ ...parent, path, [undoList]: undos }, innerSteps));
+    let output: Awaited<Out>;
+    if (isSelfStopping(step)) {
+      output = await call();
+    } else {
+      output = await untilAborted(call(), signal, innerSteps);
+      signal.throwIfAborted();
+      await innerSteps.endUnneeded();
+    }
+    handOver(undos, parent[undoList]);
     return output;
   } catch (cause) {
     await innerSteps.end(cause);
     // An error after a cancel is only a result of it, unless a step recorded it.
-    throw toFlowError(signal.aborted && !isFrom(cause, path) ? signal.reason : cause, path);
+    const reason = signal.aborted && !isFrom(cause, path) ? signal.reason : cause;
+    throw await rollBack(undos, withUndoErrors(toFlowError(reason, path), innerSteps.undoErrors), path);
   }
 }
 

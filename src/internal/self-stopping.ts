@@ -1,6 +1,6 @@
 /**
  * Steps that only wait for the steps inside them, such as `all` and flows. When a run is cancelled the steps inside stop, and
- * so these stop too. They have to be waited for, because their error says more precisely where the run was.
+ * so these stop too. They have to be waited for, because the steps inside may still be undoing their work.
  */
 const selfStoppingSteps = new WeakSet<object>();
 
