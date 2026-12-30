@@ -53,11 +53,56 @@ export function attempt<In, Out, Context>(
   });
 }
 
+export interface Retry {
+  /** How many times to run the step at most, counting the first. */
+  readonly attempts: number;
+  /** Milliseconds to wait before the next attempt, or a function of how many have failed. */
+  readonly delay?: number | ((failures: number) => number);
+  /** Decides whether a failure is worth another attempt. Every failure is, by default. */
+  readonly when?: (error: FlowError) => boolean;
+}
+
+/** Runs a step again when it fails. Gives up with the last error. Cancelling the run stops it. */
+export function retry<In, Out, Context>(
+  step: Step<In, Out, Context>,
+  { attempts, delay = 0, when = () => true }: Retry,
+): Step<In, Promise<Awaited<Out>>, Context> {
+  assertPositiveInteger('attempts', attempts);
+  const tryOnce = attempt(step);
+
+  return named('retry', async (input, run): Promise<Awaited<Out>> => {
+    for (let failures = 1; ; failures++) {
+      const result = await tryOnce(input, run);
+      if (result.ok) return result.value;
+      if (failures === attempts || !when(result.error)) throw result.error;
+      await sleep(typeof delay === 'number' ? delay : delay(failures), run.signal);
+    }
+  });
+}
+
+function sleep(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const cancel = () => {
+      clearTimeout(timer);
+      reject(signal.reason);
+    };
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', cancel);
+      resolve();
+    }, ms);
+    signal.addEventListener('abort', cancel, { once: true });
+  });
+}
+
+function assertPositiveInteger(name: string, value: number): void {
+  if (!Number.isInteger(value) || value < 1) {
+    throw new RangeError(`${name} must be a positive integer, got ${value}`);
+  }
+}
+
 /** Like `Promise.all(items.map(fn))`, but limited, and the first failure aborts the rest. */
 function createMapper({ concurrency = Infinity }: Concurrency = {}) {
-  if (concurrency !== Infinity && !(Number.isInteger(concurrency) && concurrency > 0)) {
-    throw new RangeError(`concurrency must be a positive integer, got ${concurrency}`);
-  }
+  if (concurrency !== Infinity) assertPositiveInteger('concurrency', concurrency);
 
   return async <Item, Result, Context>(
     items: readonly Item[],

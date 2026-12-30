@@ -26,6 +26,8 @@ What you get over plain `await`:
 
 If you don't need those, `await` is simpler.
 
+![Six ways to use flow-wing: compose, do different things at once, do one thing to every item, branch, retry, and handle errors](docs/patterns.svg)
+
 ## Install
 
 ```bash
@@ -68,6 +70,21 @@ A flow rejects with a `FlowError`, which has `path` and `cause`. To carry on ins
 ```ts
 each(attempt(sendInvite)) // gives { ok: true, value } or { ok: false, error } for each item
 ```
+
+## Retrying
+
+```ts
+import { isMatching, P } from 'ts-pattern';
+
+retry(callBank, {
+  attempts: 3, // counting the first
+  delay: (failures) => failures * 200, // or a number, in milliseconds
+  when: isMatching({ cause: P.instanceOf(BankTimeout) }), // or any function of the FlowError
+});
+```
+
+`when` decides whether a failure is worth another try, so a declined card can fail at once while a timeout gets three
+chances. Without it, every failure is retried. `retry` takes a whole flow too, and then runs it from its start.
 
 ## Cancelling
 
@@ -117,7 +134,14 @@ flow<Payment>('checkout')
 In a `match`, give `to` a function whose parameter has a type, or a flow. TypeScript can't infer the parameter of
 `to((x) => ...)` there. Write short branches as plain functions, as in the last two above.
 
-See [examples](examples) for complete programs.
+## All of it together
+
+Every piece takes a step and gives back a step, so they combine freely: `each(attempt(retry(loadUser, { attempts: 3 })))`
+loads many users, tries each up to three times, and reports the ones that still fail.
+
+This is [examples/checkout.ts](examples/checkout.ts), which uses every piece:
+
+![The checkout example: prepare the order, branch on the payment, retry bank timeouts, and turn every outcome into an answer](docs/checkout.svg)
 
 ## Coming from v2
 

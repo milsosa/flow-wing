@@ -1,5 +1,5 @@
 import { describe, expect, expectTypeOf, it, vi } from 'vitest';
-import { all, attempt, each, flow, FlowError } from '../src/index.ts';
+import { all, attempt, each, flow, FlowError, retry } from '../src/index.ts';
 import type { Flow } from '../src/index.ts';
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -202,6 +202,58 @@ describe('attempt', () => {
       .pipe(after);
     expect((await failure(f(undefined, { signal: controller.signal }))).cause).toMatchObject({ message: 'stop' });
     expect(after).not.toHaveBeenCalled();
+  });
+});
+
+describe('retry', () => {
+  /** Fails with each error in turn, then returns 'done'. */
+  const failing = (...errors: Error[]) =>
+    vi.fn<(input: string) => Promise<string>>(async () => {
+      const error = errors.shift();
+      if (error) throw error;
+      return 'done';
+    });
+
+  it('runs the step again with the same input until it works', async () => {
+    const step = failing(new Error('1'), new Error('2'));
+    const f = flow<string>().pipe(retry(step, { attempts: 3 }));
+    expectTypeOf(f).returns.resolves.toEqualTypeOf<string>();
+    expect(await f('in')).toBe('done');
+    expect(step.mock.calls.map(([input]) => input)).toEqual(['in', 'in', 'in']);
+  });
+
+  it('gives up with the last error', async () => {
+    const step = failing(new Error('1'), new Error('2'), new Error('3'));
+    const f = flow<string>('f').pipe(retry(flow<string>('load').pipe('get', step), { attempts: 2 }));
+    expect((await failure(f('in'))).message).toBe('f > retry > load > get: 2');
+    expect(step).toHaveBeenCalledTimes(2);
+  });
+
+  it('only retries failures that pass `when`', async () => {
+    const step = failing(new TypeError('try again'), new Error('final'));
+    const f = flow<string>().pipe(retry(step, { attempts: 5, when: ({ cause }) => cause instanceof TypeError }));
+    expect((await failure(f('in'))).cause).toMatchObject({ message: 'final' });
+    expect(step).toHaveBeenCalledTimes(2);
+  });
+
+  it('waits between attempts, and passes the number of failures to `delay`', async () => {
+    const delay = vi.fn((failures: number) => failures * 10);
+    const start = performance.now();
+    await flow<string>().pipe(retry(failing(new Error('1'), new Error('2')), { attempts: 3, delay }))('in');
+    expect(delay.mock.calls).toEqual([[1], [2]]);
+    expect(performance.now() - start).toBeGreaterThan(25);
+  });
+
+  it('stops waiting when the run is cancelled', async () => {
+    const step = failing(new Error('1'));
+    const f = flow<string>().pipe(retry(step, { attempts: 2, delay: 60_000 }));
+    const error = await failure(f('in', { signal: AbortSignal.timeout(5) }));
+    expect(error.cause).toMatchObject({ name: 'TimeoutError' });
+    expect(step).toHaveBeenCalledOnce();
+  });
+
+  it.each([0, 1.5, Infinity, NaN])('rejects %s attempts', (attempts) => {
+    expect(() => retry(() => 1, { attempts })).toThrow(RangeError);
   });
 });
 
