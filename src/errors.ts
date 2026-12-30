@@ -1,0 +1,34 @@
+/** Every failure inside a flow rejects with this. `cause` is what the step threw, or why the run was cancelled. */
+export class FlowError extends Error {
+  readonly path: readonly string[];
+  /** The undo steps that failed too, so what they should have undone is still there. */
+  readonly undoErrors: readonly FlowError[];
+
+  constructor(path: readonly string[], cause: unknown, undoErrors: readonly FlowError[] = undoErrorsOf(cause)) {
+    const reason = cause instanceof Error ? cause.message : String(cause);
+    // The message of the cause already mentions its own.
+    const others = undoErrors.filter((error) => !undoErrorsOf(cause).includes(error));
+    super(`${path.join(' > ')}: ${reason}${others.map(({ message }) => `; could not undo: ${message}`).join('')}`, {
+      cause,
+    });
+    this.name = 'FlowError';
+    this.path = path;
+    this.undoErrors = undoErrors;
+  }
+}
+
+const undoErrorsOf = (error: unknown) => (error instanceof FlowError ? error.undoErrors : []);
+
+/** Records where a step failed, unless a step inside it has already recorded that more precisely. */
+export const toFlowError = (cause: unknown, path: readonly string[]) =>
+  isFrom(cause, path) ? cause : new FlowError(path, cause);
+
+/** Whether an error comes from the step at `path`, or from a step inside it. */
+export const isFrom = (cause: unknown, path: readonly string[]): cause is FlowError =>
+  cause instanceof FlowError && path.every((part, i) => cause.path[i] === part);
+
+/** Adds failed undos from elsewhere to an error, so that none of them goes unnoticed. */
+export function withUndoErrors(error: FlowError, others: readonly FlowError[]): FlowError {
+  const undoErrors = new Set([...error.undoErrors, ...others]);
+  return undoErrors.size > error.undoErrors.length ? new FlowError(error.path, error.cause, [...undoErrors]) : error;
+}
