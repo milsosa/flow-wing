@@ -23,7 +23,7 @@ publish how it ended. Every one of those calls can fail, hang, answer too late o
 shipped and charged once, cancelled with nothing left behind, or reported to a person. This picture is drawn from their
 results:
 
-![How an order ends for every failure of every call, and for every pair of failures](../docs/order-failures.svg)
+![How an order ends when one of its steps goes wrong, and when two go wrong](../docs/order-failures.svg)
 
 It uses well-known patterns, and the library only provides the first three:
 
