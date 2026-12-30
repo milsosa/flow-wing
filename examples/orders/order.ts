@@ -51,10 +51,10 @@ const placeOrder = flow<Order, Services>('placeOrder').pipe(place, { undo: cance
  * Turns success or failure into the one outcome of this order. It starts a run of its own, so an order that is placed
  * stays placed if saving or publishing fails later.
  */
-async function decide(order: Order, { context, path, hooks }: Call): Promise<Outcome> {
+async function decide(order: Order, { context, path, hooks, engine }: Call): Promise<Outcome> {
   const orderId = order.id;
   try {
-    return { type: 'OrderShipped', orderId, tracking: await placeOrder(order, { context, path, hooks }) };
+    return { type: 'OrderShipped', orderId, tracking: await placeOrder(order, { context, path, hooks, engine }) };
   } catch (error) {
     const { message: reason, undoErrors } = error as FlowError;
     if (undoErrors.length === 0) return { type: 'OrderRejected', orderId, reason };

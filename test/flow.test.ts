@@ -1,6 +1,6 @@
 import { describe, expect, expectTypeOf, it, vi } from 'vitest';
-import { all, attempt, each, flow, FlowError, retry, timeout } from '../src/index.ts';
-import type { Flow, Hooks, StepInfo } from '../src/index.ts';
+import { all, attempt, each, flow, FlowError, retry, timeout, wrap } from '../src/index.ts';
+import type { Engine, Flow, Hooks, Step, StepInfo } from '../src/index.ts';
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 const boom = () => {
@@ -572,5 +572,80 @@ describe('undo', () => {
     expect(error.cause).toMatchObject({ message: 'no courier' });
     expect(error.undoErrors.map(({ path }) => path)).toEqual([['order', 'undo charge']]);
     expect(error.message).toBe('order > ship: no courier; could not undo: order > undo charge: boom');
+  });
+});
+
+describe('wrap', () => {
+  const cached = <Out>(step: Step<string, Out>, cache = new Map<string, Awaited<Out>>()) =>
+    wrap(step, async (key, _, call) => {
+      if (!cache.has(key)) cache.set(key, await call());
+      return cache.get(key)!;
+    });
+
+  it('decides whether to run the step, and keeps its name and types', async () => {
+    const loadUser = vi.fn(async (id: string) => ({ id }));
+    const paths: string[] = [];
+    const f = flow<string>('f').pipe('load', cached(loadUser));
+    expectTypeOf(f).returns.resolves.toEqualTypeOf<{ id: string }>();
+
+    for (let i = 0; i < 2; i++) await f('ana', { hooks: { onEnd: ({ path }) => paths.push(path.join(' > ')) } });
+    expect(loadUser).toHaveBeenCalledTimes(1);
+    expect(paths).toEqual(['f > load', 'f', 'f > load', 'f']);
+    expect(cached(boom).name).toBe('boom');
+  });
+
+  it('stops when the run is cancelled, even if the wrapper hangs', async () => {
+    const hangs = wrap(boom, () => new Promise<never>(() => {}));
+    const error = await failure(flow('f').pipe(hangs)(undefined, { signal: AbortSignal.timeout(5) }));
+    expect(error.path).toEqual(['f', 'boom']);
+  });
+
+  it('waits for the step inside to undo its work before it rejects', async () => {
+    const log: string[] = [];
+    const inner = flow('inner')
+      .do('a', () => void log.push('a'), { undo: () => sleep(5).then(() => log.push('undo a')) })
+      .pipe('slow', () => sleep(10_000));
+    await failure(flow().pipe(wrap(inner, (_, __, call) => call()))(undefined, { signal: AbortSignal.timeout(5) }));
+    expect(log).toEqual(['a', 'undo a']);
+  });
+});
+
+describe('engine', () => {
+  it('runs every step, nested ones and undos included', async () => {
+    const seen: string[] = [];
+    const engine: Engine = {
+      run: ({ kind, path }, execute) => {
+        seen.push(`${kind} ${path.join(' > ')}`);
+        return execute();
+      },
+    };
+    const f = flow('f')
+      .do('a', () => 1, { undo: () => {} })
+      .pipe('both', all({ b: () => 2, c: boom }));
+    await failure(f(undefined, { engine }));
+    expect(seen).toEqual([
+      'step f',
+      'step f > a',
+      'step f > both',
+      'step f > both > b',
+      'step f > both > c',
+      'undo f > undo a',
+    ]);
+  });
+
+  it('can answer instead of a step, which the hooks are not told about', async () => {
+    const seen: string[] = [];
+    const engine: Engine = { run: async ({ name }, execute) => (name === 'boom' ? 'saved' : execute()) };
+    const f = flow('f').pipe(boom);
+    expect(await f(undefined, { engine, hooks: { onStart: ({ name }) => seen.push(name) } })).toBe('saved');
+    expect(seen).toEqual(['f']);
+  });
+
+  it('fails the step when it throws, like the step would', async () => {
+    const engine: Engine = {
+      run: ({ name }, execute) => (name === 'a' ? Promise.reject(new Error('no engine')) : execute()),
+    };
+    const error = await failure(flow('f').pipe('a', () => 1)(undefined, { engine }));
+    expect(error.message).toBe('f > a: no engine');
   });
 });

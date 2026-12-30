@@ -51,6 +51,8 @@ const placeOrder = flow<Order>('placeOrder')
   .pipe(ship); // the output of the flow
 ```
 
+![Three steps, one after the other: each one gets the answer of the one before it](docs/motion/pipe.svg)
+
 A step is called as `step(input, run)`. `run` has:
 
 |            |                                                                                      |
@@ -69,6 +71,10 @@ when the label matters.
 all({ user: loadUser, posts: loadPosts }); // same input to each, gives { user, posts }
 each(loadUser, { concurrency: 5 }); // one call per item of an array, keeps the order
 ```
+
+![all: three steps start at once, and the next step waits for the slowest](docs/motion/all.svg)
+
+![each: five items, two at a time](docs/motion/each.svg)
 
 The first failure rejects the flow straight away and aborts the others.
 
@@ -111,6 +117,8 @@ To limit one step instead of the whole flow, wrap it in `timeout`. The rest of t
 retry(timeout(callBank, 2000), { attempts: 3 });
 ```
 
+![retry and timeout: one try takes too long, one fails, and the third works](docs/motion/retry.svg)
+
 ## Rolling back
 
 ```ts
@@ -123,12 +131,14 @@ const placeOrder = flow<Order>('placeOrder')
 If shipping fails, or the run is cancelled, the flow refunds the card, releases the stock, and only then rejects. This is
 known as a saga.
 
+![Shipping fails, so the card is refunded, and then the stock is released](docs/motion/rollback.svg)
+
 - An undo gets the step's input, and `run` with the step's `output`.
 - **It also runs for the step that failed**, because a charge that timed out may still have gone through. So it must be
   safe to run when there is nothing to undo. To stop a late charge, cancel it by an id of your own, such as the order's.
 - An undo that fails doesn't stop the others. The error lists it in `undoErrors`: that work is still there, so tell someone.
 - A flow inside another one is undone too if the outer one fails later, unless you give it an `undo` of its own.
-- The list of undos is in memory. It doesn't survive a crash of the process.
+- The list of undos is in memory. It doesn't survive a crash of the process, unless the run is [durable](#engines-decide-how-steps-run).
 
 If your process can crash and start again, use one undo for the whole flow, because a new run doesn't know which steps the
 old one finished. [The order example](examples/README.md#orders) shows how, and is tested against thousands of
@@ -257,6 +267,55 @@ loads many users, tries each up to three times, and reports the ones that still 
 This is [examples/checkout.ts](examples/checkout.ts), which uses most of them:
 
 ![The checkout example: prepare the order, branch on the payment, retry bank timeouts, and turn every outcome into an answer](docs/checkout.svg)
+
+## Extending it
+
+There are three ways to add something from outside, and each has one job:
+
+| To                         | Use         | Given to    | It can                                                  |
+| -------------------------- | ----------- | ----------- | ------------------------------------------------------- |
+| see what happens           | `hooks`     | a run       | only watch. See [Watching a run](#watching-a-run)       |
+| change how one step runs   | `wrap`      | one step    | run it later, again or not at all, or change its answer |
+| change how every step runs | an `engine` | a whole run | answer from somewhere else, such as a database          |
+
+They keep flow-wing small: caching, rate limits and circuit breakers belong in your code or in other libraries.
+
+### `wrap` changes one step
+
+`attempt`, `retry` and `timeout` are made with `wrap`, so yours can do what they do:
+
+```ts
+import { wrap, type Step } from 'flow-wing';
+
+const cached = <Out>(step: Step<string, Out>, cache: Map<string, Awaited<Out>>) =>
+  wrap(step, async (key, run, call) => {
+    if (!cache.has(key)) cache.set(key, await call());
+    return cache.get(key)!;
+  });
+
+flow<string>().pipe(cached(loadUser, users)); // still called "loadUser" in errors, logs and traces
+```
+
+`call()` runs the step with its input. Cancelling, undoing and nested steps keep working through it.
+
+### Engines decide how steps run
+
+An engine is one function that gets every step of a run, with nested steps and undos included:
+
+```ts
+const engine: Engine = {
+  run: (step, execute) => execute(), // or return an answer without running the step
+};
+
+await placeOrder(order, { engine });
+```
+
+A run has one engine at most, so you never have to work out in which order several of them apply.
+
+This is enough to build **durable flows**, which carry on after a crash. [examples/durable](examples/README.md#durable-flows)
+is a prototype that saves every answer, with adapters for memory and SQLite. It isn't part of the package:
+
+![The process dies while shipping. A new one finds the saved answers, and only ships](docs/motion/durable.svg)
 
 ## Coming from v2
 

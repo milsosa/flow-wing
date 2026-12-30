@@ -1,9 +1,6 @@
 import { builtIn, callStep, createRun, FlowError } from './run.ts';
 import type { Run, Step } from './run.ts';
 
-// `attempt`, `retry` and `timeout` change how a step runs, but aren't steps of their own. They take the step's name and run it
-// without a label, so paths and hooks only show the step.
-
 export interface Concurrency {
   /** How many steps may run at once. Unlimited by default. */
   readonly concurrency?: number;
@@ -49,15 +46,42 @@ export function each<Item, Out, Context>(
 }
 
 /**
+ * Changes how a step runs, without adding a step: the result has the step's name, and paths and hooks only show the step.
+ * `attempt`, `retry` and `timeout` are made with it, and so can your own.
+ *
+ * `call()` runs the step with the same input, as often as you like or not at all. It takes another signal if the step should
+ * stop earlier than the run does.
+ * @example
+ * const cached = <Out>(step: Step<string, Out>, cache: Map<string, Awaited<Out>>) =>
+ *   wrap(step, async (key, _, call) => {
+ *     if (!cache.has(key)) cache.set(key, await call());
+ *     return cache.get(key)!;
+ *   });
+ */
+export function wrap<In, Out, Result, Context>(
+  step: Step<In, Out, Context>,
+  around: (input: In, run: Run<Context>, call: (signal?: AbortSignal) => Promise<Awaited<Out>>) => Promise<Result>,
+): Step<In, Promise<Result>, Context> {
+  const wrapped: Step<In, Promise<Result>, Context> = (input, run) =>
+    around(input, run, (signal = run.signal) => {
+      // Without a name, it runs as a part of this step.
+      const inside: typeof step = (_, insideRun) =>
+        callStep(step, input, createRun({ ...insideRun, signal }), '') as Out;
+      return run.to(builtIn('', inside))(input);
+    });
+  return Object.defineProperty(wrapped, 'name', { value: step.name });
+}
+
+/**
  * Turns a step's failure into a value, so the flow carries on. Cancelling the run still stops it.
  * @example flow<string>().pipe(attempt(loadUser)).pipe((result) => (result.ok ? result.value : guest))
  */
 export function attempt<In, Out, Context>(
   step: Step<In, Out, Context>,
 ): Step<In, Promise<Attempt<Awaited<Out>>>, Context> {
-  return builtIn(step.name, async (input, run) => {
+  return wrap(step, async (_, run, call) => {
     try {
-      return { ok: true, value: await callStep(step, input, run, '') };
+      return { ok: true, value: await call() };
     } catch (error) {
       if (run.signal.aborted) throw error;
       return { ok: false, error: error as FlowError };
@@ -83,13 +107,14 @@ export function retry<In, Out, Context>(
   { attempts, delay = 0, when = () => true }: Retry,
 ): Step<In, Promise<Awaited<Out>>, Context> {
   assertPositiveInteger('attempts', attempts);
-  const tryOnce = attempt(step);
 
-  return builtIn(step.name, async (input, run): Promise<Awaited<Out>> => {
+  return wrap(step, async (_, run, call): Promise<Awaited<Out>> => {
     for (let failures = 1; ; failures++) {
-      const result = await tryOnce(input, run);
-      if (result.ok) return result.value;
-      if (failures === attempts || !when(result.error)) throw result.error;
+      try {
+        return await call();
+      } catch (error) {
+        if (run.signal.aborted || failures === attempts || !when(error as FlowError)) throw error;
+      }
       await sleep(typeof delay === 'number' ? delay : delay(failures), run.signal);
     }
   });
@@ -105,12 +130,11 @@ export function timeout<In, Out, Context>(
 ): Step<In, Promise<Awaited<Out>>, Context> {
   assertPositiveInteger('ms', ms);
 
-  return builtIn(step.name, async (input, run): Promise<Awaited<Out>> => {
+  return wrap(step, async (_, run, call): Promise<Awaited<Out>> => {
     const clock = new AbortController();
     const timer = setTimeout(() => clock.abort(new DOMException(`took longer than ${ms} ms`, 'TimeoutError')), ms);
     try {
-      const signal = AbortSignal.any([run.signal, clock.signal]);
-      return await callStep(step, input, createRun({ ...run, signal }), '');
+      return await call(AbortSignal.any([run.signal, clock.signal]));
     } finally {
       clearTimeout(timer);
     }

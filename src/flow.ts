@@ -2,7 +2,9 @@ import { builtIn, callStep, createRun, FlowError, rollBack, undoList } from './r
 import type { Run, Step, UndoList } from './run.ts';
 
 /** What the caller passes to a flow. A flow that declares a context requires it. */
-export type RunOptions<Context> = Partial<Pick<Run, 'signal' | 'path' | 'hooks'>> & { readonly context: Context };
+export type RunOptions<Context> = Partial<Pick<Run, 'signal' | 'path' | 'hooks' | 'engine'>> & {
+  readonly context: Context;
+};
 
 type RunArgs<Context> = unknown extends Context
   ? [options?: Partial<RunOptions<Context>>]
@@ -64,9 +66,9 @@ interface NamedStep extends AnyOptions {
 
 function build(name: string, steps: readonly NamedStep[]): Flow<unknown, unknown> {
   const execute = async (input: unknown, options: AnyRunOptions = {}): Promise<unknown> => {
-    const { context, signal = new AbortController().signal, path, hooks, [undoList]: parentUndos } = options;
+    const { context, signal = new AbortController().signal, path, hooks, engine, [undoList]: parentUndos } = options;
     const undos: UndoList = [];
-    const run = createRun({ context, signal, path: path ?? [], hooks, [undoList]: undos });
+    const run = createRun({ context, signal, path: path ?? [], hooks, engine, [undoList]: undos });
 
     try {
       // Started by a caller, not by another flow: run as a step, so that the hooks see the whole flow.

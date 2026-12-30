@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 244" width="760" height="244" role="img" aria-label="Each step gets the answer of the one before it. This run started with 3.">
+<style>@keyframes m0{0%,0%{transform:scaleX(0)}18.18%,100%{transform:scaleX(1)}}.m0{animation:m0 5.5s linear infinite;transform-origin:150px 0}@keyframes m1{0%,18.18%{transform:scaleX(0)}36.36%,100%{transform:scaleX(1)}}.m1{animation:m1 5.5s linear infinite;transform-origin:326.67px 0}@keyframes m2{0%,36.36%{transform:scaleX(0)}54.55%,100%{transform:scaleX(1)}}.m2{animation:m2 5.5s linear infinite;transform-origin:503.33px 0}@keyframes m3{0%,18.18%{opacity:0;transform:scale(.3)}20.18%{opacity:1;transform:scale(1.15)}22.18%,100%{opacity:1;transform:scale(1)}}.m3{animation:m3 5.5s linear infinite;transform-origin:326.67px 85px}@keyframes m4{0%,36.36%{opacity:0;transform:scale(.3)}38.36%{opacity:1;transform:scale(1.15)}40.36%,100%{opacity:1;transform:scale(1)}}.m4{animation:m4 5.5s linear infinite;transform-origin:503.33px 131px}@keyframes m5{0%,54.55%{opacity:0;transform:scale(.3)}56.55%{opacity:1;transform:scale(1.15)}58.55%,100%{opacity:1;transform:scale(1)}}.m5{animation:m5 5.5s linear infinite;transform-origin:680px 177px}@keyframes m6{0%{transform:translateX(0);opacity:1}54.55%{transform:translateX(530px);opacity:1}57.55%,100%{transform:translateX(530px);opacity:0}}.m6{animation:m6 5.5s linear infinite}@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style>
+<defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="#94a3b8"/></marker></defs>
+<rect width="760" height="244" rx="12" fill="#f8fafc"/>
+<text x="24" y="32" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="14" font-weight="600" fill="#1d4ed8" xml:space="preserve">flow().pipe(double).pipe(addOne).pipe(toText)</text>
+<text x="134" y="90" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" fill="#1f2937" text-anchor="end">double</text>
+<path d="M150 85H736" stroke="#94a3b8" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="134" y="136" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" fill="#1f2937" text-anchor="end">addOne</text>
+<path d="M150 131H736" stroke="#94a3b8" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="134" y="182" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" fill="#1f2937" text-anchor="end">toText</text>
+<path d="M150 177H736" stroke="#94a3b8" stroke-width="1.5" marker-end="url(#a)"/>
+<g opacity="0" class="m6"><path d="M150 62V200" stroke="#1d4ed8" stroke-width="1.5"/></g>
+<rect class="m0" x="150" y="80" width="176.67" height="10" rx="5" fill="#64748b" fill-opacity=".35"/>
+<rect class="m1" x="326.67" y="126" width="176.66" height="10" rx="5" fill="#64748b" fill-opacity=".35"/>
+<rect class="m2" x="503.33" y="172" width="176.67" height="10" rx="5" fill="#64748b" fill-opacity=".35"/>
+<g class="m3"><rect x="312.67" y="71" width="28" height="28" rx="14" fill="#15803d" stroke="#15803d" stroke-width="2"/><text x="326.67" y="90" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" font-weight="600" fill="#fff" text-anchor="middle">6</text></g>
+<g class="m4"><rect x="489.33" y="117" width="28" height="28" rx="14" fill="#15803d" stroke="#15803d" stroke-width="2"/><text x="503.33" y="136" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" font-weight="600" fill="#fff" text-anchor="middle">7</text></g>
+<g class="m5"><rect x="660" y="163" width="40" height="28" rx="14" fill="#15803d" stroke="#15803d" stroke-width="2"/><text x="680" y="182" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" font-weight="600" fill="#fff" text-anchor="middle">"7"</text></g>
+<text x="24" y="228" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" fill="#475569">Each step gets the answer of the one before it. This run started with 3.</text>
+</svg>

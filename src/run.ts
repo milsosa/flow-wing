@@ -8,6 +8,8 @@ export interface Run<Context = unknown> {
   readonly path: readonly string[];
   /** Told about every step, given by the caller. One, or several. */
   readonly hooks?: Hooks | readonly Hooks[] | undefined;
+  /** Decides how steps are run, given by the caller. Steps simply run without one. */
+  readonly engine?: Engine | undefined;
   /**
    * Calls another step from inside this one, keeping the context, signal and path.
    * @example flow<User>().pipe((user, { to }) => (user.isPro ? to(proSetup)(user) : to(freeSetup)(user)))
@@ -29,8 +31,6 @@ export interface StepInfo {
   readonly input: unknown;
 }
 
-export const callInside = Symbol('callInside');
-
 /** How a step ended, and how long it took in milliseconds. */
 export type StepResult = { readonly ms: number } & (
   | { readonly ok: true; readonly value: unknown }
@@ -50,8 +50,23 @@ export interface Hooks {
   readonly when?: (step: StepInfo) => boolean;
   readonly onStart?: (step: StepInfo) => void;
   readonly onEnd?: (step: StepInfo, result: StepResult) => void;
-  /** Calls the step's function, so that tracing can make its span the active one. Internal. */
-  readonly [callInside]?: <Out>(step: StepInfo, call: () => Out) => Out;
+  /**
+   * Makes something active while the step runs, such as a trace span in an `AsyncLocalStorage`. It has to return `call()`.
+   * @example runInside: (step, call) => storage.run(step.name, call)
+   */
+  readonly runInside?: <Out>(step: StepInfo, call: () => Out) => Out;
+}
+
+/**
+ * Decides how each step is run. This is for extensions that need more than watching, such as durable flows, which return a
+ * saved output instead of running a step again. A run has one engine at most, so there is no order of engines to think about.
+ *
+ * `execute` runs the step and tells the hooks. Without it, the step doesn't run and the hooks aren't told.
+ * Steps that call other steps, such as flows, go through the engine too.
+ * @example const plain: Engine = { run: (step, execute) => execute() };
+ */
+export interface Engine {
+  readonly run: (step: StepInfo, execute: () => Promise<unknown>) => Promise<unknown>;
 }
 
 /** Every failure inside a flow rejects with this. `cause` is what the step threw, or why the run was cancelled. */
@@ -87,7 +102,7 @@ export function createRun<Context>(
 }
 
 /**
- * Runs one step as a child of `parent`, tells the hooks, and records where it failed if it throws.
+ * Runs one step as a child of `parent`, through the engine if there is one, and records where it failed if it throws.
  * Without a label it runs as a part of its parent, not as a step of its own.
  */
 export async function callStep<In, Out, Context>(
@@ -97,38 +112,72 @@ export async function callStep<In, Out, Context>(
   label = step.name,
   kind: StepInfo['kind'] = 'step',
 ): Promise<Awaited<Out>> {
-  const { signal } = parent;
-  const path = label ? [...parent.path, label] : parent.path;
-  const children = new Set<Promise<unknown>>();
-  const info: StepInfo = { name: label, path, kind, input };
-  const hooks = label ? [parent.hooks ?? []].flat().filter((hook) => report(() => hook.when?.(info) ?? true)) : [];
-  const start = performance.now();
-  const end = (result: StepResult) => {
-    for (const hook of hooks) report(() => hook.onEnd?.(info, result));
-  };
-  for (const hook of hooks) report(() => hook.onStart?.(info));
+  if (!label) return execute(step, input, parent, []);
 
+  const path = [...parent.path, label];
+  const info: StepInfo = { name: label, path, kind, input };
+  const run = () => tellHooks(info, parent.hooks, (inside) => execute(step, input, { ...parent, path }, inside));
+  if (!parent.engine) return run();
+  try {
+    return (await parent.engine.run(info, run)) as Awaited<Out>;
+  } catch (cause) {
+    throw toFlowError(cause, path);
+  }
+}
+
+type RunInside = <Out>(call: () => Out) => Out;
+
+async function execute<In, Out, Context>(
+  step: Step<In, Out, Context>,
+  input: In,
+  parent: Run<Context>,
+  inside: readonly RunInside[],
+): Promise<Awaited<Out>> {
+  const { signal, path } = parent;
+  const children = new Set<Promise<unknown>>();
   try {
     signal.throwIfAborted();
-    let call = () => step(input, createRun({ ...parent, path }, children));
-    for (const { [callInside]: inside } of hooks) {
-      const inner = call;
-      if (inside) call = () => inside(info, inner);
-    }
-    const result = call();
+    const call = () => step(input, createRun(parent, children));
+    const result = inside.reduce((inner, runInside) => () => runInside(inner), call)();
     // Built-in steps stop by themselves, because the steps inside them do.
-    const raced = result instanceof Promise && !builtIns.has(step) ? untilAborted(result, signal, children) : result;
-    const value = await raced;
-    if (!builtIns.has(step)) signal.throwIfAborted();
-    end({ ok: true, value, ms: performance.now() - start });
-    return value;
+    if (builtIns.has(step)) return await result;
+    const output = await (result instanceof Promise ? untilAborted(result, signal, children) : result);
+    signal.throwIfAborted();
+    return output;
   } catch (cause) {
     // Steps started through `to` may still be running, and have to be undone too once they're done.
     await Promise.allSettled(children);
-    // A nested step already recorded a more precise path below this one.
-    const isPrecise = cause instanceof FlowError && path.every((part, i) => cause.path[i] === part);
-    const error = isPrecise ? cause : new FlowError(path, signal.aborted ? signal.reason : cause);
-    end({ ok: false, error, ms: performance.now() - start });
+    throw toFlowError(signal.aborted && !isFrom(cause, path) ? signal.reason : cause, path);
+  }
+}
+
+/** A nested step has already recorded a more precise path below this one. */
+const isFrom = (cause: unknown, path: readonly string[]): cause is FlowError =>
+  cause instanceof FlowError && path.every((part, i) => cause.path[i] === part);
+
+const toFlowError = (cause: unknown, path: readonly string[]) =>
+  isFrom(cause, path) ? cause : new FlowError(path, cause);
+
+async function tellHooks<Out>(
+  step: StepInfo,
+  given: Run['hooks'] = [],
+  execute: (inside: RunInside[]) => Promise<Out>,
+): Promise<Out> {
+  const hooks = [given].flat().filter((hook) => report(() => hook.when?.(step) ?? true));
+  const start = performance.now();
+  const end = (result: StepResult) => {
+    for (const hook of hooks) report(() => hook.onEnd?.(step, result));
+  };
+
+  for (const hook of hooks) report(() => hook.onStart?.(step));
+  try {
+    const value = await execute(
+      hooks.flatMap(({ runInside }) => (runInside ? [<T>(call: () => T) => runInside(step, call)] : [])),
+    );
+    end({ ok: true, value, ms: performance.now() - start });
+    return value;
+  } catch (error) {
+    end({ ok: false, error: error as FlowError, ms: performance.now() - start });
     throw error;
   }
 }

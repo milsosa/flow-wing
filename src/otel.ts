@@ -1,6 +1,5 @@
 import { context, metrics, SpanStatusCode, trace } from '@opentelemetry/api';
 import type { Attributes, Span } from '@opentelemetry/api';
-import { callInside } from './run.ts';
 import type { Hooks, StepInfo } from './run.ts';
 
 /** The buckets that OpenTelemetry recommends for the duration of HTTP requests, in seconds. */
@@ -33,7 +32,7 @@ export function openTelemetry({ spanName = ({ name }) => name }: TelemetryOption
     onStart: (step) => {
       spans.set(step, tracer.startSpan(spanName(step), { attributes: describe(step) }));
     },
-    [callInside]: (step, call) => {
+    runInside: (step, call) => {
       const span = spans.get(step);
       return span ? context.with(trace.setSpan(context.active(), span), call) : call();
     },
