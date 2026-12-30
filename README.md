@@ -26,6 +26,7 @@ A step is called as `step(input, scope)`. `scope` has:
 | ------------------ | -------------------------------------------------------- |
 | `context`          | the value the caller passed as `context`                 |
 | `path`             | where the step sits, such as `['signup', 'create user']` |
+| `signal`           | an `AbortSignal`, to pass on to `fetch` and friends      |
 | `run(step, input)` | calls another step from inside this one                  |
 
 Steps are labelled by function name. Minifiers change those, so pass a name, `.pipe('create user', fn)`,
@@ -34,6 +35,18 @@ when the label matters.
 ## Failures
 
 A flow rejects with a `FlowError`. Its `path` names the step that failed, and `cause` is the original error.
+
+## Cancelling
+
+```ts
+await signup(email, { context, signal: AbortSignal.timeout(5000) });
+```
+
+The flow rejects at once, and the error names the step that was running. JavaScript can't stop a function from outside, so
+that step carries on in the background unless it uses `signal`. Pass it on wherever you can, as in `fetch(url, { signal })`.
+
+Steps that were started with `run` never outlive the step that started them. When it ends or fails, those that are still
+running are cancelled.
 
 ## Development
 
