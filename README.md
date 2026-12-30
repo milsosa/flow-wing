@@ -210,7 +210,21 @@ combinations of failures.
 
 ## Watching a run
 
-Hooks are told when a step starts and ends. Nested steps, undos and the flow itself are included:
+`logTo(console)` logs a line for every step when it ends. Any logger with `info` and `error` works, such as pino:
+
+```ts
+await placeOrder(order, { hooks: logTo(console) });
+```
+
+```
+ok        placeOrder > reserveStock (12 ms)
+failed    placeOrder > chargeCard (85 ms): card declined
+ok        placeOrder > undo reserveStock (9 ms)
+failed    placeOrder (107 ms)
+```
+
+It is a small [hook](src/log-to.ts). You can write your own, which is told when a step starts and ends. Nested steps, undos and
+the flow itself are included:
 
 ```ts
 const log: Hooks = {
@@ -272,6 +286,7 @@ This measures every step the way you would measure an API endpoint:
 
 - **Metrics:** `flow.step.duration` records how long each step takes, in seconds. The same metric counts the calls, and the
   failures by `error.type`, so you can chart the rate, the errors and the 95th percentile of any step, and set alerts on them.
+  A failure that `attempt` turned into a value counts too, with `flow.handled` set, so that alerts can leave it out.
 - **Traces:** every step becomes a span, nested like the steps are.
 
 To name spans your way, pass `openTelemetry({ spanName: ({ path }) => path.join('.') })`.

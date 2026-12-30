@@ -1,4 +1,5 @@
 import { toFlowError } from '../errors.ts';
+import { markHandled } from '../internal/handled.ts';
 import type { Attempt } from '../types/options.ts';
 import type { Step } from '../types/step.ts';
 import { wrap } from './wrap.ts';
@@ -10,12 +11,14 @@ import { wrap } from './wrap.ts';
 export function attempt<In, Out, Context>(
   step: Step<In, Out, Context>,
 ): Step<In, Promise<Attempt<Awaited<Out>>>, Context> {
-  return wrap(step, async (_, scope, call) => {
+  return wrap(step, async (_, scope, call): Promise<Attempt<Awaited<Out>>> => {
     try {
       return { ok: true, value: await call() };
     } catch (error) {
       if (scope.signal.aborted) throw error;
-      return { ok: false, error: toFlowError(error, scope.path) };
+      const failed = { ok: false, error: toFlowError(error, scope.path) } as const;
+      markHandled(failed, failed.error, scope.path);
+      return failed;
     }
   });
 }

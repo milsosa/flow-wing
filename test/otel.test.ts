@@ -11,7 +11,7 @@ import {
 import { afterEach, expect, it } from 'vitest';
 import { onOrderPlaced } from '../examples/orders/order.ts';
 import { InMemory, Refused } from '../examples/orders/services.ts';
-import { all, each, flow, retry } from '../src/index.ts';
+import { all, attempt, each, flow, retry } from '../src/index.ts';
 import type { StepInfo } from '../src/index.ts';
 import { openTelemetry } from '../src/otel.ts';
 
@@ -108,6 +108,15 @@ it('keeps orders that run at the same time apart, with the same hooks', async ()
         .map((order) => order.replace('onOrderPlaced', '')),
     ).size,
   ).toBe(1);
+});
+
+it('marks a step as failed when `attempt` handled its failure', async () => {
+  const boom = () => Promise.reject(new Refused('no answer'));
+  const f = flow('f').tap('news', attempt(boom)).pipe('ads', attempt(boom));
+  await f(undefined, { hooks: openTelemetry() });
+  expect(traces().lines).toEqual(['f', '  news (failed)', '  ads (failed)']);
+  const news = exporter.getFinishedSpans().find(({ name }) => name === 'news');
+  expect(news?.attributes).toMatchObject({ 'error.type': 'Refused', 'flow.handled': true });
 });
 
 it('can name spans differently, and leave steps out without breaking the nesting', async () => {

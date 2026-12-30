@@ -42,7 +42,7 @@ const release = async ({ from }: Offer) => {
 
 // An airline that fails or takes too long is left out.
 const findFlight = flow<string>('findFlight')
-  .pipe(() => Object.keys(airlines))
+  .pipe('list airlines', () => Object.keys(airlines))
   .pipe(each(attempt(timeout(askAirline, 200))))
   .pipe('cheapest', (answers) => {
     const offers = answers.flatMap((answer) => (answer.ok ? [answer.value] : []));

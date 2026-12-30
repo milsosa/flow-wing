@@ -1,5 +1,6 @@
 import { context, metrics, SpanStatusCode, trace } from '@opentelemetry/api';
 import type { Attributes, Span } from '@opentelemetry/api';
+import { handledError } from './internal/handled.ts';
 import type { Hooks, StepInfo } from './types/hooks.ts';
 
 /** The buckets that OpenTelemetry recommends for the duration of HTTP requests, in seconds. */
@@ -16,6 +17,7 @@ export interface TelemetryOptions {
  *   child of its span.
  * - Metrics: `flow.step.duration`, a histogram in seconds. It also counts the calls, and the failures by `error.type`.
  *
+ * A failure that `attempt` turned into a value counts as one too, with `flow.handled` set to `true`.
  * Sampling is up to your OpenTelemetry setup. Inputs and outputs are not recorded, because they may be private.
  * @example await placeOrder(order, { hooks: openTelemetry() })
  */
@@ -39,8 +41,10 @@ export function openTelemetry({ spanName = ({ name }) => name }: TelemetryOption
     onEnd: (step, result) => {
       const span = spans.get(step);
       const attributes = describe(step);
-      if (!result.ok) {
-        const { cause, message } = result.error;
+      const error = result.ok ? handledError(result.value, step.path) : result.error;
+      if (error) {
+        const { cause, message } = error;
+        if (result.ok) attributes['flow.handled'] = true;
         attributes['error.type'] = nameOf(cause);
         span?.setAttributes(attributes).setStatus({ code: SpanStatusCode.ERROR, message });
       }

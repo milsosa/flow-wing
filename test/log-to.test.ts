@@ -1,0 +1,57 @@
+import { expect, it } from 'vitest';
+import { attempt, each, flow, logTo } from '../src/index.ts';
+
+/** Runs a flow and returns what it logged, without the times. */
+async function logOf(run: (hooks: ReturnType<typeof logTo>) => Promise<unknown>) {
+  const lines: string[] = [];
+  const log = (level: string) => (message: string) => void lines.push(`${level} ${message.replace(/ \(\d+ ms\)/, '')}`);
+  await run(logTo({ info: log('info'), error: log('error') })).catch(() => {});
+  return lines;
+}
+const soldOut = () => {
+  throw new Error('sold out');
+};
+
+it('logs a failure once as an error, and then the undos', async () => {
+  const order = flow('order')
+    .tap('reserve', () => {}, { undo: () => {} })
+    .pipe('charge', soldOut);
+  expect(await logOf((hooks) => order(undefined, { hooks }))).toEqual([
+    'info ok        order > reserve',
+    'error failed    order > charge: sold out',
+    'info ok        order > undo reserve',
+    'info failed    order',
+  ]);
+});
+
+it('says which failures were handled', async () => {
+  const f = flow<number[]>('f').pipe(each(attempt((n: number) => (n === 2 ? soldOut() : n))));
+  expect(await logOf((hooks) => f([1, 2], { hooks }))).toEqual([
+    'info ok        f > each > [0]',
+    'info handled   f > each > [1]: sold out',
+    'info ok        f > each',
+    'info ok        f',
+  ]);
+});
+
+it('blames only the step that failed, also when the flow returns its result', async () => {
+  const load = flow('load').pipe('ask', soldOut);
+  const f = flow('f').pipe('load', attempt(load));
+  expect(await logOf((hooks) => f(undefined, { hooks }))).toEqual([
+    'error failed    f > load > ask: sold out',
+    'info handled   f > load: sold out',
+    'info ok        f',
+  ]);
+});
+
+it('tells a cancelled step from a failed one', async () => {
+  const stop = new AbortController();
+  const f = flow('f').pipe('wait', () => {
+    stop.abort(new Error('left'));
+    return new Promise(() => {});
+  });
+  expect(await logOf((hooks) => f(undefined, { hooks, signal: stop.signal }))).toEqual([
+    'info cancelled f > wait',
+    'info cancelled f',
+  ]);
+});
