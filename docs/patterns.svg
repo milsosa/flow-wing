@@ -25,23 +25,131 @@
 <text x="530" y="73" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="400" fill="#64748b" text-anchor="start" xml:space="preserve">all({ a, b })</text>
 <rect x="560" y="148" width="66" height="34" rx="17.0" fill="#f1f5f9" stroke="#64748b" stroke-width="1.5"/>
 <text x="593.0" y="170.0" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#1f2937" text-anchor="middle" xml:space="preserve">input</text>
-<rect x="618" y="148" width="90" height="34" rx="6" fill="#fff" stroke="#1f2937" stroke-width="1.5"/>
-<text x="663.0" y="170.0" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#1f2937" text-anchor="middle" xml:space="preserve">a</text>
-<path d="M708 165H748" fill="none" stroke="#1f2937" stroke-width="1.6" marker-end="url(#a)"/>
-<path d="M632 148V126" fill="none" stroke="#1f2937" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#a)"/>
-<text x="632" y="118" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="12" font-weight="400" fill="#64748b" text-anchor="middle" xml:space="preserve">onStart</text>
-<path d="M694 148V126" fill="none" stroke="#1f2937" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#a)"/>
-<text x="694" y="118" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="12" font-weight="400" fill="#64748b" text-anchor="middle" xml:space="preserve">onEnd</text>
-<rect x="750" y="148" width="90" height="34" rx="6" fill="#fff" stroke="#1f2937" stroke-width="1.5"/>
-<text x="795.0" y="170.0" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#1f2937" text-anchor="middle" xml:space="preserve">b</text>
-<path d="M840 165H884" fill="none" stroke="#1f2937" stroke-width="1.6" marker-end="url(#a)"/>
-<path d="M764 148V126" fill="none" stroke="#1f2937" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#a)"/>
-<text x="764" y="118" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="12" font-weight="400" fill="#64748b" text-anchor="middle" xml:space="preserve">onStart</text>
-<path d="M826 148V126" fill="none" stroke="#1f2937" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#a)"/>
-<text x="826" y="118" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="12" font-weight="400" fill="#64748b" text-anchor="middle" xml:space="preserve">onEnd</text>
-<rect x="886" y="148" width="76" height="34" rx="17.0" fill="#f1f5f9" stroke="#64748b" stroke-width="1.5"/>
-<text x="924.0" y="170.0" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#1f2937" text-anchor="middle" xml:space="preserve">output</text>
-<text x="745" y="228" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" font-weight="400" fill="#64748b" text-anchor="middle" xml:space="preserve">for logs, metrics and tracing</text>
+<rect x="700" y="112" width="70" height="34" rx="6" fill="#fff" stroke="#1f2937" stroke-width="1.5"/>
+<text x="735.0" y="134.0" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#1f2937" text-anchor="middle" xml:space="preserve">a</text>
+<path d="M626 165C665 165 660 129 698 129" fill="none" stroke="#1f2937" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M770 129C810 129 805 165 843 165" fill="none" stroke="#1f2937" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="700" y="184" width="70" height="34" rx="6" fill="#fff" stroke="#1f2937" stroke-width="1.5"/>
+<text x="735.0" y="206.0" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#1f2937" text-anchor="middle" xml:space="preserve">b</text>
+<path d="M626 165C665 165 660 201 698 201" fill="none" stroke="#1f2937" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M770 201C810 201 805 165 843 165" fill="none" stroke="#1f2937" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="845" y="148" width="86" height="34" rx="17.0" fill="#f1f5f9" stroke="#64748b" stroke-width="1.5"/>
+<text x="888.0" y="170.0" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#1f2937" text-anchor="middle" xml:space="preserve">{ a, b }</text>
+<rect x="20" y="288" width="470" height="252" rx="10" fill="#fff" stroke="#cbd5e1" stroke-width="1"/>
+<text x="40" y="318" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="17" font-weight="600" fill="#1f2937" text-anchor="start" xml:space="preserve">Do one thing to every item</text>
+<text x="40" y="341" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="400" fill="#64748b" text-anchor="start" xml:space="preserve">each(step, { concurrency })</text>
+<rect x="60" y="416" width="84" height="34" rx="17.0" fill="#f1f5f9" stroke="#64748b" stroke-width="1.5"/>
+<text x="102.0" y="438.0" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#1f2937" text-anchor="middle" xml:space="preserve">[x, y, z]</text>
+<rect x="210" y="362" width="80" height="34" rx="6" fill="#fff" stroke="#1f2937" stroke-width="1.5"/>
+<text x="250.0" y="384.0" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#1f2937" text-anchor="middle" xml:space="preserve">step(x)</text>
+<path d="M144 433C180 433 172 379 208 379" fill="none" stroke="#1f2937" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M290 379C328 379 320 433 356 433" fill="none" stroke="#1f2937" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="210" y="416" width="80" height="34" rx="6" fill="#fff" stroke="#1f2937" stroke-width="1.5"/>
+<text x="250.0" y="438.0" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#1f2937" text-anchor="middle" xml:space="preserve">step(y)</text>
+<path d="M144 433C180 433 172 433 208 433" fill="none" stroke="#1f2937" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M290 433C328 433 320 433 356 433" fill="none" stroke="#1f2937" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="210" y="470" width="80" height="34" rx="6" fill="#fff" stroke="#1f2937" stroke-width="1.5"/>
+<text x="250.0" y="492.0" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#1f2937" text-anchor="middle" xml:space="preserve">step(z)</text>
+<path d="M144 433C180 433 172 487 208 487" fill="none" stroke="#1f2937" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M290 487C328 487 320 433 356 433" fill="none" stroke="#1f2937" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="358" y="416" width="94" height="34" rx="17.0" fill="#f1f5f9" stroke="#64748b" stroke-width="1.5"/>
+<text x="405.0" y="438.0" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#1f2937" text-anchor="middle" xml:space="preserve">[x′, y′, z′]</text>
+<rect x="510" y="288" width="470" height="252" rx="10" fill="#fff" stroke="#cbd5e1" stroke-width="1"/>
+<text x="530" y="318" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="17" font-weight="600" fill="#1f2937" text-anchor="start" xml:space="preserve">Branch on a condition</text>
+<text x="530" y="341" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="400" fill="#64748b" text-anchor="start" xml:space="preserve">match(input).with(pattern, to(a))</text>
+<rect x="530" y="416" width="66" height="34" rx="17.0" fill="#f1f5f9" stroke="#64748b" stroke-width="1.5"/>
+<text x="563.0" y="438.0" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#1f2937" text-anchor="middle" xml:space="preserve">input</text>
+<path d="M596 433H614" fill="none" stroke="#1f2937" stroke-width="1.6" marker-end="url(#a)"/>
+<polygon points="616.0,433 688,391.0 760.0,433 688,475.0" fill="#fef3c7" stroke="#b45309" stroke-width="1.5"/>
+<text x="688" y="438" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#1f2937" text-anchor="middle" xml:space="preserve">which pattern?</text>
+<rect x="800" y="380" width="56" height="34" rx="6" fill="#fff" stroke="#1f2937" stroke-width="1.5"/>
+<text x="828.0" y="402.0" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#1f2937" text-anchor="middle" xml:space="preserve">a</text>
+<path d="M724 412L750 397H798" fill="none" stroke="#1f2937" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M856 397C880 397 866 433 890 433" fill="none" stroke="#1f2937" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="800" y="452" width="56" height="34" rx="6" fill="#fff" stroke="#1f2937" stroke-width="1.5"/>
+<text x="828.0" y="474.0" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#1f2937" text-anchor="middle" xml:space="preserve">b</text>
+<path d="M724 454L750 469H798" fill="none" stroke="#1f2937" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M856 469C880 469 866 433 890 433" fill="none" stroke="#1f2937" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="892" y="416" width="70" height="34" rx="17.0" fill="#f1f5f9" stroke="#64748b" stroke-width="1.5"/>
+<text x="927.0" y="438.0" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#1f2937" text-anchor="middle" xml:space="preserve">output</text>
+<rect x="20" y="556" width="470" height="252" rx="10" fill="#fff" stroke="#cbd5e1" stroke-width="1"/>
+<text x="40" y="586" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="17" font-weight="600" fill="#1f2937" text-anchor="start" xml:space="preserve">Retry on a condition</text>
+<text x="40" y="609" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="400" fill="#64748b" text-anchor="start" xml:space="preserve">retry(step, { attempts, when })</text>
+<rect x="40" y="648" width="66" height="34" rx="17.0" fill="#f1f5f9" stroke="#64748b" stroke-width="1.5"/>
+<text x="73.0" y="670.0" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#1f2937" text-anchor="middle" xml:space="preserve">input</text>
+<path d="M106 665H148" fill="none" stroke="#1f2937" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="150" y="648" width="80" height="34" rx="6" fill="#fff" stroke="#1f2937" stroke-width="1.5"/>
+<text x="190.0" y="670.0" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#1f2937" text-anchor="middle" xml:space="preserve">step</text>
+<path d="M230 665H368" fill="none" stroke="#15803d" stroke-width="1.6" marker-end="url(#g)"/>
+<text x="300" y="657" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="12" font-weight="400" fill="#15803d" text-anchor="middle" xml:space="preserve">works</text>
+<rect x="370" y="648" width="76" height="34" rx="17.0" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+<text x="408.0" y="670.0" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#15803d" text-anchor="middle" xml:space="preserve">output</text>
+<path d="M205 682V746H236" fill="none" stroke="#b91c1c" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#r)"/>
+<text x="212" y="716" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="12" font-weight="400" fill="#b91c1c" text-anchor="start" xml:space="preserve">fails</text>
+<polygon points="238.0,746 306,713.0 374.0,746 306,779.0" fill="#fef3c7" stroke="#b45309" stroke-width="1.5"/>
+<text x="306" y="751" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#1f2937" text-anchor="middle" xml:space="preserve">when(error)?</text>
+<path d="M306 779V792H170V684" fill="none" stroke="#1f2937" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="162" y="736" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="12" font-weight="400" fill="#1f2937" text-anchor="end" xml:space="preserve">yes, and</text>
+<text x="162" y="751" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="12" font-weight="400" fill="#1f2937" text-anchor="end" xml:space="preserve">attempts left</text>
+<path d="M374 746H396" fill="none" stroke="#b91c1c" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#r)"/>
+<text x="384" y="736" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="12" font-weight="400" fill="#b91c1c" text-anchor="middle" xml:space="preserve">no</text>
+<rect x="398" y="729" width="82" height="34" rx="17.0" fill="#fee2e2" stroke="#b91c1c" stroke-width="1.5"/>
+<text x="439.0" y="751.0" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#b91c1c" text-anchor="middle" xml:space="preserve">FlowError</text>
+<rect x="510" y="556" width="470" height="252" rx="10" fill="#fff" stroke="#cbd5e1" stroke-width="1"/>
+<text x="530" y="586" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="17" font-weight="600" fill="#1f2937" text-anchor="start" xml:space="preserve">Handle errors</text>
+<text x="530" y="609" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="400" fill="#64748b" text-anchor="start" xml:space="preserve">attempt(step)</text>
+<rect x="534" y="684" width="66" height="34" rx="17.0" fill="#f1f5f9" stroke="#64748b" stroke-width="1.5"/>
+<text x="567.0" y="706.0" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#1f2937" text-anchor="middle" xml:space="preserve">input</text>
+<path d="M600 701H632" fill="none" stroke="#1f2937" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="634" y="684" width="72" height="34" rx="6" fill="#fff" stroke="#1f2937" stroke-width="1.5"/>
+<text x="670.0" y="706.0" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#1f2937" text-anchor="middle" xml:space="preserve">step</text>
+<path d="M706 694C745 694 735 665 778 665" fill="none" stroke="#15803d" stroke-width="1.6" marker-end="url(#g)"/>
+<text x="736" y="663" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="12" font-weight="400" fill="#15803d" text-anchor="middle" xml:space="preserve">works</text>
+<path d="M706 708C745 708 735 737 778 737" fill="none" stroke="#b91c1c" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#r)"/>
+<text x="736" y="750" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="12" font-weight="400" fill="#b91c1c" text-anchor="middle" xml:space="preserve">fails</text>
+<rect x="780" y="648" width="176" height="34" rx="17.0" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+<text x="868.0" y="670.0" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#15803d" text-anchor="middle" xml:space="preserve">{ ok: true, value }</text>
+<rect x="780" y="720" width="176" height="34" rx="17.0" fill="#fee2e2" stroke="#b91c1c" stroke-width="1.5"/>
+<text x="868.0" y="742.0" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#b91c1c" text-anchor="middle" xml:space="preserve">{ ok: false, error }</text>
+<rect x="20" y="824" width="470" height="252" rx="10" fill="#fff" stroke="#cbd5e1" stroke-width="1"/>
+<text x="40" y="854" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="17" font-weight="600" fill="#1f2937" text-anchor="start" xml:space="preserve">Limit the time</text>
+<text x="40" y="877" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="400" fill="#64748b" text-anchor="start" xml:space="preserve">timeout(step, ms)</text>
+<rect x="44" y="952" width="66" height="34" rx="17.0" fill="#f1f5f9" stroke="#64748b" stroke-width="1.5"/>
+<text x="77.0" y="974.0" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#1f2937" text-anchor="middle" xml:space="preserve">input</text>
+<path d="M110 969H142" fill="none" stroke="#1f2937" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="144" y="952" width="72" height="34" rx="6" fill="#fff" stroke="#1f2937" stroke-width="1.5"/>
+<text x="180.0" y="974.0" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#1f2937" text-anchor="middle" xml:space="preserve">step</text>
+<path d="M216 962C255 962 260 933 308 933" fill="none" stroke="#15803d" stroke-width="1.6" marker-end="url(#g)"/>
+<text x="250" y="931" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="12" font-weight="400" fill="#15803d" text-anchor="middle" xml:space="preserve">in time</text>
+<path d="M216 976C255 976 260 1005 308 1005" fill="none" stroke="#b91c1c" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#r)"/>
+<text x="250" y="1018" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="12" font-weight="400" fill="#b91c1c" text-anchor="middle" xml:space="preserve">too slow</text>
+<rect x="310" y="916" width="130" height="34" rx="17.0" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+<text x="375.0" y="938.0" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#15803d" text-anchor="middle" xml:space="preserve">output</text>
+<rect x="310" y="988" width="130" height="34" rx="17.0" fill="#fee2e2" stroke="#b91c1c" stroke-width="1.5"/>
+<text x="375.0" y="1010.0" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#b91c1c" text-anchor="middle" xml:space="preserve">FlowError</text>
+<rect x="510" y="824" width="470" height="252" rx="10" fill="#fff" stroke="#cbd5e1" stroke-width="1"/>
+<text x="530" y="854" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="17" font-weight="600" fill="#1f2937" text-anchor="start" xml:space="preserve">Watch every step</text>
+<text x="530" y="877" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="400" fill="#64748b" text-anchor="start" xml:space="preserve">myFlow(input, { hooks: { onStart, onEnd } })</text>
+<rect x="524" y="952" width="60" height="34" rx="17.0" fill="#f1f5f9" stroke="#64748b" stroke-width="1.5"/>
+<text x="554.0" y="974.0" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#1f2937" text-anchor="middle" xml:space="preserve">input</text>
+<path d="M584 969H616" fill="none" stroke="#1f2937" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="618" y="952" width="90" height="34" rx="6" fill="#fff" stroke="#1f2937" stroke-width="1.5"/>
+<text x="663.0" y="974.0" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#1f2937" text-anchor="middle" xml:space="preserve">a</text>
+<path d="M708 969H748" fill="none" stroke="#1f2937" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M632 952V930" fill="none" stroke="#1f2937" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#a)"/>
+<text x="632" y="922" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="12" font-weight="400" fill="#64748b" text-anchor="middle" xml:space="preserve">onStart</text>
+<path d="M694 952V930" fill="none" stroke="#1f2937" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#a)"/>
+<text x="694" y="922" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="12" font-weight="400" fill="#64748b" text-anchor="middle" xml:space="preserve">onEnd</text>
+<rect x="750" y="952" width="90" height="34" rx="6" fill="#fff" stroke="#1f2937" stroke-width="1.5"/>
+<text x="795.0" y="974.0" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#1f2937" text-anchor="middle" xml:space="preserve">b</text>
+<path d="M840 969H884" fill="none" stroke="#1f2937" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M764 952V930" fill="none" stroke="#1f2937" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#a)"/>
+<text x="764" y="922" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="12" font-weight="400" fill="#64748b" text-anchor="middle" xml:space="preserve">onStart</text>
+<path d="M826 952V930" fill="none" stroke="#1f2937" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#a)"/>
+<text x="826" y="922" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="12" font-weight="400" fill="#64748b" text-anchor="middle" xml:space="preserve">onEnd</text>
+<rect x="886" y="952" width="76" height="34" rx="17.0" fill="#f1f5f9" stroke="#64748b" stroke-width="1.5"/>
+<text x="924.0" y="974.0" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#1f2937" text-anchor="middle" xml:space="preserve">output</text>
+<text x="745" y="1032" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" font-weight="400" fill="#64748b" text-anchor="middle" xml:space="preserve">for logs, metrics and tracing</text>
 <rect x="20" y="1092" width="960" height="252" rx="10" fill="#fff" stroke="#cbd5e1" stroke-width="1"/>
 <text x="40" y="1122" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="17" font-weight="600" fill="#1f2937" text-anchor="start" xml:space="preserve">Roll back</text>
 <text x="40" y="1145" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="400" fill="#64748b" text-anchor="start" xml:space="preserve">flow().pipe(&#x27;reserve&#x27;, reserve, { undo: release }).pipe(&#x27;charge&#x27;, charge, { undo: refund }).pipe(&#x27;ship&#x27;, ship)</text>
