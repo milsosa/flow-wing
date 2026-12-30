@@ -1,3 +1,5 @@
+import type { undoList, UndoList } from '../internal/undo.ts';
+
 /** Any function, sync or async, that takes an input. Flows are steps too. */
 export type Step<In, Out, Context = unknown> = (input: In, scope: Scope<Context>) => Out;
 
@@ -17,4 +19,6 @@ export interface Scope<Context = unknown> {
    * @example flow<User>().pipe((user, { run }) => run(user.isPro ? proSetup : freeSetup, user))
    */
   readonly run: <In, Out>(step: Step<In, Out, Context>, input: In) => Promise<Awaited<Out>>;
+  /** Collects how to undo the steps that ran, for the step around them. Internal. */
+  readonly [undoList]?: UndoList;
 }
