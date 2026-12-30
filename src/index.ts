@@ -1,2 +1,5 @@
-// Version 3 is built here step by step. The plan: https://github.com/milsosa/flow-wing/issues/25
-export {};
+export { FlowError } from './errors.ts';
+export { flow } from './flow.ts';
+
+export type { Flow, RunOptions } from './types/flow.ts';
+export type { Scope, Step } from './types/step.ts';

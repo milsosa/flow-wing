@@ -32,7 +32,7 @@
     "lint": "eslint .",
     "typecheck": "tsc",
     "build": "rm -rf dist && tsc -p tsconfig.build.json",
-    "test": "vitest run --passWithNoTests",
+    "test": "vitest run",
     "test:watch": "vitest",
     "test:package": "scripts/check-package.sh",
     "prepublishOnly": "npm run typecheck && npm test && npm run test:package"
@@ -43,6 +43,7 @@
     "eslint-config-prettier": "^10.1.8",
     "globals": "^16.3.0",
     "prettier": "^3.6.2",
+    "ts-pattern": "^5.9.2",
     "typescript": "^5.9.2",
     "typescript-eslint": "^8.79.0",
     "vitest": "^5.1.2"
