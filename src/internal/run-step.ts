@@ -9,7 +9,7 @@ import type { UndoList } from './undo.ts';
 import { untilAborted } from './until-aborted.ts';
 
 /**
- * Runs one step as a child of `parent`, tells the hooks, and records where it failed if it throws.
+ * Runs one step as a child of `parent`, through the engine if there is one, and records where it failed if it throws.
  * Without a label it runs as a part of its parent, not as a step of its own.
  */
 export async function callStep<In, Out, Context>(
@@ -23,7 +23,20 @@ export async function callStep<In, Out, Context>(
 
   const path = [...parent.path, label];
   const info: StepInfo = { name: label, path, kind, input, signal: parent.signal };
-  return tellHooks(info, parent.hooks, () => execute(step, input, { ...parent, path }));
+  const run = (scope: Scope<Context>) => tellHooks(info, scope.hooks, () => execute(step, input, { ...scope, path }));
+  // A run that was cancelled before it began did nothing, so an engine must not save it as the end of the run.
+  const neverBegan = parent.path.length === 0 && parent.signal.aborted;
+  if (!parent.engine || neverBegan) return run(parent);
+
+  const undos: UndoList = [];
+  try {
+    const output = await parent.engine.run(info, () => run({ ...parent, [undoList]: undos }));
+    handOver(undos, parent[undoList]);
+    // The engine may return an output that it saved earlier, and has to give back what the step returned.
+    return output as Awaited<Out>;
+  } catch (cause) {
+    throw await rollBack(undos, cause, path);
+  }
 }
 
 /**
