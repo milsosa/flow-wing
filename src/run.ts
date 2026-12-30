@@ -1,5 +1,5 @@
 /** What every step receives next to its input. */
-export interface Run<Context = unknown> {
+export interface Scope<Context = unknown> {
   /** The value given as `context` when the flow was started, shared by every step. */
   readonly context: Context;
   /** Aborted when the caller cancels the run, or when a sibling step in `all`/`each` fails. */
@@ -12,15 +12,15 @@ export interface Run<Context = unknown> {
   readonly engine?: Engine | undefined;
   /**
    * Calls another step from inside this one, keeping the context, signal and path.
-   * @example flow<User>().pipe((user, { invoke }) => invoke(user.isPro ? proSetup : freeSetup, user))
+   * @example flow<User>().pipe((user, { run }) => run(user.isPro ? proSetup : freeSetup, user))
    */
-  readonly invoke: <In, Out>(step: Step<In, Out, Context>, input: In) => Promise<Awaited<Out>>;
+  readonly run: <In, Out>(step: Step<In, Out, Context>, input: In) => Promise<Awaited<Out>>;
   /** Collects how to undo the steps that ran, for the flow around them. Internal. */
   readonly [undoList]?: UndoList;
 }
 
 /** Any function, sync or async, that takes an input. Flows are steps too. */
-export type Step<In, Out, Context = unknown> = (input: In, run: Run<Context>) => Out;
+export type Step<In, Out, Context = unknown> = (input: In, scope: Scope<Context>) => Out;
 
 export interface StepInfo {
   /** The last part of `path`, such as `chargeCard`. */
@@ -85,20 +85,20 @@ export class FlowError extends Error {
   }
 }
 
-/** `children` collects the steps called through `invoke` that are still running. */
-export function createRun<Context>(
-  settings: Omit<Run<Context>, 'invoke'>,
+/** `children` collects the steps called through `run` that are still running. */
+export function createScope<Context>(
+  settings: Omit<Scope<Context>, 'run'>,
   children = new Set<Promise<unknown>>(),
-): Run<Context> {
-  const run: Run<Context> = {
+): Scope<Context> {
+  const scope: Scope<Context> = {
     ...settings,
-    invoke: (step, input) => {
-      const child = callStep(step, input, run).finally(() => children.delete(child));
+    run: (step, input) => {
+      const child = callStep(step, input, scope).finally(() => children.delete(child));
       children.add(child);
       return child;
     },
   };
-  return run;
+  return scope;
 }
 
 /**
@@ -108,7 +108,7 @@ export function createRun<Context>(
 export async function callStep<In, Out, Context>(
   step: Step<In, Out, Context>,
   input: In,
-  parent: Run<Context>,
+  parent: Scope<Context>,
   label = step.name,
   kind: StepInfo['kind'] = 'step',
 ): Promise<Awaited<Out>> {
@@ -130,14 +130,14 @@ type RunInside = <Out>(call: () => Out) => Out;
 async function execute<In, Out, Context>(
   step: Step<In, Out, Context>,
   input: In,
-  parent: Run<Context>,
+  parent: Scope<Context>,
   inside: readonly RunInside[],
 ): Promise<Awaited<Out>> {
   const { signal, path } = parent;
   const children = new Set<Promise<unknown>>();
   try {
     signal.throwIfAborted();
-    const call = () => step(input, createRun(parent, children));
+    const call = () => step(input, createScope(parent, children));
     const result = inside.reduce((inner, runInside) => () => runInside(inner), call)();
     // Built-in steps stop by themselves, because the steps inside them do.
     if (builtIns.has(step)) return await result;
@@ -145,7 +145,7 @@ async function execute<In, Out, Context>(
     signal.throwIfAborted();
     return output;
   } catch (cause) {
-    // Steps started through `invoke` may still be running, and have to be undone too once they're done.
+    // Steps started through `run` may still be running, and have to be undone too once they're done.
     await Promise.allSettled(children);
     throw toFlowError(signal.aborted && !isFrom(cause, path) ? signal.reason : cause, path);
   }
@@ -160,7 +160,7 @@ const toFlowError = (cause: unknown, path: readonly string[]) =>
 
 async function tellHooks<Out>(
   step: StepInfo,
-  given: Run['hooks'] = [],
+  given: Scope['hooks'] = [],
   execute: (inside: RunInside[]) => Promise<Out>,
 ): Promise<Out> {
   const hooks = [given].flat().filter((hook) => report(() => hook.when?.(step) ?? true));

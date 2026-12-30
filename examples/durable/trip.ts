@@ -1,6 +1,6 @@
 // Books a trip: a flight and a hotel at once, then the payment, then the tickets.
 import { all, flow } from '../../src/index.ts';
-import type { Run } from '../../src/index.ts';
+import type { Scope } from '../../src/index.ts';
 
 export interface Trip {
   readonly id: string;
@@ -16,7 +16,7 @@ export interface Agency {
   sendTickets(tripId: string): Promise<string>;
 }
 
-type Call = Run<Agency>;
+type Call = Scope<Agency>;
 const bookFlight = ({ id }: Trip, { context }: Call) => context.book('flight', id);
 const cancelFlight = ({ id }: Trip, { context }: Call) => context.cancel('flight', id);
 const bookHotel = ({ id }: Trip, { context }: Call) => context.book('hotel', id);

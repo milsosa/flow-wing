@@ -56,7 +56,7 @@
 <text x="405.0" y="438.0" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#1f2937" text-anchor="middle" xml:space="preserve">[x′, y′, z′]</text>
 <rect x="510" y="288" width="470" height="252" rx="10" fill="#fff" stroke="#cbd5e1" stroke-width="1"/>
 <text x="530" y="318" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="17" font-weight="600" fill="#1f2937" text-anchor="start" xml:space="preserve">Branch on a condition</text>
-<text x="530" y="341" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="400" fill="#64748b" text-anchor="start" xml:space="preserve">match(input).with(pattern, (x) =&gt; invoke(a, x))</text>
+<text x="530" y="341" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="400" fill="#64748b" text-anchor="start" xml:space="preserve">match(input).with(pattern, (x) =&gt; run(a, x))</text>
 <rect x="530" y="416" width="66" height="34" rx="17.0" fill="#f1f5f9" stroke="#64748b" stroke-width="1.5"/>
 <text x="563.0" y="438.0" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#1f2937" text-anchor="middle" xml:space="preserve">input</text>
 <path d="M596 433H614" fill="none" stroke="#1f2937" stroke-width="1.6" marker-end="url(#a)"/>

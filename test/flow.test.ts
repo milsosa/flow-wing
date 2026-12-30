@@ -282,13 +282,13 @@ describe('cancelling', () => {
     expect(error.cause).toMatchObject({ name: 'TimeoutError' });
   });
 
-  it('names the innermost step, also through invoke() and every built-in', async () => {
+  it('names the innermost step, also through run() and every built-in', async () => {
     const deaf = flow<unknown>('deaf')
       .pipe('first', () => sleep(1))
       .pipe('second', () => sleep(10_000));
-    const f = flow('f').pipe('route', async (_, { invoke }) => {
+    const f = flow('f').pipe('route', async (_, { run }) => {
       await sleep(1);
-      await invoke(all({ a: retry(attempt(timeout(deaf, 9_000)), { attempts: 2 }) }), undefined);
+      await run(all({ a: retry(attempt(timeout(deaf, 9_000)), { attempts: 2 }) }), undefined);
     });
     const error = await failure(f(undefined, { signal: AbortSignal.timeout(30) }));
     expect(error.path).toEqual(['f', 'route', 'all', 'a', 'second']);
@@ -296,8 +296,8 @@ describe('cancelling', () => {
   });
 
   it('does not report an earlier failure that the step already handled', async () => {
-    const f = flow('f').pipe('step', async (_, { invoke }) => {
-      await invoke(boom, undefined).catch(() => {});
+    const f = flow('f').pipe('step', async (_, { run }) => {
+      await run(boom, undefined).catch(() => {});
       await sleep(10_000);
     });
     const error = await failure(f(undefined, { signal: AbortSignal.timeout(5) }));
@@ -306,9 +306,9 @@ describe('cancelling', () => {
 
   it('reaches steps inside all and each', async () => {
     const signal = AbortSignal.timeout(5);
-    const wait = (_: number, run: { signal: AbortSignal }) =>
+    const wait = (_: number, scope: { signal: AbortSignal }) =>
       new Promise<void>((_resolve, reject) => {
-        run.signal.addEventListener('abort', () => reject(run.signal.reason));
+        scope.signal.addEventListener('abort', () => reject(scope.signal.reason));
       });
     const error = await failure(flow<number[]>().pipe(each(wait))([1, 2], { signal }));
     expect(error.cause).toMatchObject({ name: 'TimeoutError' });
@@ -480,15 +480,14 @@ describe('undo', () => {
 
   it('undoes before rejecting when the run is cancelled, wherever the flow sits', async () => {
     const hang = () => sleep(10_000);
-    for (const wrap of ['alone', 'all', 'invoke', 'timeout'] as const) {
+    for (const wrap of ['alone', 'all', 'run', 'timeout'] as const) {
       const { log, order } = setup();
       const f = order.pipe('ship', hang);
       const signal = AbortSignal.timeout(30);
       const runs = {
         alone: () => f(1, { signal }),
         all: () => flow<number>().pipe(all({ f, hang }))(1, { signal }),
-        invoke: () =>
-          flow<number>().pipe('call', (n, { invoke }) => Promise.all([invoke(hang, n), invoke(f, n)]))(1, { signal }),
+        run: () => flow<number>().pipe('call', (n, { run }) => Promise.all([run(hang, n), run(f, n)]))(1, { signal }),
         timeout: () => flow<number>().pipe(timeout(f, 30))(1),
       };
       expect((await failure(runs[wrap]())).cause).toMatchObject({ name: 'TimeoutError' });
@@ -497,13 +496,13 @@ describe('undo', () => {
   });
 
   it('undoes a finished inner flow when the outer one fails', async () => {
-    for (const inner of ['pipe', 'all', 'invoke'] as const) {
+    for (const inner of ['pipe', 'all', 'run'] as const) {
       const { log, order } = setup();
       const f = flow<number>('outer');
       const steps = {
         pipe: () => f.pipe(order).pipe(boom),
         all: () => f.pipe(all({ order })).pipe(boom),
-        invoke: () => f.pipe('call', (n, { invoke }) => invoke(order, n)).pipe(boom),
+        run: () => f.pipe('call', (n, { run }) => run(order, n)).pipe(boom),
       };
       await failure(steps[inner]()(1));
       expect(log, inner).toEqual(undone);
@@ -567,10 +566,10 @@ describe('undo', () => {
     const openLock = () => {
       return { name: 'lock', [Symbol.asyncDispose]: async () => void log.push('unlock') };
     };
-    const f = flow<number>().pipe('with lock', async (n, { invoke }) => {
+    const f = flow<number>().pipe('with lock', async (n, { run }) => {
       await using lock = openLock();
       log.push(lock.name);
-      return await invoke(order.pipe(boom), n);
+      return await run(order.pipe(boom), n);
     });
     await failure(f(1));
     expect(log).toEqual(['lock', ...undone, 'unlock']);

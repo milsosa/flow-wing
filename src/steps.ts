@@ -1,5 +1,5 @@
-import { builtIn, callStep, createRun, FlowError } from './run.ts';
-import type { Run, Step } from './run.ts';
+import { builtIn, callStep, createScope, FlowError } from './run.ts';
+import type { Scope, Step } from './run.ts';
 
 export interface Concurrency {
   /** How many steps may run at once. Unlimited by default. */
@@ -21,10 +21,10 @@ export function all<In, Out extends Record<string, unknown>, Context>(
   const entries = Object.entries<Step<In, Out[keyof Out], Context>>(steps);
   const mapConcurrently = createMapper(options);
 
-  return builtIn('all', async (input, run) => {
-    const results = await mapConcurrently(entries, run, async ([key, step], childRun) => [
+  return builtIn('all', async (input, scope) => {
+    const results = await mapConcurrently(entries, scope, async ([key, step], childScope) => [
       key,
-      await callStep(step, input, childRun, key),
+      await callStep(step, input, childScope, key),
     ]);
     return Object.fromEntries(results);
   });
@@ -40,8 +40,8 @@ export function each<Item, Out, Context>(
 ): Step<readonly Item[], Promise<Awaited<Out>[]>, Context> {
   const mapConcurrently = createMapper(options);
 
-  return builtIn('each', (items, run) =>
-    mapConcurrently(items, run, (item, childRun, index) => callStep(step, item, childRun, `[${index}]`)),
+  return builtIn('each', (items, scope) =>
+    mapConcurrently(items, scope, (item, childScope, index) => callStep(step, item, childScope, `[${index}]`)),
   );
 }
 
@@ -60,14 +60,14 @@ export function each<Item, Out, Context>(
  */
 export function wrap<In, Out, Result, Context>(
   step: Step<In, Out, Context>,
-  around: (input: In, run: Run<Context>, call: (signal?: AbortSignal) => Promise<Awaited<Out>>) => Promise<Result>,
+  around: (input: In, scope: Scope<Context>, call: (signal?: AbortSignal) => Promise<Awaited<Out>>) => Promise<Result>,
 ): Step<In, Promise<Result>, Context> {
-  const wrapped: Step<In, Promise<Result>, Context> = (input, run) =>
-    around(input, run, (signal = run.signal) => {
+  const wrapped: Step<In, Promise<Result>, Context> = (input, scope) =>
+    around(input, scope, (signal = scope.signal) => {
       // Without a name, it runs as a part of this step.
-      const inside: typeof step = (_, insideRun) =>
-        callStep(step, input, createRun({ ...insideRun, signal }), '') as Out;
-      return run.invoke(builtIn('', inside), input);
+      const inside: typeof step = (_, insideScope) =>
+        callStep(step, input, createScope({ ...insideScope, signal }), '') as Out;
+      return scope.run(builtIn('', inside), input);
     });
   return Object.defineProperty(wrapped, 'name', { value: step.name });
 }
@@ -79,11 +79,11 @@ export function wrap<In, Out, Result, Context>(
 export function attempt<In, Out, Context>(
   step: Step<In, Out, Context>,
 ): Step<In, Promise<Attempt<Awaited<Out>>>, Context> {
-  return wrap(step, async (_, run, call) => {
+  return wrap(step, async (_, scope, call) => {
     try {
       return { ok: true, value: await call() };
     } catch (error) {
-      if (run.signal.aborted) throw error;
+      if (scope.signal.aborted) throw error;
       return { ok: false, error: error as FlowError };
     }
   });
@@ -108,14 +108,14 @@ export function retry<In, Out, Context>(
 ): Step<In, Promise<Awaited<Out>>, Context> {
   assertPositiveInteger('attempts', attempts);
 
-  return wrap(step, async (_, run, call): Promise<Awaited<Out>> => {
+  return wrap(step, async (_, scope, call): Promise<Awaited<Out>> => {
     for (let failures = 1; ; failures++) {
       try {
         return await call();
       } catch (error) {
-        if (run.signal.aborted || failures === attempts || !when(error as FlowError)) throw error;
+        if (scope.signal.aborted || failures === attempts || !when(error as FlowError)) throw error;
       }
-      await sleep(typeof delay === 'number' ? delay : delay(failures), run.signal);
+      await sleep(typeof delay === 'number' ? delay : delay(failures), scope.signal);
     }
   });
 }
@@ -130,11 +130,11 @@ export function timeout<In, Out, Context>(
 ): Step<In, Promise<Awaited<Out>>, Context> {
   assertPositiveInteger('ms', ms);
 
-  return wrap(step, async (_, run, call): Promise<Awaited<Out>> => {
+  return wrap(step, async (_, scope, call): Promise<Awaited<Out>> => {
     const clock = new AbortController();
     const timer = setTimeout(() => clock.abort(new DOMException(`took longer than ${ms} ms`, 'TimeoutError')), ms);
     try {
-      return await call(AbortSignal.any([run.signal, clock.signal]));
+      return await call(AbortSignal.any([scope.signal, clock.signal]));
     } finally {
       clearTimeout(timer);
     }
@@ -167,11 +167,11 @@ function createMapper({ concurrency = Infinity }: Concurrency = {}) {
 
   return async <Item, Result, Context>(
     items: readonly Item[],
-    run: Run<Context>,
-    fn: (item: Item, run: Run<Context>, index: number) => Promise<Result>,
+    scope: Scope<Context>,
+    fn: (item: Item, scope: Scope<Context>, index: number) => Promise<Result>,
   ): Promise<Result[]> => {
     const siblings = new AbortController();
-    const childRun = createRun({ ...run, signal: AbortSignal.any([run.signal, siblings.signal]) });
+    const childScope = createScope({ ...scope, signal: AbortSignal.any([scope.signal, siblings.signal]) });
     const results = new Array<Result>(items.length);
     const queue = items.entries();
 
@@ -179,7 +179,7 @@ function createMapper({ concurrency = Infinity }: Concurrency = {}) {
     const worker = async () => {
       for (const [index, item] of queue) {
         try {
-          results[index] = await fn(item, childRun, index);
+          results[index] = await fn(item, childScope, index);
         } catch (error) {
           siblings.abort(error);
         }

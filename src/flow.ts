@@ -1,8 +1,8 @@
-import { builtIn, callStep, createRun, FlowError, rollBack, undoList } from './run.ts';
-import type { Run, Step, UndoList } from './run.ts';
+import { builtIn, callStep, createScope, FlowError, rollBack, undoList } from './run.ts';
+import type { Scope, Step, UndoList } from './run.ts';
 
 /** What the caller passes to a flow. A flow that declares a context requires it. */
-export type RunOptions<Context> = Partial<Pick<Run, 'signal' | 'path' | 'hooks' | 'engine'>> & {
+export type RunOptions<Context> = Partial<Pick<Scope, 'signal' | 'path' | 'hooks' | 'engine'>> & {
   readonly context: Context;
 };
 
@@ -12,11 +12,11 @@ type RunArgs<Context> = unknown extends Context
 
 export interface StepOptions<In, Out, Context> {
   /**
-   * Undoes the step if the flow fails later. It gets the step's input, and its output as `run.output`.
+   * Undoes the step if the flow fails later. It gets the step's input, and its output as `scope.output`.
    * It also runs when the step itself failed or was cut short, because it may still have done its work:
    * `output` is undefined then. So it must be safe to run when there is nothing to undo.
    */
-  readonly undo?: (input: In, run: Run<Context> & { readonly output: Out | undefined }) => unknown;
+  readonly undo?: (input: In, scope: Scope<Context> & { readonly output: Out | undefined }) => unknown;
 }
 
 /** An async function that can be extended with `.pipe()` and `.do()`. */
@@ -56,7 +56,7 @@ export interface Flow<In, Out, Context = unknown> {
 
 type AnyStep = Step<unknown, unknown>;
 type AnyOptions = StepOptions<unknown, unknown, unknown>;
-type AnyRunOptions = Partial<Run>;
+type AnyRunOptions = Partial<Scope>;
 
 interface NamedStep extends AnyOptions {
   readonly label: string;
@@ -69,15 +69,15 @@ function build(name: string, steps: readonly NamedStep[]): Flow<unknown, unknown
   const execute = async (input: unknown, options: AnyRunOptions = {}): Promise<unknown> => {
     const { context, signal = new AbortController().signal, path, hooks, engine, [undoList]: parentUndos } = options;
     const undos: UndoList = [];
-    const run = createRun({ context, signal, path: path ?? [], hooks, engine, [undoList]: undos });
+    const scope = createScope({ context, signal, path: path ?? [], hooks, engine, [undoList]: undos });
 
     try {
       // Started by a caller, not by another flow: run as a step, so that the hooks see the whole flow.
-      if (!path) return await callStep(self, input, run);
+      if (!path) return await callStep(self, input, scope);
 
       let value = input;
       for (const { label, step, undo, passOn } of steps) {
-        const output = await callWithUndo(step, value, run, label, undo);
+        const output = await callWithUndo(step, value, scope, label, undo);
         if (passOn === 'output') value = output;
       }
       // The flow around this one can still fail, and then has to undo these steps too.
@@ -105,17 +105,17 @@ function build(name: string, steps: readonly NamedStep[]): Flow<unknown, unknown
   return self;
 }
 
-async function callWithUndo(step: AnyStep, input: unknown, run: Run, label: string, undo: AnyOptions['undo']) {
-  if (!undo) return callStep(step, input, run, label);
+async function callWithUndo(step: AnyStep, input: unknown, scope: Scope, label: string, undo: AnyOptions['undo']) {
+  if (!undo) return callStep(step, input, scope, label);
 
   let output: unknown = undefined; // stays so if the step fails
-  run[undoList]?.push(() => {
+  scope[undoList]?.push(() => {
     // Undoing has to work after the run was cancelled, so it gets a signal of its own.
-    const undoRun = createRun({ ...run, signal: new AbortController().signal, [undoList]: [] });
-    return callStep((_, stepRun) => undo(input, { ...stepRun, output }), input, undoRun, `undo ${label}`, 'undo');
+    const undoScope = createScope({ ...scope, signal: new AbortController().signal, [undoList]: [] });
+    return callStep((_, stepScope) => undo(input, { ...stepScope, output }), input, undoScope, `undo ${label}`, 'undo');
   });
   // This undo covers the whole step, so the undos of the steps inside it are not needed once it's done.
-  output = await callStep(step, input, createRun({ ...run, [undoList]: [] }), label);
+  output = await callStep(step, input, createScope({ ...scope, [undoList]: [] }), label);
   return output;
 }
 

@@ -33,8 +33,8 @@ const signup = flow<string, Context>('signup')
   .pipe(parseEmail)
   .pipe(createUser)
   .pipe(loadProfile)
-  .pipe('invite friends', async (profile, { invoke }) => {
-    const invites = await invoke(each(attempt(invite), { concurrency: 2 }), profile.friends);
+  .pipe('invite friends', async (profile, { run }) => {
+    const invites = await run(each(attempt(invite), { concurrency: 2 }), profile.friends);
     return { ...profile, invited: invites.flatMap((i) => (i.ok ? [i.value] : [])) };
   });
 

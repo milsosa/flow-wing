@@ -1,7 +1,7 @@
 // A production-style order: every call can fail, hang, answer too late, or be cut off by a crash.
 // test/orders runs it through every one of those failures, alone and in pairs.
 import { flow, retry, timeout } from '../../src/index.ts';
-import type { FlowError, Run, Step } from '../../src/index.ts';
+import type { FlowError, Scope, Step } from '../../src/index.ts';
 import { Refused } from './services.ts';
 import type { Order, Outcome, Services } from './services.ts';
 
@@ -13,7 +13,7 @@ const safely = <In, Out, Context>(step: Step<In, Out, Context>) =>
     when: ({ cause }) => !(cause instanceof Refused), // "card declined" won't change by asking again
   });
 
-type Call = Run<Services>;
+type Call = Scope<Services>;
 const startOrder = ({ id }: Order, { context }: Call) => context.orders.start(id);
 const reserveStock = ({ id }: Order, { context }: Call) => context.stock.reserve(id);
 const chargeCard = ({ id }: Order, { context }: Call) => context.bank.charge(id);
@@ -64,12 +64,12 @@ async function decide(order: Order, { context, path, hooks, engine }: Call): Pro
   }
 }
 
-const claim = async (order: Order, { context }: Run<Worker>) => ({
+const claim = async (order: Order, { context }: Scope<Worker>) => ({
   order,
   saved: await context.orders.claim(order.id, context.worker),
 });
-const save = (outcome: Outcome, { context }: Run<Worker>) => context.orders.save(outcome, context.worker);
-const publish = (outcome: Outcome, { context }: Run<Worker>) => context.events.publish(outcome);
+const save = (outcome: Outcome, { context }: Scope<Worker>) => context.orders.save(outcome, context.worker);
+const publish = (outcome: Outcome, { context }: Scope<Worker>) => context.events.publish(outcome);
 
 /** The services, and a name for whoever handles this delivery of the message. */
 type Worker = Services & { readonly worker: string };
@@ -80,6 +80,6 @@ type Worker = Services & { readonly worker: string };
  */
 export const onOrderPlaced = flow<Order, Worker>('onOrderPlaced')
   .pipe(safely(claim))
-  .pipe('decide', ({ order, saved }, run) => saved ?? decide(order, run))
+  .pipe('decide', ({ order, saved }, scope) => saved ?? decide(order, scope))
   .do(safely(save))
   .do(safely(publish));

@@ -45,14 +45,14 @@ new flow and leaves the old one alone, so you can branch from a common start.
 
 ![Three steps, one after the other: each one gets the answer of the one before it](docs/motion/pipe.svg)
 
-A step is called as `step(input, run)`. `run` has:
+A step is called as `step(input, scope)`. `scope` has:
 
-|                       |                                                                                      |
-| --------------------- | ------------------------------------------------------------------------------------ |
-| `context`             | the value the caller passed as `context`                                             |
-| `signal`              | an `AbortSignal`, to pass on to `fetch` and friends                                  |
-| `path`                | where the step sits, such as `['signup', 'create user']`                             |
-| `invoke(step, input)` | calls another step from inside this one, see [Choosing a branch](#choosing-a-branch) |
+|                    |                                                                                      |
+| ------------------ | ------------------------------------------------------------------------------------ |
+| `context`          | the value the caller passed as `context`                                             |
+| `signal`           | an `AbortSignal`, to pass on to `fetch` and friends                                  |
+| `path`             | where the step sits, such as `['signup', 'create user']`                             |
+| `run(step, input)` | calls another step from inside this one, see [Choosing a branch](#choosing-a-branch) |
 
 Steps are labelled by function name. Minifiers change those, so pass a name, `.pipe('create user', fn)`,
 when the label matters.
@@ -158,7 +158,7 @@ known as a saga.
 
 ![Shipping fails, so the card is refunded, and then the stock is released](docs/motion/rollback.svg)
 
-- An undo gets the step's input, and `run` with the step's `output`.
+- An undo gets the step's input, and `scope` with the step's `output`.
 - **It also runs for the step that failed**, because a charge that timed out may still have gone through. So it must be
   safe to run when there is nothing to undo. To stop a late charge, cancel it by an id of your own, such as the order's.
 - An undo that fails doesn't stop the others. The error lists it in `undoErrors`: that work is still there, so tell someone.
@@ -166,12 +166,12 @@ known as a saga.
 - The list of undos is in memory. It doesn't survive a crash of the process, unless the run is [durable](#engines-decide-how-steps-run).
 
 `undo` is for failures. To clean up in any case, such as closing a file or releasing a lock, use JavaScript's own `await using`
-in a step, and `invoke` the steps that need it:
+in a step, and `run` the steps that need it:
 
 ```ts
-.pipe('with lock', async (order, { invoke }) => {
+.pipe('with lock', async (order, { run }) => {
   await using lock = await getLock(order.id); // released when this step ends, whether it worked or not
-  return await invoke(placeOrder, order);
+  return await run(placeOrder, order);
 })
 ```
 
@@ -217,7 +217,7 @@ Use a hook for what is the same for every step: that it ran, how long it took, w
 that step knows, with a logger from `context`:
 
 ```ts
-const chargeCard = async (order: Order, { context }: Run<Services>) => {
+const chargeCard = async (order: Order, { context }: Scope<Services>) => {
   const answer = await context.bank.charge(order);
   context.log.info({ orderId: order.id, bankCode: answer.code }, 'charged');
 };
@@ -256,16 +256,16 @@ sends it, such as Prometheus, Grafana, Honeycomb or Datadog.
 
 ## Choosing a branch
 
-Inside a step, `invoke(step, input)` runs another step or flow with the same context, signal and path. It fits
+Inside a step, `run(step, input)` runs another step or flow with the same context, signal and path. It fits
 [ts-pattern](https://github.com/gvergnaud/ts-pattern), which you install separately:
 
 ```ts
 import { match, P } from 'ts-pattern';
 
-const pay = flow<Payment>('pay').pipe('route', (payment, { invoke }) =>
+const pay = flow<Payment>('pay').pipe('route', (payment, { run }) =>
   match(payment)
-    .with({ type: 'card' }, (card) => invoke(chargeCard, card))
-    .with({ type: 'transfer', amount: P.number.gt(1000) }, (transfer) => invoke(review, transfer))
+    .with({ type: 'card' }, (card) => run(chargeCard, card))
+    .with({ type: 'transfer', amount: P.number.gt(1000) }, (transfer) => run(review, transfer))
     .with({ type: 'transfer', iban: P.select() }, async (iban) => `debited ${iban}`)
     .with({ type: 'voucher', code: P.select() }, (code) => `used ${code}`)
     .exhaustive(),
@@ -291,7 +291,7 @@ flow<Payment>('checkout')
   );
 ```
 
-`invoke` knows nothing about ts-pattern, so `if`, `switch` and other matchers work as well.
+`run` knows nothing about ts-pattern, so `if`, `switch` and other matchers work as well.
 
 ## All of it together
 
@@ -322,7 +322,7 @@ They keep flow-wing small: caching, rate limits and circuit breakers belong in y
 import { wrap, type Step } from 'flow-wing';
 
 const cached = <Out>(step: Step<string, Out>, cache: Map<string, Awaited<Out>>) =>
-  wrap(step, async (key, run, call) => {
+  wrap(step, async (key, scope, call) => {
     if (!cache.has(key)) cache.set(key, await call());
     return cache.get(key)!;
   });

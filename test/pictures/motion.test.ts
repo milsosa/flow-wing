@@ -46,7 +46,7 @@ it('each', async () => {
   const times = [600, 300, 500, 400, 300];
   const made = await film(({ step }) =>
     flow<number[]>().pipe(
-      each((item, run) => step(`photo ${item}`, times[item - 1]!, () => '✓')(item, run), { concurrency: 2 }),
+      each((item, scope) => step(`photo ${item}`, times[item - 1]!, () => '✓')(item, scope), { concurrency: 2 }),
     )([1, 2, 3, 4, 5]),
   );
   const says = 'Two at a time: when one is done, the next one starts.';
@@ -62,10 +62,10 @@ it('retry', async () => {
       () => tries[failures]!,
       () => (++failures === 2 ? new Error('busy') : 'paid'),
     );
-    const counted: typeof callBank = async (input, run) => {
+    const counted: typeof callBank = async (input, scope) => {
       const before = failures;
       try {
-        return await callBank(input, run);
+        return await callBank(input, scope);
       } catch (error) {
         failures = before + 1;
         throw error;
