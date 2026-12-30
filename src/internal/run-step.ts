@@ -1,4 +1,4 @@
-import { isFrom, toFlowError } from '../errors.ts';
+import { isFrom, toFlowError, withUndoErrors } from '../errors.ts';
 import type { Scope, Step } from '../types/step.ts';
 import { InnerSteps } from './inner-steps.ts';
 import { isSelfStopping } from './self-stopping.ts';
@@ -26,12 +26,13 @@ export async function callStep<In, Out, Context>(
 
     const output = await untilAborted(call(), signal, innerSteps);
     signal.throwIfAborted();
-    await innerSteps.end(new DOMException('the step that started it has ended', 'AbortError'));
+    await innerSteps.endUnneeded();
     return output;
   } catch (cause) {
     await innerSteps.end(cause);
     // An error after a cancel is only a result of it, unless a step recorded it.
-    throw toFlowError(signal.aborted && !isFrom(cause, path) ? signal.reason : cause, path);
+    const reason = signal.aborted && !isFrom(cause, path) ? signal.reason : cause;
+    throw withUndoErrors(toFlowError(reason, path), innerSteps.undoErrors);
   }
 }
 
