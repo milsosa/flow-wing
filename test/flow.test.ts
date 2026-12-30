@@ -1,0 +1,238 @@
+import { describe, expect, expectTypeOf, it, vi } from 'vitest';
+import { all, attempt, each, flow, FlowError } from '../src/index.ts';
+import type { Flow } from '../src/index.ts';
+
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+const boom = () => {
+  throw new Error('boom');
+};
+const failure = async (promise: Promise<unknown>): Promise<FlowError> => {
+  const error = await promise.then(
+    () => undefined,
+    (e: unknown) => e,
+  );
+  expect(error).toBeInstanceOf(FlowError);
+  return error as FlowError;
+};
+
+describe('flow', () => {
+  it('passes each output to the next step, sync or async, and infers the types', async () => {
+    const f = flow<string>('length')
+      .pipe((s) => s.trim())
+      .pipe(async (s) => s.length)
+      .pipe((n) => ({ n }));
+    expectTypeOf(f).toEqualTypeOf<Flow<string, { n: number }>>();
+    expect(await f('  abc ')).toEqual({ n: 3 });
+  });
+
+  it('returns its input when empty and needs no input by default', async () => {
+    expect(await flow<number>()(1)).toBe(1);
+    expect(await flow().pipe(() => 2)()).toBe(2);
+  });
+
+  it('accepts steps that return nothing', async () => {
+    const f = flow<number>().pipe(() => {});
+    expectTypeOf(f).returns.resolves.toEqualTypeOf<void>();
+    expect(await f(1)).toBeUndefined();
+  });
+
+  it('does not change a flow when piping from it', async () => {
+    const base = flow<number>().pipe((n) => n + 1);
+    const double = base.pipe((n) => n * 2);
+    const text = base.pipe((n) => `${n}`);
+    expect([await base(1), await double(1), await text(1)]).toEqual([2, 4, '2']);
+  });
+
+  it('shares one context with nested flows, and keeps concurrent runs apart', async () => {
+    type Context = { log: string[] };
+    const inner = flow<number, Context>('inner').pipe((n, { context }) => {
+      context.log.push(`inner ${n}`);
+      return n;
+    });
+    const outer = flow<number, Context>('outer')
+      .pipe(() => sleep(1))
+      .pipe(() => 5)
+      .pipe(inner);
+    const a: Context = { log: [] };
+    const b: Context = { log: [] };
+    await Promise.all([outer(1, { context: a }), outer(1, { context: b })]);
+    expect([a.log, b.log]).toEqual([['inner 5'], ['inner 5']]);
+  });
+
+  it('checks types of inputs and context', () => {
+    const typed = flow<string, { id: number }>().pipe((s) => s.length);
+    const check = () => {
+      // @ts-expect-error the context is required
+      void typed('a');
+      // @ts-expect-error wrong context
+      void typed('a', { context: { id: 'x' } });
+      // @ts-expect-error wrong input
+      void typed(1, { context: { id: 1 } });
+      // @ts-expect-error the step takes a string but receives a number
+      typed.pipe((s: string) => s);
+      // @ts-expect-error a nested flow cannot need context the outer flow lacks
+      flow<string>().pipe(typed);
+      // a nested flow may need less than the outer flow has
+      flow<string, { id: number; more: string }>().pipe(typed);
+    };
+    expect(check).toBeTypeOf('function');
+  });
+
+  it('rejects steps that are not functions when the flow is built', () => {
+    expect(() => flow().pipe(undefined as never)).toThrow(TypeError);
+    expect(() => flow().pipe('save', null as never)).toThrow('Step "save" must be a function, got null');
+    expect(() => all({ a: 1 as never })).toThrow('Step "a"');
+    expect(() => each({} as never)).toThrow(TypeError);
+  });
+});
+
+describe('errors', () => {
+  it('records the path through nested flows and keeps the original error', async () => {
+    const original = new Error('card declined');
+    const charge = flow<number>('charge').pipe('createInvoice', () => {
+      throw original;
+    });
+    const error = await failure(flow<number>('signup').pipe('payment', all({ charge }))(1));
+    expect(error.path).toEqual(['signup', 'payment', 'charge', 'createInvoice']);
+    expect(error.message).toBe('signup > payment > charge > createInvoice: card declined');
+    expect(error.cause).toBe(original);
+  });
+
+  it('labels steps by function name, then by position', async () => {
+    expect((await failure(flow('f').pipe(boom)())).path).toEqual(['f', 'boom']);
+    const f = flow('f')
+      .pipe(() => 1)
+      .pipe(() => boom());
+    expect((await failure(f())).path).toEqual(['f', 'step 2']);
+  });
+
+  it('keeps the outer path when a step calls another flow by hand', async () => {
+    const inner = flow('inner').pipe(boom);
+    const error = await failure(flow('outer').pipe('call', () => inner())());
+    expect(error.path).toEqual(['outer', 'call']);
+    expect((error.cause as FlowError).path).toEqual(['inner', 'boom']);
+  });
+
+  it('wraps thrown values that are not errors', async () => {
+    const error = await failure(flow('f').pipe('x', () => Promise.reject('nope'))());
+    expect([error.message, error.cause]).toEqual(['f > x: nope', 'nope']);
+  });
+});
+
+describe('all', () => {
+  it('returns an object or a tuple, matching the steps', async () => {
+    const object = flow<number>().pipe(all({ text: (n) => `${n}`, double: async (n) => n * 2 }));
+    expectTypeOf(object).returns.resolves.toEqualTypeOf<{ text: string; double: number }>();
+    expect(await object(2)).toEqual({ text: '2', double: 4 });
+
+    const tuple = flow<number>().pipe(all([(n) => `${n}`, async (n) => n * 2]));
+    expectTypeOf(tuple).returns.resolves.toEqualTypeOf<[string, number]>();
+    expect(await tuple(2)).toEqual(['2', 4]);
+  });
+
+  it('keeps key order whatever finishes first', async () => {
+    const f = flow().pipe(all({ slow: () => sleep(10), fast: () => 1 }));
+    expect(Object.keys(await f())).toEqual(['slow', 'fast']);
+  });
+
+  it('reports the first failure and aborts the siblings', async () => {
+    const aborted = vi.fn();
+    const f = flow('f').pipe(
+      all({
+        waits: (_: void, { signal }) =>
+          new Promise<void>((_resolve, reject) => {
+            signal.addEventListener('abort', () => {
+              aborted();
+              reject(new Error('sibling'));
+            });
+          }),
+        fails: async () => {
+          await sleep(2);
+          boom();
+        },
+      }),
+    );
+    expect((await failure(f())).path).toEqual(['f', 'all', 'fails']);
+    expect(aborted).toHaveBeenCalledOnce();
+  });
+});
+
+describe('each', () => {
+  it('keeps the order and respects concurrency', async () => {
+    let running = 0;
+    let peak = 0;
+    const work = async (n: number) => {
+      peak = Math.max(peak, ++running);
+      await sleep(6 - n);
+      running--;
+      return n * 10;
+    };
+    const f = flow<number[]>().pipe(each(work, { concurrency: 2 }));
+    expectTypeOf(f).returns.resolves.toEqualTypeOf<number[]>();
+    expect(await f([1, 2, 3, 4, 5])).toEqual([10, 20, 30, 40, 50]);
+    expect(peak).toBe(2);
+    expect(await f([])).toEqual([]);
+  });
+
+  it('starts nothing new after a failure and names the item', async () => {
+    const seen: number[] = [];
+    const f = flow<number[]>('f').pipe(
+      each(
+        (n) => {
+          seen.push(n);
+          if (n === 2) boom();
+        },
+        { concurrency: 1 },
+      ),
+    );
+    expect((await failure(f([1, 2, 3]))).message).toBe('f > each > [1]: boom');
+    expect(seen).toEqual([1, 2]);
+  });
+
+  it.each([0, -1, 1.5, NaN])('rejects concurrency %s', (concurrency) => {
+    expect(() => each((n: number) => n, { concurrency })).toThrow(RangeError);
+    expect(() => all({}, { concurrency })).toThrow(RangeError);
+  });
+});
+
+describe('attempt', () => {
+  it('turns failures into values', async () => {
+    const f = flow<number[]>('f').pipe(each(attempt((n) => (n === 2 ? boom() : n))));
+    const [one, two] = await f([1, 2]);
+    expect(one).toEqual({ ok: true, value: 1 });
+    expect(two).toMatchObject({ ok: false, error: { path: ['f', 'each', '[1]', 'attempt'] } });
+  });
+
+  it('does not hide a cancelled run', async () => {
+    const controller = new AbortController();
+    const after = vi.fn();
+    const f = flow()
+      .pipe(attempt(() => controller.abort(new Error('stop')) ?? boom()))
+      .pipe(after);
+    expect((await failure(f(undefined, { signal: controller.signal }))).cause).toMatchObject({ message: 'stop' });
+    expect(after).not.toHaveBeenCalled();
+  });
+});
+
+describe('cancelling', () => {
+  it('stops before the next step and rejects with the reason as cause', async () => {
+    const controller = new AbortController();
+    const second = vi.fn();
+    const f = flow('f')
+      .pipe('first', () => controller.abort('user left'))
+      .pipe('second', second);
+    const error = await failure(f(undefined, { signal: controller.signal }));
+    expect([error.path, error.cause]).toEqual([['f', 'second'], 'user left']);
+    expect(second).not.toHaveBeenCalled();
+  });
+
+  it('reaches steps inside all and each', async () => {
+    const signal = AbortSignal.timeout(5);
+    const wait = (_: number, run: { signal: AbortSignal }) =>
+      new Promise<void>((_resolve, reject) => {
+        run.signal.addEventListener('abort', () => reject(run.signal.reason));
+      });
+    const error = await failure(flow<number[]>().pipe(each(wait))([1, 2], { signal }));
+    expect(error.cause).toMatchObject({ name: 'TimeoutError' });
+  });
+});

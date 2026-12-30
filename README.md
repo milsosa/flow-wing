@@ -1,132 +1,142 @@
 # Flow-wing [![Build Status](https://github.com/milsosa/flow-wing/actions/workflows/ci.yml/badge.svg)](https://github.com/milsosa/flow-wing/actions/workflows/ci.yml)
 
-> A simple library to easily build complex flows through composed/piped tasks flows
+> Small, typed, pipeable flows on top of async/await
 
-Flow-wing is a flow-control library with support for composable, pipeable tasks flows with shared runtime context.
+A **step** is any function. A **flow** is an async function made of steps, so a flow can be a step of another flow.
+That is the whole model. There are no dependencies.
 
-It is built around two components: `Flow` and `Task`.
+```ts
+import { all, flow } from 'flow-wing';
 
-A `Flow` is the representation of a list/object of one or more `Task` or `Flow` instances that will be executed
-in `series`, `waterfall` or `parallel`.
+const signup = flow<string, { db: Db }>('signup')
+  .pipe(parseEmail)
+  .pipe('create user', (email, { context }) => context.db.createUser(email))
+  .pipe(all({ user: (user) => user, plan: loadPlan, friends: loadFriends }));
 
-A `Task` could be a normal function, a task created with `Task.create([id], handler, [...args])` or even another
-`Flow` instance converted to `Task`.
+const { user, plan, friends } = await signup('milton@example.com', { context: { db } });
+```
 
-A task can be synchronous or asynchronous using callbacks or promises.
+What you get over plain `await`:
+
+- **Errors that say where.** `signup > all > plan: connection refused`, with the original error as `cause`.
+- **Cancelling that reaches everything.** One `AbortSignal` goes to every step, and a failure in `all` or `each`
+  aborts the siblings.
+- **A shared context** without threading it through every call.
+- **Types that follow the data** from step to step, including through `all` and pattern matching.
+
+If you don't need those, `await` is simpler.
 
 ## Install
 
 ```bash
-$ npm install flow-wing
+npm install flow-wing
 ```
 
-## Usage
+It needs Node 22.12 or later.
 
-```typescript
-import VError from 'verror';
-import flow from 'flow-wing';
+## Flows
 
-// A simple async task that resolves after a delay
-const delayed = (number: number) => (ctx: { delay: number }) =>
-  new Promise(resolve => setTimeout(() => resolve(number), number * ctx.delay));
+`flow<Input, Context>(name)` starts an empty flow, and `.pipe(step)` adds a step. Each step receives the previous output.
+`.pipe()` returns a new flow and leaves the old one alone, so you can branch from a common start.
 
-const context = { delay: 100 };
+A step is called as `step(input, run)`. `run` has:
 
-const tasks = {
-  one: delayed(1),
-  two: delayed(2),
-  three: delayed(3),
-  four: delayed(4),
-  five: delayed(5)
-};
+| | |
+| --- | --- |
+| `context` | the value the caller passed as `context` |
+| `signal` | an `AbortSignal`, to pass on to `fetch` and friends |
+| `path` | where the step sits, such as `['signup', 'create user']` |
+| `to(step)` | calls another step from inside this one, see [Choosing a branch](#choosing-a-branch) |
 
-// Create a flow that runs the tasks in parallel
-const numbersParallelFlow = flow.parallel(tasks, { name: 'numbers' });
+Steps are labelled by function name. Minifiers change those, so pass a name, `.pipe('create user', fn)`,
+when the label matters.
 
-console.time('parallel run time');
-numbersParallelFlow.run(context)
-  .then(data => {
-    console.timeEnd('parallel run time');
-    console.log(data);
-    // parallel run time: 511.154ms
-    // {
-    //   results: { one: 1, two: 2, three: 3, four: 4, five: 5 },
-    //   errors: [],
-    //   context: { delay: 100 }
-    // }
-  })
-  .catch(error => {
-    // error is a TaskError, a VError instance
-    console.error(VError.fullStack(error));
-  });
+## Running steps together
 
-// Create a waterfall flow
-const multiplyTasks = [
-  numbersParallelFlow.asTask('numbers'),
-  (ctx: unknown, numbers: number[]) => numbers.concat([6, 7, 8, 9, 10]),
-  (ctx: { delay: number }, numbers: number[]) => {
-    const tasks = numbers.map(number => delayed(number * 5));
-    return flow.parallel(tasks)
-      .run(ctx)
-      .then(data => data.results);
-  }
-];
-
-const multiplyFlow = flow.waterfall(multiplyTasks, { name: 'multiply' });
-
-console.time('multiply run time');
-multiplyFlow.run(context)
-  .then(data => {
-    console.timeEnd('multiply run time');
-    console.log(data);
-    // multiply run time: 3022.582ms
-    // {
-    //   results: [ 5, 10, 15, 20, 25, 30, 35, 40, 45, 50 ],
-    //   errors: [],
-    //   context: { delay: 100 }
-    // }
-  })
-  .catch(error => {
-    console.error(VError.fullStack(error));
-  });
+```ts
+all({ user: loadUser, posts: loadPosts }) // same input to each, gives { user, posts }
+all([loadUser, loadPosts]) // gives [user, posts]
+each(loadUser, { concurrency: 5 }) // one call per item of an array, keeps the order
 ```
 
-## API
+The first failure rejects the flow straight away and aborts the others. JavaScript can't stop a function from outside,
+so a step only stops early if it uses `signal`.
 
-The API is now self-documented thanks to the TypeScript migration. Please refer to the type definitions in the `src` directory for detailed information about the available methods and options.
+## Failures
 
-### Run modes
+A flow rejects with a `FlowError`, which has `path` and `cause`. To carry on instead, wrap a step in `attempt`:
 
-> All the modes when running with `options.abortOnError = true` will abort its execution
-whenever an error occurs in the current task execution and will not run the pending ones.
+```ts
+each(attempt(sendInvite)) // gives { ok: true, value } or { ok: false, error } for each item
+```
 
-> All the modes when running with `options.abortOnError = false` will continue its execution
-and will add the occurred errors to the `data.errors` array and the corresponding results array index
-or object key will be `undefined`.
+## Cancelling
 
-> All the modes when a flow contains a single task it will un-wrap such task result and that
-will be the resulting value of `data.results` unlike for multiple tasks flows that it will be
-an array or object depending on the provided tasks type.
+```ts
+await signup(email, { context, signal: AbortSignal.timeout(5000) });
+```
 
-#### series
+## Choosing a branch
 
-It executes its tasks in series, so the next task will start running only until the previous one has finished.
+Inside a step, `to(step)` runs another step or flow with the same context, signal and path. It fits
+[ts-pattern](https://github.com/gvergnaud/ts-pattern), which you install separately:
 
-#### waterfall
+```ts
+import { match, P } from 'ts-pattern';
 
-It behaves like `series` with the difference that it passes the previous task result as
-argument to the next one and the final `data.results` will be the last task's returned value.
+const pay = flow<Payment>('pay').pipe('route', (payment, { to }) =>
+  match(payment)
+    .with({ type: 'card' }, to(chargeCard))
+    .with({ type: 'transfer', amount: P.number.gt(1000) }, to(review))
+    .with({ type: 'transfer', iban: P.select() }, async (iban) => `debited ${iban}`)
+    .with({ type: 'voucher', code: P.select() }, (code) => `used ${code}`)
+    .exhaustive(),
+);
+```
 
-#### parallel
+A payment type with no branch is a compile error, and so is sending one to a flow that doesn't accept it. If a card fails,
+the error names the branch: `pay > route > chargeCard > authorize: no funds`.
 
-It executes its tasks concurrently based on the `options.concurrency` option.
+Failures can be matched too:
 
-> For complex/large flows it is your responsibility to control how many tasks are being
-run concurrently so that your application/system don't get blocked/unresponsive.
-It's best suited for I/O-bound tasks and not for CPU-bound/synchronous ones.
+```ts
+flow<Payment>('checkout')
+  .pipe(attempt(pay))
+  .pipe((result) =>
+    match(result)
+      .with({ ok: true, value: P.select() }, (message) => message)
+      .with({ error: { cause: P.instanceOf(CardDeclined) } }, () => 'try another card')
+      .with({ ok: false }, ({ error }) => {
+        throw error;
+      })
+      .exhaustive(),
+  );
+```
+
+`to` knows nothing about ts-pattern, so `if`, `switch` and other matchers work as well.
+
+In a `match`, give `to` a function whose parameter has a type, or a flow. TypeScript can't infer the parameter of
+`to((x) => ...)` there. Write short branches as plain functions, as in the last two above.
+
+See [examples](examples) for complete programs.
+
+## Coming from v2
+
+Version 3 is a rewrite and shares no API with v2.
+
+| v2 | v3 |
+| --- | --- |
+| `flow.waterfall([a, b])` | `flow().pipe(a).pipe(b)` |
+| `flow.parallel({ a, b }, { concurrency })` | `all({ a, b }, { concurrency })` |
+| `flow.series([a, b])` | `all([a, b], { concurrency: 1 })` |
+| `(ctx, input) => ...` | `(input, { context }) => ...` |
+| `.run(ctx)` giving `{ results, errors, context }` | `f(input, { context })` giving the result |
+| `abortOnError: false` | `attempt(step)` |
+| `.asTask()`, `Task.create()` | not needed, flows and functions are steps |
+| callback tasks | `util.promisify` |
+| `TaskError` (VError) | `FlowError`, with `path` and `cause` |
 
 ## Development
 
-- **Lint:** `npm run lint`
-- **Build:** `npm run build`
-- **Test:** `npm test`
+`npm test`, `npm run typecheck` and `npm run lint` check the source. `npm run test:package` builds the package, installs it
+into an empty project and uses it from there.

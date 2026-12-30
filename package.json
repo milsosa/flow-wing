@@ -1,20 +1,17 @@
 {
   "name": "flow-wing",
   "version": "2.0.0",
-  "description": "A simple library to easily build complex flows through composed/piped tasks flows",
+  "description": "Small, typed, pipeable flows on top of async/await",
   "keywords": [
     "async",
     "compose",
-    "concurrent",
+    "concurrency",
     "context",
-    "control",
     "flow",
     "parallel",
     "pipe",
-    "runner",
-    "series",
-    "shared",
-    "task",
+    "pipeline",
+    "typescript",
     "waterfall"
   ],
   "homepage": "https://github.com/milsosa/flow-wing#readme",
@@ -31,49 +28,34 @@
   "files": [
     "dist"
   ],
-  "main": "dist/index.js",
   "scripts": {
-    "lint": "eslint . --ext .ts",
+    "lint": "eslint .",
+    "typecheck": "tsc",
     "build": "rm -rf dist && tsc -p tsconfig.build.json",
-    "prepublishOnly": "npm run build",
-    "test": "vitest",
-    "test:watch": "vitest --watch"
-  },
-  "dependencies": {
-    "debug": "^4.1.1",
-    "is-promise": "^2.1.0",
-    "lodash.defaults": "^4.2.0",
-    "lodash.isfunction": "^3.0.9",
-    "lodash.isplainobject": "^4.0.6",
-    "lodash.map": "^4.6.0",
-    "lodash.partial": "^4.2.1",
-    "verror": "^1.10.0"
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:package": "scripts/check-package.sh",
+    "prepublishOnly": "npm run typecheck && npm test && npm run test:package"
   },
   "devDependencies": {
-    "@types/debug": "^4.1.12",
-    "@types/is-promise": "^2.1.0",
-    "@types/lodash.defaults": "^4.2.9",
-    "@types/lodash.isfunction": "^3.0.9",
-    "@types/lodash.isplainobject": "^4.0.9",
-    "@types/lodash.map": "^4.6.13",
-    "@types/lodash.partial": "^4.2.9",
     "@types/node": "^24.3.1",
-    "@types/sinon": "^17.0.4",
-    "@types/verror": "^1.10.11",
-    "@typescript-eslint/eslint-plugin": "^8.42.0",
-    "@typescript-eslint/parser": "^8.42.0",
-    "axios": "^1.11.0",
-    "eslint": "^9.35.0",
+    "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.1.8",
-    "eslint-plugin-prettier": "^5.5.4",
     "globals": "^16.3.0",
     "prettier": "^3.6.2",
-    "sinon": "^7.5.0",
+    "ts-pattern": "^5.9.2",
     "typescript": "^5.9.2",
-    "typescript-eslint": "^8.42.0",
-    "vitest": "^3.2.4"
+    "typescript-eslint": "^8.79.0",
+    "vitest": "^5.1.2"
   },
   "engines": {
-    "node": ">=4"
-  }
+    "node": ">=22.12"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "sideEffects": false
 }
