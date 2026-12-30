@@ -98,3 +98,4 @@ await visit('One airline is too slow, so it is left out', 'Lisbon');
 await visit('The hotel is full, so the flight is released', 'Paris');
 await visit('The customer closes the page, so the flight is released', 'Rome', AbortSignal.timeout(250));
 server.close();
+server.closeAllConnections(); // Deno keeps the connection of a customer who left
