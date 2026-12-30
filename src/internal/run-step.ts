@@ -1,7 +1,7 @@
 import { isFrom, toFlowError, withUndoErrors } from '../errors.ts';
 import type { StepInfo } from '../types/hooks.ts';
 import type { Scope, Step } from '../types/step.ts';
-import { isLibraryStep } from './library-step.ts';
+import { isSelfStopping } from './self-stopping.ts';
 import { InnerSteps } from './inner-steps.ts';
 import { tellHooks } from './hooks.ts';
 import type { RunInside } from './hooks.ts';
@@ -48,7 +48,7 @@ async function execute<In, Out, Context>(
     // Async, so that it never throws, and a query builder that is only like a promise becomes a real one.
     const call = async () => step(input, createScope(settings, innerSteps));
     const running = runInside(call);
-    if (isLibraryStep(step)) return await running;
+    if (isSelfStopping(step)) return await running;
 
     const output = await untilAborted(running, signal, innerSteps);
     signal.throwIfAborted();

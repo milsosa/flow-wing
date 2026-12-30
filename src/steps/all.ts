@@ -1,4 +1,4 @@
-import { libraryStep } from '../internal/library-step.ts';
+import { selfStopping } from '../internal/self-stopping.ts';
 import { checkedLimit, mapConcurrently } from '../internal/map-concurrently.ts';
 import { callStep } from '../internal/run-step.ts';
 import type { ConcurrencyOptions } from '../types/options.ts';
@@ -15,7 +15,7 @@ export function all<In, Out extends Record<string, unknown>, Context>(
   const entries = Object.entries<Step<In, Out[keyof Out], Context>>(steps);
   const limit = checkedLimit(options);
 
-  return libraryStep('all', async (input, scope) => {
+  return selfStopping('all', async (input, scope) => {
     const results = await mapConcurrently(entries, limit, scope, async ([key, step], itemScope) => [
       key,
       await callStep(step, input, itemScope, key),

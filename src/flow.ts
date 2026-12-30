@@ -1,4 +1,4 @@
-import { libraryStep } from './internal/library-step.ts';
+import { selfStopping } from './internal/self-stopping.ts';
 import { callStep, createScope } from './internal/run-step.ts';
 import { callWithUndo, rollBack, undoList } from './internal/undo.ts';
 import type { UndoList } from './internal/undo.ts';
@@ -31,7 +31,7 @@ function build<In, Out, Context>(
   length: number,
   runSteps: RunSteps<In, Out, Context>,
 ): Flow<In, Out, Context> {
-  const run = libraryStep(name, async (input: In, options: Partial<Scope<Context>> = {}): Promise<Awaited<Out>> => {
+  const run = selfStopping(name, async (input: In, options: Partial<Scope<Context>> = {}): Promise<Awaited<Out>> => {
     const { signal = new AbortController().signal, path, hooks, engine } = options;
     // Left out only when the flow declares no context: `Flow` requires it otherwise.
     const context = options.context as Context;
