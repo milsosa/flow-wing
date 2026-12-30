@@ -59,20 +59,22 @@ describe('flow', () => {
     expect([a.log, b.log]).toEqual([['inner 5'], ['inner 5']]);
   });
 
+  // Checked by `npm run typecheck`, not at run time: each `@ts-expect-error` fails the
+  // typecheck if the line below it compiles. `check` is never called, only compiled.
   it('checks types of inputs and context', () => {
     const typed = flow<string, { id: number }>().pipe((s) => s.length);
     const check = () => {
-      // @ts-expect-error the context is required
+      // @ts-expect-error the context is missing
       void typed('a');
-      // @ts-expect-error wrong context
+      // @ts-expect-error `id` must be a number
       void typed('a', { context: { id: 'x' } });
-      // @ts-expect-error wrong input
+      // @ts-expect-error the input must be a string
       void typed(1, { context: { id: 1 } });
-      // @ts-expect-error the step takes a string but receives a number
+      // @ts-expect-error the flow outputs a number, but this step takes a string
       typed.pipe((s: string) => s);
-      // @ts-expect-error a nested flow cannot need context the outer flow lacks
+      // @ts-expect-error the outer flow has no `id` to give the nested one
       flow<string>().pipe(typed);
-      // a nested flow may need less than the outer flow has
+      // This one must compile: the outer flow may have more context than the nested one needs.
       flow<string, { id: number; more: string }>().pipe(typed);
     };
     expect(check).toBeTypeOf('function');
