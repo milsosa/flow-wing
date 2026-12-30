@@ -32,6 +32,15 @@ A step is called as `step(input, scope)`. `scope` has:
 Steps are labelled by function name. Minifiers change those, so pass a name, `.pipe('create user', fn)`,
 when the label matters.
 
+## Running steps together
+
+```ts
+all({ user: loadUser, posts: loadPosts }); // same input to each, gives { user, posts }
+each(loadUser, { concurrency: 5 }); // one call per item of an array, keeps the order
+```
+
+The first failure rejects the flow straight away and aborts the others.
+
 ## Failures
 
 A flow rejects with a `FlowError`. Its `path` names the step that failed, and `cause` is the original error.
