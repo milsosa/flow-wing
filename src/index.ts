@@ -1,4 +1,5 @@
 export { FlowError } from './errors.ts';
+export { logTo } from './log-to.ts';
 export { flow } from './flow.ts';
 export { all } from './steps/all.ts';
 export { each } from './steps/each.ts';
@@ -9,4 +10,6 @@ export { wrap } from './steps/wrap.ts';
 
 export type { Flow, RunOptions, StepOptions } from './types/flow.ts';
 export type { ConcurrencyOptions, RetryOptions, Settled } from './types/options.ts';
+export type { Logger } from './log-to.ts';
+export type { Hooks, StepInfo, StepResult } from './types/hooks.ts';
 export type { Scope, Step } from './types/step.ts';

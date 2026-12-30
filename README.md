@@ -152,6 +152,67 @@ TypeScript compiles this for older versions of Node. Without TypeScript, it need
 If your process can crash and start again, use one undo for the whole flow, because a new run doesn't know which steps the
 old one finished.
 
+## Watching a run
+
+`logTo(console)` logs a line for every step when it ends. Any logger with `info` and `error` works, such as pino:
+
+```ts
+await placeOrder(order, { hooks: logTo(console) });
+```
+
+```
+ok        placeOrder > reserveStock (12 ms)
+failed    placeOrder > chargeCard (85 ms): card declined
+ok        placeOrder > undo reserveStock (9 ms)
+failed    placeOrder (107 ms)
+```
+
+It is a small [hook](src/log-to.ts). You can write your own, which is told when a step starts and ends. Nested steps,
+undos and the flow itself are included:
+
+```ts
+const log: Hooks = {
+  onEnd: ({ path, kind }, { ok, ms }) => console.log(ok ? 'ok' : 'failed', kind, path.join(' > '), ms),
+};
+
+await placeOrder(order, { hooks: log });
+```
+
+- `onStart(step)` gets the step's `name`, its `path`, the `input`, and the `kind`, which is `step` or `undo`.
+- `onEnd(step, result)` gets the same `step` object, and `{ ok: true, value, ms }` or `{ ok: false, error, ms }`.
+- `when(step)` chooses the steps that the hooks are told about. Without it, they are told about every step.
+- Hooks only watch. They can't change, delay or fail a step, so a flow does the same with or without them.
+- A hook that throws is a bug in the hook. It surfaces as an uncaught exception, which **stops the process** unless you handle
+  those. If that's too strict for your logger, catch its errors in the hook.
+- `runInside(step, call)` is for tools that keep track of what is running, such as tracing with `AsyncLocalStorage`. Most hooks
+  don't need it.
+- `retry`, `timeout` and `settle` aren't steps of their own, so a step that needed three tries is reported once. To log each
+  failed try, do it in `shouldRetry`.
+
+### Different hooks for different steps
+
+```ts
+const hooks = [
+  logTo(console), // every step
+  { when: ({ name }) => name === 'chargeCard', onEnd: alertOnDecline }, // one step
+  { ...metrics, when: ({ path }) => path.length <= 2 }, // hooks of your own, for the flow and its own steps, nothing deeper
+];
+```
+
+### What to log where
+
+Use a hook for what is the same for every step: that it ran, how long it took, whether it failed. Log inside a step what only
+that step knows, with a logger from `context`:
+
+```ts
+const chargeCard = async (order: Order, { context }: Scope<Services>) => {
+  const answer = await context.bank.charge(order);
+  context.log.info({ orderId: order.id, bankCode: answer.code }, 'charged');
+};
+
+await placeOrder(order, { context, hooks: [logTo(console), metrics] }); // one hook, or several
+```
+
 ## Choosing a branch
 
 Inside a step, `run(step, input)` runs another step or flow with the same context, signal and path. It fits
@@ -191,8 +252,8 @@ flow<Payment>('checkout')
 
 `run` knows nothing about ts-pattern, so `if`, `switch` and other matchers work as well.
 
-Steps started with `run` end with the step that started them. If it fails, or returns without waiting for them, they are cancelled
-and undone. So the loser of a `Promise.race` doesn't carry on, and `Promise.all` works as you'd hope:
+Steps started with `run` end with the step that started them. If it fails, or returns without waiting for them, they are
+cancelled and undone. So the loser of a `Promise.race` doesn't carry on, and `Promise.all` works as you'd hope:
 
 ```ts
 Promise.all([run(loadUser, id), run(loadPosts, id)]); // if one fails, the other is cancelled
@@ -211,7 +272,7 @@ const cached = <Out>(step: Step<string, Out>, cache: Map<string, Awaited<Out>>) 
     return cache.get(key)!;
   });
 
-flow<string>().pipe(cached(loadUser, users)); // still called "loadUser" in errors
+flow<string>().pipe(cached(loadUser, users)); // still called "loadUser" in errors and logs
 ```
 
 `call()` runs the step with its input. Cancelling, undoing and nested steps keep working through it.
