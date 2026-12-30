@@ -151,7 +151,8 @@ using` in a step, and `run` the steps that need it:
 TypeScript compiles this for older versions of Node. Without TypeScript, it needs Node 24.
 
 If your process can crash and start again, use one undo for the whole flow, because a new run doesn't know which steps the
-old one finished.
+old one finished. [The order example](examples/README.md#orders) shows how, and is tested against thousands of
+combinations of failures.
 
 ## Watching a run
 
