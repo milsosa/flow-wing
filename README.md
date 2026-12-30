@@ -337,7 +337,7 @@ loads many users, tries each up to three times, and reports the ones that still 
 
 This is [examples/checkout.ts](examples/checkout.ts), which uses most of them:
 
-![The checkout example: prepare the order, branch on the payment, retry bank timeouts, and turn every outcome into an answer](docs/checkout.svg)
+![The checkout example: check the stock and add up at once, branch on the payment, and turn every failure into an answer for the customer](docs/checkout.svg)
 
 ## Extending it
 

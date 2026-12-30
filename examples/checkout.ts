@@ -20,10 +20,11 @@ interface Bill {
 
 class BankTimeout extends Error {}
 class CardDeclined extends Error {}
+class SoldOut extends Error {}
 
 // Plain functions. None of them knows about flow-wing.
 const checkStock = async (item: string) => {
-  if (item === 'unicorn') throw new Error('unicorn is sold out');
+  if (item === 'unicorn') throw new SoldOut('the unicorn is sold out');
   return item;
 };
 const addUp = async (order: Order) => order.items.length * 400;
@@ -32,8 +33,8 @@ const review = async (bill: Bill) => `a person will review the ${bill.total} tra
 let bankCalls = 0;
 const callBank = async ({ card, total }: { card: string; total: number }) => {
   if (card === '4000') throw new CardDeclined('no funds');
-  if (++bankCalls < 3) throw new BankTimeout('no answer');
-  return `charged ${total} to ${card}, after ${bankCalls} calls`;
+  if (card === '5000' || ++bankCalls < 3) throw new BankTimeout('no answer');
+  return `charged ${total} to ${card}`;
 };
 
 // Retry on a condition: a timeout is worth another try, a declined card is not.
@@ -69,14 +70,19 @@ const placeOrder = flow<Order>('placeOrder')
   )
   .pipe(pay);
 
-// Handle errors: a failure becomes a value, and matching decides what it means.
+// Handle errors: a failure becomes a value, and matching decides what the customer reads. An error that we don't expect
+// says where it happened, which is for our log and not for the customer.
 const checkout = flow<Order>('checkout')
   .pipe(attempt(placeOrder))
   .pipe('answer', (result) =>
     match(result)
       .with({ ok: true }, ({ value }) => `OK: ${value}`)
       .with({ error: { cause: P.instanceOf(CardDeclined) } }, () => 'Sorry: try another card')
-      .with({ ok: false }, ({ error }) => `Failed: ${error.message}`)
+      .with({ error: { cause: P.instanceOf(SoldOut) } }, ({ error }) => `Sorry: ${error.cause.message}`)
+      .with({ ok: false }, ({ error }) => {
+        console.error(`[log] ${error.message}`);
+        return 'Sorry: something went wrong, and we are looking into it';
+      })
       .exhaustive(),
   );
 
@@ -87,6 +93,7 @@ const orders: Order[] = [
   { items: ['lamp', 'desk', 'sofa'], payment: { type: 'transfer', iban: 'DE89' } },
   { items: ['lamp'], payment: { type: 'voucher', code: 'XMAS' } },
   { items: ['lamp', 'unicorn'], payment: { type: 'voucher', code: 'XMAS' } },
+  { items: ['lamp'], payment: { type: 'card', number: '5000' } },
 ];
 
 for (const order of orders) console.log(await checkout(order));
