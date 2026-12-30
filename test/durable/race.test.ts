@@ -1,5 +1,5 @@
 // Flows whose result depends on which step is done first. A restart has to repeat what happened, not race again.
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { durable } from '../../examples/durable/durable.ts';
 import type { Store } from '../../examples/durable/durable.ts';
 import { inMemory } from '../../examples/durable/stores.ts';
@@ -15,10 +15,9 @@ type World = {
 type Call = Scope<World>;
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
-const step =
-  (name: string, ms: number) =>
-  (_: unknown, { context }: Call) =>
-    context.work(name, ms);
+/** It needs a name, because a function without one is a part of the step that runs it, and isn't saved. */
+const step = (name: string, ms: number) =>
+  Object.defineProperty((_: unknown, { context }: Call) => context.work(name, ms), 'name', { value: name });
 const tell = (result: string, { context }: Call) => context.tell(result);
 
 const race = (name: string, run: (scope: Call) => Promise<string>) =>
@@ -64,15 +63,23 @@ const flows = {
   'with a time limit around a flow': race('f', ({ run }) => run(timeout(slow, 4), undefined).catch(() => 'too slow')),
 };
 
-describe.each(Object.entries(flows))('a race: %s', (_, race) => {
+/** Here a step can take longer or shorter after a restart. Not where a timer that isn't a step is in the race. */
+const steady = new Set(['against a timer that is not a step', 'with a time limit around a flow']);
+
+afterEach(() => void vi.useRealTimers());
+
+describe.each(Object.entries(flows))('a race: %s', (name, race) => {
   it('keeps its result after any two crashes', async () => {
+    vi.useFakeTimers(); // so that a slow computer doesn't change who wins
     const crashes = Array.from({ length: 144 }, (_, i) => [1 + (i % 12), 1 + Math.floor(i / 12)] as const);
     const oneScenario = async ([first, second]: (typeof crashes)[number]) => {
       const store = inMemory();
       const told: string[] = [];
       let failed = false;
+      let runs = 0;
       const start = async (crashAt: number) => {
         let point = 0;
+        const run = runs++;
         let die: (death: 'crashed') => void;
         const death = new Promise<'crashed'>((resolve) => (die = resolve));
         const alive = async () => {
@@ -81,10 +88,10 @@ describe.each(Object.entries(flows))('a race: %s', (_, race) => {
           await new Promise(() => {});
         };
         const world: World = {
-          work: async (name, ms) => {
-            await sleep(ms);
+          work: async (what, ms) => {
+            await sleep(steady.has(name) || run === 0 ? ms : 1 + ((ms * 7 + run * 5 + first + second) % 11));
             await alive();
-            return name;
+            return what;
           },
           tell: (result) => void told.push(result),
           failedBefore: () => failed,
@@ -98,7 +105,7 @@ describe.each(Object.entries(flows))('a race: %s', (_, race) => {
             await alive();
           },
         };
-        return Promise.race([durable(race, dying, { patience: 30 })('1', undefined, { context: world }), death]);
+        return Promise.race([durable(race, dying)('1', undefined, { context: world }), death]);
       };
 
       const where = `crash at ${first}, then at ${second}`;
@@ -108,7 +115,10 @@ describe.each(Object.entries(flows))('a race: %s', (_, race) => {
       expect(new Set(told).size, `${where}: ${told}`).toBe(1); // it never told two different results
       expect(ends, where).toEqual([`${told[0]}!`, `${told[0]}!`]);
     };
-    await Promise.all(crashes.map(oneScenario));
+    const all = Promise.all(crashes.map(oneScenario));
+    all.catch(() => {}); // it's awaited below
+    await vi.runAllTimersAsync();
+    await all;
   });
 });
 

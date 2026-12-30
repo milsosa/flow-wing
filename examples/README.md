@@ -73,13 +73,16 @@ What to know before you use it:
 
 - **A step can run twice**, if the process dies after the step did its work and before the answer was saved. So steps have to be
   safe to repeat, as in the order example.
+- Only steps with a name are saved. `run((id) => load(id), 7)` is a part of the step around it, so it runs again: write
+  `run(load, 7)`.
 - Only steps that don't call other steps are saved. The ones that do run again, so keep side effects out of them.
 - Inputs and answers are saved as JSON, so a `Date` comes back as text. An error keeps its `name` and message, but not its class.
 - If a step gets another input than before, because the flow or its input changed, it stops with an error instead of mixing the
   two.
 - If the store fails, the run stops without undoing anything. Start it again later.
 - A restart repeats what happened before, also when it depends on which step is done first, as in a `Promise.race`. A timer that
-  isn't a step isn't saved, so to race against time, make the wait a step: `run(sleep, 5000)`.
+  isn't a step isn't saved, so to race against time, make the wait a step: `run(sleep, 5000)`. `timeout` is such a timer too, so
+  leave it more time than a restart needs to read the saved answers.
 - If a step was done before, and a changed flow no longer asks for it, the restart waits for a minute and then carries on. Set
   `patience` to change that.
 - A cancelled run is undone, and that is final. To pause a run, stop the process.
