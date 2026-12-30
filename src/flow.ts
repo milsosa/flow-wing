@@ -1,4 +1,5 @@
 import { callStep, createScope } from './internal/run-step.ts';
+import { selfStopping } from './internal/self-stopping.ts';
 import type { Flow } from './types/flow.ts';
 import type { Scope, Step } from './types/step.ts';
 
@@ -28,16 +29,15 @@ function build<In, Out, Context>(
   length: number,
   runSteps: RunSteps<In, Out, Context>,
 ): Flow<In, Out, Context> {
-  const run = async (input: In, { context, path }: Partial<Scope<Context>> = {}): Promise<Awaited<Out>> => {
+  const run = selfStopping(name, async (input: In, options: Partial<Scope<Context>> = {}): Promise<Awaited<Out>> => {
+    const { signal = new AbortController().signal, path } = options;
     // The context is left out only when the flow declares none: `Flow` requires it otherwise.
-    const scope = createScope({ context: context as Context, path: path ?? [] });
+    const scope = createScope({ context: options.context as Context, signal, path: path ?? [] });
     // Started by a caller, not by another flow: run as a step, so that errors name the flow.
     if (!path) return callStep(run, input, scope);
     const { value } = await runSteps(input, scope);
     return await value;
-  };
-  // Set here because bundlers may rename functions.
-  Object.defineProperty(run, 'name', { value: name, configurable: true });
+  });
 
   return Object.assign(run, {
     pipe: <Next>(...args: AddArgs<Out, Next, Context>) => {
