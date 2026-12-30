@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 
 it('holds a trip, or nothing', () => {
@@ -16,4 +17,14 @@ The customer closes the page, so the flight is released
   the customer is gone
   released Fly Two
 `);
+});
+
+it('is drawn with the code it has now', () => {
+  const example = readFileSync('examples/hold-trip.ts', 'utf8');
+  const picture = readFileSync('docs/hold-trip.svg', 'utf8');
+  const lines = [...picture.matchAll(/monospace"[^>]*>([^<]+)</g)].map(([, line = '']) =>
+    line.replace(/^\w+: /, '').replace('&gt;', '>'),
+  );
+  expect(lines).toHaveLength(7);
+  for (const line of lines) expect(example).toContain(line);
 });
