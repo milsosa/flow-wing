@@ -2,7 +2,7 @@ import type { Scope, Step } from './step.ts';
 
 /** An async function that can be extended with `.pipe()` and `.do()`. */
 export interface Flow<In, Out, Context = unknown> {
-  (input: In, ...args: RunArgs<Context>): Promise<Out>;
+  (input: In, ...args: RunArgs<Context>): Promise<Awaited<Out>>;
 
   /**
    * Returns a new flow that passes this flow's output to `step`. This flow is not changed, so use the result.

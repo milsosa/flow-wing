@@ -25,6 +25,7 @@ export async function callStep<In, Out, Context>(
   const run = () => tellHooks(info, parent.hooks, (runInside) => execute(step, input, { ...parent, path }, runInside));
   if (!parent.engine) return run();
   try {
+    // The engine may return an output that it saved earlier, and has to give back what the step returned.
     return (await parent.engine.run(info, run)) as Awaited<Out>;
   } catch (cause) {
     throw toFlowError(cause, path);
@@ -38,7 +39,7 @@ async function execute<In, Out, Context>(
   step: Step<In, Out, Context>,
   input: In,
   settings: Scope<Context>,
-  runInside = directly,
+  runInside: RunInside = directly,
 ): Promise<Awaited<Out>> {
   const { signal, path } = settings;
   const children = new Children(signal);
@@ -46,7 +47,7 @@ async function execute<In, Out, Context>(
     signal.throwIfAborted();
     // Async, so that it never throws, and a query builder that is only like a promise becomes a real one.
     const call = async () => step(input, createScope(settings, children));
-    const running = runInside(call) as ReturnType<typeof call>;
+    const running = runInside(call);
     if (isBuiltIn(step)) return await running;
 
     const output = await untilAborted(running, signal, children);

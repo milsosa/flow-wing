@@ -22,9 +22,9 @@ export function wrap<In, Out, Result, Context>(
   const wrapped: Step<In, Promise<Result>, Context> = (input, scope) =>
     around(input, scope, (extra) => {
       // Without a name, it runs as a part of this step.
-      const inside: typeof step = (_, insideScope) => {
+      const inside: Step<In, Promise<Awaited<Out>>, Context> = (_, insideScope) => {
         const signal = extra ? AbortSignal.any([insideScope.signal, extra]) : insideScope.signal;
-        return callStep(step, input, createScope({ ...insideScope, signal }), '') as Out;
+        return callStep(step, input, createScope({ ...insideScope, signal }), '');
       };
       return scope.run(builtIn('', inside), input);
     });

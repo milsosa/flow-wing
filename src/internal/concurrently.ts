@@ -1,4 +1,4 @@
-import { withUndoErrors } from '../errors.ts';
+import { toFlowError, undoErrorsOf, withUndoErrors } from '../errors.ts';
 import type { FlowError } from '../errors.ts';
 import type { Concurrency } from '../types/built-in-steps.ts';
 import type { Scope } from '../types/step.ts';
@@ -27,7 +27,7 @@ export function createMapper({ concurrency = Infinity }: Concurrency = {}) {
           results[index] = await fn(item, childScope, index);
         } catch (error) {
           siblings.abort(error);
-          undoErrors.push(...(error as FlowError).undoErrors);
+          undoErrors.push(...undoErrorsOf(error));
         }
         // The first failure is the reason, even if an aborted sibling gets here before it.
         siblings.signal.throwIfAborted();
@@ -36,7 +36,7 @@ export function createMapper({ concurrency = Infinity }: Concurrency = {}) {
 
     // Wait for every worker: a failure aborts the others, but they may still have steps to undo.
     await Promise.allSettled(Array.from({ length: Math.min(concurrency, items.length) }, worker));
-    if (siblings.signal.aborted) throw withUndoErrors(siblings.signal.reason as FlowError, undoErrors);
+    if (siblings.signal.aborted) throw withUndoErrors(toFlowError(siblings.signal.reason, scope.path), undoErrors);
     return results;
   };
 }

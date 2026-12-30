@@ -1,3 +1,4 @@
+import { undoErrorsOf } from '../errors.ts';
 import type { FlowError } from '../errors.ts';
 
 /** The steps that one step calls with `run`. They never outlive it. */
@@ -20,8 +21,8 @@ export class Children {
       else this.parent.addEventListener('abort', this.cancel, { once: true });
     }
     const child = call(this.stop.signal)
-      .catch((error: FlowError) => {
-        this.undoErrors.push(...error.undoErrors);
+      .catch((error: unknown) => {
+        this.undoErrors.push(...undoErrorsOf(error));
         throw error;
       })
       .finally(() => this.running.delete(child));

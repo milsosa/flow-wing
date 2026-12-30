@@ -1,8 +1,8 @@
-import type { FlowError } from '../errors.ts';
+import { toFlowError } from '../errors.ts';
 import type { Hooks, StepInfo, StepResult } from '../types/hooks.ts';
 
 /** Runs a step with something active around it, such as a trace span. */
-export type RunInside = (call: () => Promise<unknown>) => Promise<unknown>;
+export type RunInside = <Out>(call: () => Promise<Out>) => Promise<Out>;
 
 /** Runs a step, and tells the hooks when it starts and how it ends. */
 export async function tellHooks<Out>(
@@ -22,7 +22,7 @@ export async function tellHooks<Out>(
     end({ ok: true, value, ms: performance.now() - start });
     return value;
   } catch (error) {
-    end({ ok: false, error: error as FlowError, ms: performance.now() - start });
+    end({ ok: false, error: toFlowError(error, step.path), ms: performance.now() - start });
     throw error;
   }
 }
@@ -34,8 +34,8 @@ const insideAll =
     hooks.reduce((inner, hook) => (hook.runInside ? () => runInsideOne(hook, step, inner) : inner), call)();
 
 /** The step runs once, whatever the hook does. */
-function runInsideOne(hook: Hooks, step: StepInfo, call: () => Promise<unknown>): Promise<unknown> {
-  let result: Promise<unknown> | undefined;
+function runInsideOne<Out>(hook: Hooks, step: StepInfo, call: () => Promise<Out>): Promise<Out> {
+  let result: Promise<Out> | undefined;
   const once = () => (result ??= call());
   report(() => hook.runInside?.(step, once));
   return once();

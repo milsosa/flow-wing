@@ -1,4 +1,4 @@
-import type { FlowError } from '../errors.ts';
+import { toFlowError } from '../errors.ts';
 import { assertPositiveInteger } from '../internal/assert.ts';
 import { sleep } from '../internal/timers.ts';
 import type { Retry } from '../types/built-in-steps.ts';
@@ -19,11 +19,11 @@ export function retry<In, Out, Context>(
     for (let failures = 1; ; failures++) {
       try {
         return await call();
-      } catch (error) {
-        const { undoErrors } = error as FlowError;
+      } catch (cause) {
+        const error = toFlowError(cause, scope.path);
         // After a failed undo, another try could do the same work twice.
-        if (scope.signal.aborted || failures === attempts || undoErrors.length > 0) throw error;
-        if (!when(error as FlowError)) throw error;
+        if (scope.signal.aborted || failures === attempts || error.undoErrors.length > 0) throw error;
+        if (!when(error)) throw error;
       }
       await sleep(typeof delay === 'number' ? delay : delay(failures), scope.signal);
     }

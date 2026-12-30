@@ -1,4 +1,3 @@
-import type { FlowError } from './errors.ts';
 import { builtIn } from './internal/built-in.ts';
 import { callStep, createScope } from './internal/run-step.ts';
 import { callWithUndo, rollBack, undoList } from './internal/undo.ts';
@@ -17,64 +16,72 @@ import type { Scope, Step } from './types/step.ts';
  * const user = await signup('ana@example.com', { context: { db } });
  */
 export function flow<In = void, Context = unknown>(name = 'flow'): Flow<In, In, Context> {
-  return build(name, []) as Flow<In, In, Context>;
+  return build<In, In, Context>(name, 0, async (input) => ({ value: input }));
 }
 
-// Inside a flow the types of its steps are unknown. `Flow` checks them where the steps are added.
-type AnyFlow = Flow<unknown, unknown>;
-type AnyStep = Step<unknown, unknown>;
-type AnyOptions = StepOptions<unknown, unknown, unknown>;
+/**
+ * Runs the steps of a flow. The output is in an object, because a promise can't hold a value that is like a promise itself,
+ * such as a query builder: it would run the query.
+ */
+type RunSteps<In, Out, Context> = (input: In, scope: Scope<Context>) => Promise<{ readonly value: Out }>;
 
-interface FlowStep extends AnyOptions {
-  readonly label: string;
-  readonly step: AnyStep;
-  /** Whether the next step gets this step's output, or the same input. */
-  readonly passOn: 'output' | 'input';
-}
-
-/** Makes a flow of these steps. Adding a step builds a new one. */
-function build(name: string, steps: readonly FlowStep[]): AnyFlow {
-  const add =
-    (passOn: FlowStep['passOn']) =>
-    (...args: AddArgs) =>
-      build(name, [...steps, { ...readArgs(args, steps.length + 1), passOn }]);
-
-  const self = builtIn(name, async (input: unknown, options: Partial<Scope> = {}): Promise<unknown> => {
-    const { context, signal = new AbortController().signal, path, hooks, engine } = options;
+/** Makes a flow. Adding a step to it makes a new one, that runs these steps and then the new step. */
+function build<In, Out, Context>(
+  name: string,
+  length: number,
+  runSteps: RunSteps<In, Out, Context>,
+): Flow<In, Out, Context> {
+  const run = builtIn(name, async (input: In, options: Partial<Scope<Context>> = {}): Promise<Awaited<Out>> => {
+    const { signal = new AbortController().signal, path, hooks, engine } = options;
+    // Left out only when the flow declares no context: `Flow` requires it otherwise.
+    const context = options.context as Context;
     const undos: UndoList = [];
     const scope = createScope({ context, signal, path: path ?? [], hooks, engine, [undoList]: undos });
     try {
       // Started by a caller, not by another flow: run as a step, so that the hooks see the whole flow.
-      if (!path) return await callStep(self, input, scope);
+      if (!path) return await callStep(run, input, scope);
 
-      const output = await runInOrder(steps, input, scope);
+      const output = await (await runSteps(input, scope)).value;
       // The flow around this one can still fail, and then has to undo these steps too.
       options[undoList]?.push(...undos);
       return output;
     } catch (error) {
-      throw await rollBack(undos, error as FlowError);
+      throw await rollBack(undos, error, scope.path);
     }
   });
-  return Object.assign(self, { pipe: add('output'), do: add('input') }) as AnyFlow;
-}
 
-async function runInOrder(steps: readonly FlowStep[], input: unknown, scope: Scope): Promise<unknown> {
-  let value = input;
-  for (const { label, step, undo, passOn } of steps) {
-    const output = await callWithUndo(step, value, scope, label, undo);
-    if (passOn === 'output') value = output;
-  }
-  return value;
+  return Object.assign(run, {
+    pipe: <Next>(...args: AddArgs<Out, Next, Context>) => {
+      const { label, step, undo } = readArgs(args, length + 1);
+      return build<In, Awaited<Next>, Context>(name, length + 1, async (input, scope) => {
+        const { value } = await runSteps(input, scope);
+        return { value: await callWithUndo(step, value, scope, label, undo) };
+      });
+    },
+    do: <Ignored>(...args: AddArgs<Out, Ignored, Context>) => {
+      const { label, step, undo } = readArgs(args, length + 1);
+      return build<In, Out, Context>(name, length + 1, async (input, scope) => {
+        const result = await runSteps(input, scope);
+        await callWithUndo(step, result.value, scope, label, undo);
+        return result;
+      });
+    },
+  });
 }
 
 /** What `.pipe()` and `.do()` accept: the name is optional. */
-type AddArgs = [step: AnyStep, options?: AnyOptions] | [name: string, step: AnyStep, options?: AnyOptions];
+type AddArgs<In, Out, Context> = Unnamed<In, Out, Context> | Named<In, Out, Context>;
+type Unnamed<In, Out, Context> = [step: Step<In, Out, Context>, options?: StepOptions<In, Awaited<Out>, Context>];
+type Named<In, Out, Context> = [name: string, ...Unnamed<In, Out, Context>];
 
-function readArgs(args: AddArgs, position: number): Omit<FlowStep, 'passOn'> {
-  if (typeof args[0] === 'string') {
-    const [label, step, options] = args as [string, AnyStep, AnyOptions?];
-    return { ...options, label, step };
+function readArgs<In, Out, Context>(args: AddArgs<In, Out, Context>, position: number) {
+  if (hasName(args)) {
+    const [label, step, options] = args;
+    return { label, step, undo: options?.undo };
   }
-  const [step, options] = args as [AnyStep, AnyOptions?];
-  return { ...options, label: step.name || `step ${position}`, step };
+  const [step, options] = args;
+  return { label: step.name || `step ${position}`, step, undo: options?.undo };
 }
+
+const hasName = <In, Out, Context>(args: AddArgs<In, Out, Context>): args is Named<In, Out, Context> =>
+  typeof args[0] === 'string';

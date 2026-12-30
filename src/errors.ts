@@ -17,7 +17,7 @@ export class FlowError extends Error {
   }
 }
 
-const undoErrorsOf = (error: unknown) => (error instanceof FlowError ? error.undoErrors : []);
+export const undoErrorsOf = (error: unknown) => (error instanceof FlowError ? error.undoErrors : []);
 
 /** Records where a step failed, unless a step inside it has already recorded that more precisely. */
 export const toFlowError = (cause: unknown, path: readonly string[]) =>

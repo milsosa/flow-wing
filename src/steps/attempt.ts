@@ -1,4 +1,4 @@
-import type { FlowError } from '../errors.ts';
+import { toFlowError } from '../errors.ts';
 import type { Attempt } from '../types/built-in-steps.ts';
 import type { Step } from '../types/step.ts';
 import { wrap } from './wrap.ts';
@@ -15,7 +15,7 @@ export function attempt<In, Out, Context>(
       return { ok: true, value: await call() };
     } catch (error) {
       if (scope.signal.aborted) throw error;
-      return { ok: false, error: error as FlowError };
+      return { ok: false, error: toFlowError(error, scope.path) };
     }
   });
 }
