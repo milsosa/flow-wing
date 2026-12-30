@@ -121,6 +121,12 @@ describe('all', () => {
     expect(await object(2)).toEqual({ text: '2', double: 4 });
   });
 
+  // Checked by `npm run typecheck`: the result is always an object, so an array must not compile.
+  it('only takes an object', () => {
+    // @ts-expect-error an array of steps has no names for the results
+    flow<number>().pipe(all([(n: number) => n]));
+  });
+
   it('keeps key order whatever finishes first', async () => {
     const f = flow().pipe(all({ slow: () => sleep(10), fast: () => 1 }));
     expect(Object.keys(await f())).toEqual(['slow', 'fast']);

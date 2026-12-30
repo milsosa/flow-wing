@@ -12,7 +12,10 @@ type RunArgs<Context> = unknown extends Context
 export interface Flow<In, Out, Context = unknown> {
   (input: In, ...args: RunArgs<Context>): Promise<Out>;
 
-  /** Returns a new flow that passes this flow's output to `step`. This flow is not changed. */
+  /**
+   * Returns a new flow that passes this flow's output to `step`. This flow is not changed, so use the result.
+   * @example const signup = flow<string>('signup').pipe(parseEmail).pipe('create user', createUser)
+   */
   pipe<Next>(step: Step<Out, Next, Context>): Flow<In, Awaited<Next>, Context>;
   pipe<Next>(name: string, step: Step<Out, Next, Context>): Flow<In, Awaited<Next>, Context>;
 }
@@ -39,8 +42,14 @@ function build(name: string, steps: readonly { label: string; step: AnyStep }[])
 }
 
 /**
- * Starts an empty flow. Declare its input, and the context its steps share if there is one:
- * `flow<string, { db: Db }>('signup')`.
+ * Starts an empty flow. Declare its input, and the context its steps share if there is one.
+ * A flow is an async function: call it with its input.
+ * @example
+ * const signup = flow<string, { db: Db }>('signup')
+ *   .pipe(parseEmail)
+ *   .pipe('create user', (email, { context }) => context.db.createUser(email));
+ *
+ * const user = await signup('ana@example.com', { context: { db } });
  */
 export function flow<In = void, Context = unknown>(name = 'flow'): Flow<In, In, Context> {
   return build(name, []) as Flow<In, In, Context>;

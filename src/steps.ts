@@ -10,8 +10,11 @@ export type Attempt<Out> =
   | { readonly ok: true; readonly value: Out }
   | { readonly ok: false; readonly error: FlowError };
 
-/** Gives the same input to every step, runs them concurrently, and collects the results by key. */
-export function all<In, Out, Context>(
+/**
+ * Gives the same input to every step, runs them concurrently, and collects the results by key.
+ * @example flow<string>().pipe(all({ user: loadUser, posts: loadPosts })) // resolves to { user, posts }
+ */
+export function all<In, Out extends Record<string, unknown>, Context>(
   steps: { [Key in keyof Out]: Step<In, Out[Key], Context> },
   options?: Concurrency,
 ): Step<In, Promise<{ [Key in keyof Out]: Awaited<Out[Key]> }>, Context> {
@@ -27,7 +30,10 @@ export function all<In, Out, Context>(
   });
 }
 
-/** Runs one step for every item of an array, concurrently, and keeps the order. */
+/**
+ * Runs one step for every item of an array, concurrently, and keeps the order.
+ * @example flow<string[]>().pipe(each(loadUser, { concurrency: 5 })) // resolves to User[]
+ */
 export function each<Item, Out, Context>(
   step: Step<Item, Out, Context>,
   options?: Concurrency,
@@ -39,7 +45,10 @@ export function each<Item, Out, Context>(
   );
 }
 
-/** Turns a step's failure into a value, so the flow carries on. Cancelling the run still stops it. */
+/**
+ * Turns a step's failure into a value, so the flow carries on. Cancelling the run still stops it.
+ * @example flow<string>().pipe(attempt(loadUser)).pipe((result) => (result.ok ? result.value : guest))
+ */
 export function attempt<In, Out, Context>(
   step: Step<In, Out, Context>,
 ): Step<In, Promise<Attempt<Awaited<Out>>>, Context> {
@@ -62,7 +71,10 @@ export interface Retry {
   readonly when?: (error: FlowError) => boolean;
 }
 
-/** Runs a step again when it fails. Gives up with the last error. Cancelling the run stops it. */
+/**
+ * Runs a step again when it fails. Gives up with the last error. Cancelling the run stops it.
+ * @example retry(callBank, { attempts: 3, delay: 200, when: ({ cause }) => cause instanceof BankTimeout })
+ */
 export function retry<In, Out, Context>(
   step: Step<In, Out, Context>,
   { attempts, delay = 0, when = () => true }: Retry,
@@ -80,7 +92,10 @@ export function retry<In, Out, Context>(
   });
 }
 
-/** Fails a step that takes longer than `ms`, without cancelling the rest of the run. */
+/**
+ * Fails a step that takes longer than `ms`, without cancelling the rest of the run.
+ * @example retry(timeout(callBank, 2000), { attempts: 3 })
+ */
 export function timeout<In, Out, Context>(
   step: Step<In, Out, Context>,
   ms: number,

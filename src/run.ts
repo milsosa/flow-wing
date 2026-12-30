@@ -8,7 +8,10 @@ export interface Run<Context = unknown> {
   readonly path: readonly string[];
   /** Called when any step starts and ends, for logs, timings and tracing. It must not throw. */
   readonly onStep?: (event: StepEvent) => void;
-  /** Calls another step from inside this one, keeping the context, signal and path. */
+  /**
+   * Calls another step from inside this one, keeping the context, signal and path.
+   * @example flow<User>().pipe((user, { to }) => (user.isPro ? to(proSetup)(user) : to(freeSetup)(user)))
+   */
   readonly to: <In, Out>(step: Step<In, Out, Context>) => (input: In) => Promise<Awaited<Out>>;
 }
 
