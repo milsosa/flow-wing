@@ -2,7 +2,11 @@ export { FlowError } from './errors.ts';
 export { flow } from './flow.ts';
 export { all } from './steps/all.ts';
 export { each } from './steps/each.ts';
+export { retry } from './steps/retry.ts';
+export { settle } from './steps/settle.ts';
+export { timeout } from './steps/timeout.ts';
+export { wrap } from './steps/wrap.ts';
 
 export type { Flow, RunOptions, StepOptions } from './types/flow.ts';
-export type { ConcurrencyOptions } from './types/options.ts';
+export type { ConcurrencyOptions, RetryOptions, Settled } from './types/options.ts';
 export type { Scope, Step } from './types/step.ts';
