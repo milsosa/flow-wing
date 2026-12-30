@@ -287,7 +287,24 @@ cancelled and undone. So the loser of a `Promise.race` doesn't carry on, and `Pr
 Promise.all([run(loadUser, id), run(loadPosts, id)]); // if one fails, the other is cancelled
 ```
 
-## Changing how a step runs
+## All of it together
+
+Every piece takes a step and gives back a step, so they combine freely: `each(settle(retry(loadUser, { attempts: 3 })))`
+loads many users, tries each up to three times, and reports the ones that still fail.
+
+## Extending it
+
+There are three ways to add something from outside, and each has one job:
+
+| To                         | Use         | Given to    | It can                                                  |
+| -------------------------- | ----------- | ----------- | ------------------------------------------------------- |
+| see what happens           | `hooks`     | a run       | only watch. See [Watching a run](#watching-a-run)       |
+| change how one step runs   | `wrap`      | one step    | run it later, again or not at all, or change its answer |
+| change how every step runs | an `engine` | a whole run | answer from somewhere else, such as a database          |
+
+They keep flow-wing small: caching, rate limits and circuit breakers belong in your code or in other libraries.
+
+### `wrap` changes one step
 
 `settle`, `retry` and `timeout` are made with `wrap`, so yours can do what they do:
 
@@ -305,8 +322,21 @@ flow<string>().pipe(cached(loadUser, users)); // still called "loadUser" in erro
 
 `call()` runs the step with its input. Cancelling, undoing and nested steps keep working through it.
 
-Every piece takes a step and gives back a step, so they combine freely: `each(settle(retry(loadUser, { attempts: 3 })))`
-loads many users, tries each up to three times, and reports the ones that still fail.
+### Engines decide how steps run
+
+An engine is one function that gets every step of a run, with nested steps and undos included:
+
+```ts
+const engine: Engine = {
+  run: (step, execute) => execute(), // or return an answer without running the step
+};
+
+await placeOrder(order, { engine });
+```
+
+A run has one engine at most, so you never have to work out in which order several of them apply.
+
+This is enough to build **durable flows**, which carry on after a crash.
 
 ## Development
 

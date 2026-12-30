@@ -20,7 +20,7 @@ export interface Hooks {
   readonly runInside?: (step: StepInfo, call: () => void) => void;
 }
 
-/** The step that hooks are told about. */
+/** The step that hooks and engines are told about. */
 export interface StepInfo {
   /** The last part of `path`, such as `chargeCard`. */
   readonly name: string;

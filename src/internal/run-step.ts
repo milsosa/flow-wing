@@ -8,7 +8,7 @@ import type { RunInside } from './hooks.ts';
 import { untilAborted } from './until-aborted.ts';
 
 /**
- * Runs one step as a child of `parent`, tells the hooks, and records where it failed if it throws.
+ * Runs one step as a child of `parent`, through the engine if there is one, and records where it failed if it throws.
  * Without a label it runs as a part of its parent, not as a step of its own.
  */
 export async function callStep<In, Out, Context>(
@@ -22,7 +22,14 @@ export async function callStep<In, Out, Context>(
 
   const path = [...parent.path, label];
   const info: StepInfo = { name: label, path, kind, input, signal: parent.signal };
-  return tellHooks(info, parent.hooks, (runInside) => execute(step, input, { ...parent, path }, runInside));
+  const run = () => tellHooks(info, parent.hooks, (runInside) => execute(step, input, { ...parent, path }, runInside));
+  if (!parent.engine) return run();
+  try {
+    // The engine may return an output that it saved earlier, and has to give back what the step returned.
+    return (await parent.engine.run(info, run)) as Awaited<Out>;
+  } catch (cause) {
+    throw toFlowError(cause, path);
+  }
 }
 
 const directly: RunInside = (call) => call();

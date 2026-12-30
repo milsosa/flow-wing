@@ -32,11 +32,11 @@ function build<In, Out, Context>(
   runSteps: RunSteps<In, Out, Context>,
 ): Flow<In, Out, Context> {
   const run = selfStopping(name, async (input: In, options: Partial<Scope<Context>> = {}): Promise<Awaited<Out>> => {
-    const { signal = new AbortController().signal, path, hooks } = options;
+    const { signal = new AbortController().signal, path, hooks, engine } = options;
     // Left out only when the flow declares no context: `Flow` requires it otherwise.
     const context = options.context as Context;
     const undos: UndoList = [];
-    const scope = createScope({ context, signal, path: path ?? [], hooks, [undoList]: undos });
+    const scope = createScope({ context, signal, path: path ?? [], hooks, engine, [undoList]: undos });
     try {
       // Started by a caller, not by another flow: run as a step, so that the hooks see the whole flow.
       if (!path) return await callStep(run, input, scope);
