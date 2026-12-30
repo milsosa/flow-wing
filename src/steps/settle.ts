@@ -1,0 +1,21 @@
+import { toFlowError } from '../errors.ts';
+import type { Settled } from '../types/options.ts';
+import type { Step } from '../types/step.ts';
+import { wrap } from './wrap.ts';
+
+/**
+ * Turns a step's failure into a value, so the flow carries on. Cancelling the run still stops it.
+ * @example flow<string>().pipe(settle(loadUser)).pipe((result) => (result.ok ? result.value : guest))
+ */
+export function settle<In, Out, Context>(
+  step: Step<In, Out, Context>,
+): Step<In, Promise<Settled<Awaited<Out>>>, Context> {
+  return wrap(step, async (_, scope, call): Promise<Settled<Awaited<Out>>> => {
+    try {
+      return { ok: true, value: await call() };
+    } catch (error) {
+      if (scope.signal.aborted) throw error;
+      return { ok: false, error: toFlowError(error, scope.path) };
+    }
+  });
+}
