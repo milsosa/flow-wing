@@ -6,7 +6,9 @@ on:
       version-type:
         description: 'The type of version bump (patch, minor, major)'
         required: true
-        default: 'patch'
+        type: choice
+        # The first one is preselected. Version 3 has to be released as major.
+        options: [major, minor, patch]
 
 jobs:
   publish:
@@ -18,7 +20,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v3
         with:
-          node-version: '18'
+          node-version: '22'
           registry-url: 'https://registry.npmjs.org'
 
       - name: Install dependencies
