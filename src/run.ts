@@ -27,6 +27,8 @@ export interface StepInfo {
   readonly input: unknown;
 }
 
+export const callInside = Symbol('callInside');
+
 /** How a step ended, and how long it took in milliseconds. */
 export type StepResult = { readonly ms: number } & (
   | { readonly ok: true; readonly value: unknown }
@@ -44,6 +46,8 @@ export type StepResult = { readonly ms: number } & (
 export interface Hooks {
   readonly onStart?: (step: StepInfo) => void;
   readonly onEnd?: (step: StepInfo, result: StepResult) => void;
+  /** Calls the step's function, so that tracing can make its span the active one. Internal. */
+  readonly [callInside]?: <Out>(step: StepInfo, call: () => Out) => Out;
 }
 
 /** Every failure inside a flow rejects with this. `cause` is what the step threw, or why the run was cancelled. */
@@ -99,7 +103,8 @@ export async function callStep<In, Out, Context>(
 
   try {
     signal.throwIfAborted();
-    const result = step(input, createRun({ ...parent, path }, children));
+    const call = () => step(input, createRun({ ...parent, path }, children));
+    const result = hooks?.[callInside] ? hooks[callInside](info, call) : call();
     // Built-in steps stop by themselves, because the steps inside them do.
     const raced = result instanceof Promise && !builtIns.has(step) ? untilAborted(result, signal, children) : result;
     const value = await raced;

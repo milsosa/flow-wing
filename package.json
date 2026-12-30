@@ -37,7 +37,18 @@
     "test:package": "scripts/check-package.sh",
     "prepublishOnly": "npm run typecheck && npm test && npm run test:package"
   },
+  "peerDependencies": {
+    "@opentelemetry/api": "^1.9.0"
+  },
+  "peerDependenciesMeta": {
+    "@opentelemetry/api": {
+      "optional": true
+    }
+  },
   "devDependencies": {
+    "@opentelemetry/api": "^1.10.0",
+    "@opentelemetry/context-async-hooks": "^3.2.0",
+    "@opentelemetry/sdk-trace": "^3.2.0",
     "@types/node": "^24.3.1",
     "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.1.8",
@@ -55,6 +66,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./otel": {
+      "types": "./dist/otel.d.ts",
+      "default": "./dist/otel.js"
     }
   },
   "sideEffects": false

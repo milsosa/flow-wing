@@ -153,6 +153,21 @@ await placeOrder(order, { hooks: log });
 - `retry`, `timeout` and `attempt` aren't steps of their own, so a step that needed three tries is reported once. To log each
   failed try, do it in `when`.
 
+### OpenTelemetry
+
+If your app already uses [OpenTelemetry](https://opentelemetry.io/docs/languages/js/getting-started/nodejs/), pass the
+hooks from `flow-wing/otel`. They need `@opentelemetry/api`, which such an app has:
+
+```ts
+import { traceSteps } from 'flow-wing/otel';
+
+await placeOrder(order, { hooks: traceSteps() });
+```
+
+Every step becomes a span, nested like the steps are. What a step calls, such as an instrumented `fetch` or database client,
+shows up inside its span. A failed step has the error's message. Inputs and outputs are left out, because they may be private.
+From there the traces go wherever your app sends them, such as Jaeger, Grafana, Honeycomb or Datadog.
+
 ## Choosing a branch
 
 Inside a step, `to(step)` runs another step or flow with the same context, signal and path. It fits
