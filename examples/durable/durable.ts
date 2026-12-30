@@ -5,17 +5,31 @@ import type { Engine, RunOptions } from '../../src/index.ts';
 
 /** Where the answers are kept. Write one of these to use another database. */
 export interface Store {
-  /** Every answer saved for this run, by step. */
+  /** Every answer saved for this run, by step, in the order they were saved. */
   load(runId: string): Promise<ReadonlyMap<string, string>>;
   /** Resolves once the answer would survive a crash. */
   save(runId: string, step: string, answer: string): Promise<void>;
 }
 
-/** How one step ended. The input is there to notice that the flow, or its input, changed since. */
-type Answer = { readonly input?: string } & (
+/** How one step ended. */
+type Answer = {
+  /** To notice that the flow, or its input, changed since. */
+  readonly input?: string;
+  /** How many steps had been started when this one answered. */
+  readonly started: number;
+} & (
   | { readonly ok: true; readonly value?: unknown }
-  | { readonly ok: false; readonly error: unknown }
+  /** `cancelled` if something else in the flow stopped it, such as the winner of a race. */
+  | { readonly ok: false; readonly error: unknown; readonly cancelled?: boolean }
 );
+
+export interface DurableOptions {
+  /**
+   * How long to wait, in milliseconds, for a step that was done before and isn't asked for now, because the flow changed or
+   * a race was very close. Then the run carries on without it. Should be longer than the delays of `retry`.
+   */
+  readonly patience?: number;
+}
 
 /**
  * Makes a flow durable. The run id says which run to start or carry on, such as an order id.
@@ -24,9 +38,17 @@ type Answer = { readonly input?: string } & (
 export function durable<In, Out, Context>(
   flow: (input: In, options: RunOptions<Context>) => Promise<Out>,
   store: Store,
+  { patience = 60_000 }: DurableOptions = {},
 ) {
   return async (runId: string, input: In, options: Omit<RunOptions<Context>, 'engine'>): Promise<Out> => {
-    const saved = await store.load(runId);
+    const saved = new Map(
+      [...(await store.load(runId))].map(([step, text]) => [step, JSON.parse(text, reviveErrors) as Answer]),
+    );
+    const inOrder = [...saved].filter(([, answer]) => answer.ok || !answer.cancelled);
+    const turns = takeTurns(
+      inOrder.map(([step, { started }]) => ({ step, started })),
+      patience,
+    );
     const calls = new Map<string, number>();
     const parents = new Set<string>();
     const failures: unknown[] = [];
@@ -45,7 +67,7 @@ export function durable<In, Out, Context>(
     };
 
     const engine: Engine = {
-      async run({ path, input: stepInput }, execute) {
+      async run({ path, input: stepInput, signal }, execute) {
         stopIfItFailed();
         path.forEach((_, i) => i > 0 && parents.add(path.slice(0, i).join(' > ')));
 
@@ -56,24 +78,40 @@ export function durable<In, Out, Context>(
         const key = call === 1 ? step : `${step} #${call}`;
         const asked = await orStop(() => JSON.stringify(stepInput));
 
+        turns.start();
         const found = saved.get(key);
-        if (found !== undefined) {
-          const answer = JSON.parse(found, reviveErrors) as Answer;
-          if (answer.input !== asked)
+        if (found) {
+          if (found.input !== asked)
             return orStop(() => {
               throw new Error(`"${key}" got another input in the earlier run ${runId}`);
             });
-          if (answer.ok) return answer.value;
-          throw answer.error;
+          if (found.ok || !found.cancelled) await orStop(() => turns.take(key, () => {}));
+          // It was cancelled, so wait until that happens again. Failing by itself could win a race that it lost.
+          else if (!signal.aborted) await new Promise((resolve) => signal.addEventListener('abort', resolve));
+          stopIfItFailed();
+          if (found.ok) return found.value;
+          throw found.error;
         }
 
-        const answer = await execute().then(
-          (value): Answer => ({ input: asked, ok: true, value }),
-          (error: unknown): Answer => ({ input: asked, ok: false, error }),
-        );
+        const answer: Omit<Answer & { ok: true }, 'started'> | Omit<Answer & { ok: false }, 'started'> =
+          await execute().then(
+            (value) => ({ input: asked, ok: true, value }),
+            (error: unknown) => {
+              const cancelled = signal.aborted && !options.signal?.aborted;
+              return { input: asked, ok: false, error, ...(cancelled && { cancelled }) };
+            },
+          );
         stopIfItFailed();
         // A step that ran other steps isn't saved. It runs again, and finds the answers of those steps.
-        if (!parents.has(step)) await orStop(() => store.save(runId, key, JSON.stringify(answer, describeErrors)));
+        if (!parents.has(step)) {
+          await orStop(() =>
+            turns.take(key, (started) => {
+              stopIfItFailed();
+              const complete: Answer = { ...answer, started };
+              return store.save(runId, key, JSON.stringify(complete, describeErrors));
+            }),
+          );
+        }
         if (answer.ok) return answer.value;
         throw answer.error;
       },
@@ -85,6 +123,62 @@ export function durable<In, Out, Context>(
     });
     stopIfItFailed();
     return result;
+  };
+}
+
+/**
+ * Lets steps answer one at a time: first the earlier ones, as they did in the earlier run, and then the others. That way a race
+ * has the same winner again. An answer also waits until as many steps have started as had then, so that the flow is just as far.
+ */
+function takeTurns(earlier: { readonly step: string; readonly started: number }[], patience: number) {
+  const waiting = new Map<string, () => void>();
+  let started = 0;
+  let free = true;
+  let timer: NodeJS.Timeout | undefined;
+
+  const next = () => {
+    if (!free || waiting.size === 0) return;
+    clearTimeout(timer);
+    const [first = { step: waiting.keys().next().value!, started: 0 }] = earlier;
+    const go = waiting.get(first.step);
+    if (!go || started < first.started) {
+      timer = setTimeout(skip, patience);
+      return;
+    }
+    free = false;
+    waiting.delete(first.step);
+    earlier.shift();
+    go();
+  };
+  /** Gives up on the earlier steps that nobody asks for. */
+  const skip = () => {
+    const asked = earlier.findIndex(({ step }) => waiting.has(step));
+    const skipped = earlier.splice(0, asked < 0 ? Infinity : asked);
+    // It was asked for, so only the number of started steps was in the way.
+    if (skipped.length === 0) earlier[0] = { ...earlier[0]!, started: 0 };
+    next();
+  };
+
+  return {
+    start() {
+      started++;
+      next();
+    },
+    async take<T>(step: string, work: (started: number) => T | Promise<T>): Promise<T> {
+      await new Promise<void>((resolve) => {
+        waiting.set(step, resolve);
+        next();
+      });
+      try {
+        return await work(started);
+      } finally {
+        // Give the flow the time to do what follows from this answer.
+        setImmediate(() => {
+          free = true;
+          next();
+        });
+      }
+    },
   };
 }
 

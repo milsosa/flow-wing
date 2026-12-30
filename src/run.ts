@@ -29,6 +29,8 @@ export interface StepInfo {
   /** `undo` when the step is undoing another one. */
   readonly kind: 'step' | 'undo';
   readonly input: unknown;
+  /** Aborted when the step is cancelled, which tells that apart from a failure of its own. */
+  readonly signal: AbortSignal;
 }
 
 /** How a step ended, and how long it took in milliseconds. */
@@ -159,7 +161,7 @@ export async function callStep<In, Out, Context>(
   if (!label) return execute(step, input, parent, []);
 
   const path = [...parent.path, label];
-  const info: StepInfo = { name: label, path, kind, input };
+  const info: StepInfo = { name: label, path, kind, input, signal: parent.signal };
   const run = () => tellHooks(info, parent.hooks, (inside) => execute(step, input, { ...parent, path }, inside));
   if (!parent.engine) return run();
   try {

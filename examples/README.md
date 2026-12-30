@@ -75,9 +75,13 @@ What to know before you use it:
   safe to repeat, as in the order example.
 - Only steps that don't call other steps are saved. The ones that do run again, so keep side effects out of them.
 - Inputs and answers are saved as JSON, so a `Date` comes back as text. An error keeps its `name` and message, but not its class.
-- If a flow or its input changed in the meantime, it stops with an error instead of mixing the two.
+- If a step gets another input than before, because the flow or its input changed, it stops with an error instead of mixing the
+  two.
 - If the store fails, the run stops without undoing anything. Start it again later.
-- `Promise.race` between steps can have another winner after a restart, because saved answers all come back at once.
+- A restart repeats what happened before, also when it depends on which step is done first, as in a `Promise.race`. A timer that
+  isn't a step isn't saved, so to race against time, make the wait a step: `run(sleep, 5000)`.
+- If a step was done before, and a changed flow no longer asks for it, the restart waits for a minute and then carries on. Set
+  `patience` to change that.
 - A cancelled run is undone, and that is final. To pause a run, stop the process.
 
 Still missing for production: starting unfinished runs again by itself, making sure that only one process has a run, cleaning up

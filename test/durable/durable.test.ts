@@ -160,7 +160,12 @@ describe('durable', () => {
     const file = `file:durable-${process.pid}?mode=memory&cache=shared`;
     const other = new DatabaseSync(file); // keeps the shared database open
     await sqlite(file).save('1', 'a', '{"ok":true}');
-    expect(await sqlite(file).load('1')).toEqual(new Map([['a', '{"ok":true}']]));
+    await sqlite(file).save('1', 'B', '{"ok":false}');
+    // In the order they were saved, not in alphabetical order.
+    expect([...(await sqlite(file).load('1'))]).toEqual([
+      ['a', '{"ok":true}'],
+      ['B', '{"ok":false}'],
+    ]);
     expect(await sqlite(file).load('2')).toEqual(new Map());
     other.close();
   });

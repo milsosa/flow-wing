@@ -17,7 +17,7 @@ export function inMemory(): Store {
 export function sqlite(file: string): Store {
   const db = new DatabaseSync(file);
   db.exec('CREATE TABLE IF NOT EXISTS answers (run TEXT, step TEXT, answer TEXT, PRIMARY KEY (run, step))');
-  const select = db.prepare('SELECT step, answer FROM answers WHERE run = ?');
+  const select = db.prepare('SELECT step, answer FROM answers WHERE run = ? ORDER BY rowid');
   const insert = db.prepare('INSERT INTO answers (run, step, answer) VALUES (?, ?, ?)');
   return {
     load: async (runId) => new Map(select.all(runId).map(({ step, answer }) => [String(step), String(answer)])),

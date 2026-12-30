@@ -375,21 +375,22 @@ describe('hooks', () => {
   it('get the output or the error, the time it took, and the same step object at the start and end', async () => {
     const onStart = vi.fn();
     const onEnd = vi.fn();
+    const signal = expect.any(AbortSignal);
     const f = flow<number>('f')
       .pipe('double', async (n) => n * 2)
       .pipe('fail', boom);
     const error = await failure(f(2, { hooks: { onStart, onEnd } }));
     expect(onEnd.mock.calls).toEqual([
       [
-        { name: 'double', path: ['f', 'double'], kind: 'step', input: 2 },
+        { name: 'double', path: ['f', 'double'], kind: 'step', input: 2, signal },
         { ok: true, value: 4, ms: expect.any(Number) },
       ],
       [
-        { name: 'fail', path: ['f', 'fail'], kind: 'step', input: 4 },
+        { name: 'fail', path: ['f', 'fail'], kind: 'step', input: 4, signal },
         { ok: false, error, ms: expect.any(Number) },
       ],
       [
-        { name: 'f', path: ['f'], kind: 'step', input: 2 },
+        { name: 'f', path: ['f'], kind: 'step', input: 2, signal },
         { ok: false, error, ms: expect.any(Number) },
       ],
     ]);
