@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
-import { draw } from './picture.ts';
-import type { Results } from './picture.ts';
+import { draw } from '../../scripts/pictures/order-failures.ts';
+import type { Results } from '../../scripts/pictures/order-failures.ts';
 import { pairs, simulateAll, singles } from './simulation.ts';
 
 // `simulateAll` throws when an order is left half done, or when anyone is told something that isn't true.
@@ -24,7 +24,7 @@ it('survives every pair of failures', { timeout: 120_000 }, async () => {
   results.pairs = await simulateAll(pairs);
 });
 
-// Drawn from the results above. After a change that should alter it, run: npx vitest run -u
+// Drawn from the results above. After a change that should alter it, run: npm run pictures
 it('matches the picture in the docs', async () => {
   const { singles, pairs } = results;
   if (!singles || !pairs) return; // Only some of the tests were run.

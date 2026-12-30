@@ -77,7 +77,7 @@ const signup = flow<string, { db: Db }>('signup')
   .pipe(parseEmail)
   .pipe('create user', (email, { context }) => context.db.createUser(email));
 
-const user = await signup('milton@example.com', { context: { db } });
+const user = await signup('jane@example.com', { context: { db } });
 ```
 
 ![Three steps, one after the other: each one gets the answer of the one before it](docs/motion/pipe.svg)
@@ -418,5 +418,8 @@ is a prototype that saves every answer, with adapters for memory and SQLite. It 
 
 `npm test`, `npm run typecheck` and `npm run lint` check the source. `npm run test:package` builds the package, installs it
 into an empty project and uses it from there.
+
+`npm run pictures` draws the animations and the order table in `docs` again, from real runs. The tests fail when they no
+longer match the code. What draws them is in [scripts/pictures](scripts/pictures).
 
 Version 3 is a rewrite. If you used version 2, see [MIGRATION.md](MIGRATION.md).

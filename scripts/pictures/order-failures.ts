@@ -1,5 +1,5 @@
-// Draws docs/order-failures.svg from the results of the tests.
-import type { Call, Fault, Result } from './simulation.ts';
+// Draws docs/order-failures.svg from the results of test/orders.
+import type { Call, Fault, Result } from '../../test/orders/simulation.ts';
 
 export interface Results {
   readonly singles: readonly { readonly fault: Fault; readonly result: Result }[];

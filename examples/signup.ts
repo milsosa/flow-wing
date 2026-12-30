@@ -40,7 +40,7 @@ const signup = flow<string, Context>('signup')
 
 const context: Context = { log: (line) => console.log('-', line) };
 
-console.log(await signup('  Milton@Example.com ', { context }));
+console.log(await signup('  Jane@Example.com ', { context }));
 
 try {
   await signup('not an email', { context });

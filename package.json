@@ -34,6 +34,7 @@
     "build": "rm -rf dist && tsc -p tsconfig.build.json",
     "test": "vitest run",
     "test:watch": "vitest",
+    "pictures": "vitest run test/pictures.test.ts test/orders/orders.test.ts --update",
     "test:package": "scripts/check-package.sh",
     "prepublishOnly": "npm run typecheck && npm test && npm run test:package"
   },
