@@ -128,8 +128,8 @@ describe('durable', () => {
 
   it('tells apart the calls of one step in a loop', async () => {
     const double = vi.fn((n: number) => n * 2);
-    const loop = flow<number>('loop').pipe('three times', async (n, { to }) => {
-      for (let i = 0; i < 3; i++) n = await to(double)(n);
+    const loop = flow<number>('loop').pipe('three times', async (n, { invoke }) => {
+      for (let i = 0; i < 3; i++) n = await invoke(double, n);
       return n;
     });
     const store = inMemory();

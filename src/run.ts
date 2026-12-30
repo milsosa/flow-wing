@@ -12,9 +12,9 @@ export interface Run<Context = unknown> {
   readonly engine?: Engine | undefined;
   /**
    * Calls another step from inside this one, keeping the context, signal and path.
-   * @example flow<User>().pipe((user, { to }) => (user.isPro ? to(proSetup)(user) : to(freeSetup)(user)))
+   * @example flow<User>().pipe((user, { invoke }) => invoke(user.isPro ? proSetup : freeSetup, user))
    */
-  readonly to: <In, Out>(step: Step<In, Out, Context>) => (input: In) => Promise<Awaited<Out>>;
+  readonly invoke: <In, Out>(step: Step<In, Out, Context>, input: In) => Promise<Awaited<Out>>;
   /** Collects how to undo the steps that ran, for the flow around them. Internal. */
   readonly [undoList]?: UndoList;
 }
@@ -85,14 +85,14 @@ export class FlowError extends Error {
   }
 }
 
-/** `children` collects the steps called through `to` that are still running. */
+/** `children` collects the steps called through `invoke` that are still running. */
 export function createRun<Context>(
-  settings: Omit<Run<Context>, 'to'>,
+  settings: Omit<Run<Context>, 'invoke'>,
   children = new Set<Promise<unknown>>(),
 ): Run<Context> {
   const run: Run<Context> = {
     ...settings,
-    to: (step) => (input) => {
+    invoke: (step, input) => {
       const child = callStep(step, input, run).finally(() => children.delete(child));
       children.add(child);
       return child;
@@ -145,7 +145,7 @@ async function execute<In, Out, Context>(
     signal.throwIfAborted();
     return output;
   } catch (cause) {
-    // Steps started through `to` may still be running, and have to be undone too once they're done.
+    // Steps started through `invoke` may still be running, and have to be undone too once they're done.
     await Promise.allSettled(children);
     throw toFlowError(signal.aborted && !isFrom(cause, path) ? signal.reason : cause, path);
   }

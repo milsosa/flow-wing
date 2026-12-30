@@ -46,10 +46,10 @@ const chargeCard = flow<{ card: string; total: number }>('chargeCard').pipe(
 );
 
 // Branch on a condition: the first pattern that fits decides which step runs.
-const pay = flow<Bill>('pay').pipe('route', (bill, { to }) =>
+const pay = flow<Bill>('pay').pipe('route', (bill, { invoke }) =>
   match(bill)
-    .with({ payment: { type: 'card' } }, ({ payment, total }) => to(chargeCard)({ card: payment.number, total }))
-    .with({ payment: { type: 'transfer' }, total: P.number.gt(1000) }, to(review))
+    .with({ payment: { type: 'card' } }, ({ payment, total }) => invoke(chargeCard, { card: payment.number, total }))
+    .with({ payment: { type: 'transfer' }, total: P.number.gt(1000) }, (large) => invoke(review, large))
     .with({ payment: { type: 'transfer' } }, ({ payment }) => `debited ${payment.iban}`)
     .with({ payment: { type: 'voucher' } }, ({ payment }) => `used ${payment.code}`)
     .exhaustive(),

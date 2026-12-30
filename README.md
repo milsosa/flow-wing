@@ -47,12 +47,12 @@ new flow and leaves the old one alone, so you can branch from a common start.
 
 A step is called as `step(input, run)`. `run` has:
 
-|            |                                                                                      |
-| ---------- | ------------------------------------------------------------------------------------ |
-| `context`  | the value the caller passed as `context`                                             |
-| `signal`   | an `AbortSignal`, to pass on to `fetch` and friends                                  |
-| `path`     | where the step sits, such as `['signup', 'create user']`                             |
-| `to(step)` | calls another step from inside this one, see [Choosing a branch](#choosing-a-branch) |
+|                       |                                                                                      |
+| --------------------- | ------------------------------------------------------------------------------------ |
+| `context`             | the value the caller passed as `context`                                             |
+| `signal`              | an `AbortSignal`, to pass on to `fetch` and friends                                  |
+| `path`                | where the step sits, such as `['signup', 'create user']`                             |
+| `invoke(step, input)` | calls another step from inside this one, see [Choosing a branch](#choosing-a-branch) |
 
 Steps are labelled by function name. Minifiers change those, so pass a name, `.pipe('create user', fn)`,
 when the label matters.
@@ -165,6 +165,18 @@ known as a saga.
 - A flow inside another one is undone too if the outer one fails later, unless you give it an `undo` of its own.
 - The list of undos is in memory. It doesn't survive a crash of the process, unless the run is [durable](#engines-decide-how-steps-run).
 
+`undo` is for failures. To clean up in any case, such as closing a file or releasing a lock, use JavaScript's own `await using`
+in a step, and `invoke` the steps that need it:
+
+```ts
+.pipe('with lock', async (order, { invoke }) => {
+  await using lock = await getLock(order.id); // released when this step ends, whether it worked or not
+  return await invoke(placeOrder, order);
+})
+```
+
+TypeScript compiles this for older versions of Node. Without TypeScript, it needs Node 24.
+
 If your process can crash and start again, use one undo for the whole flow, because a new run doesn't know which steps the
 old one finished. [The order example](examples/README.md#orders) shows how, and is tested against thousands of
 combinations of failures.
@@ -244,16 +256,16 @@ sends it, such as Prometheus, Grafana, Honeycomb or Datadog.
 
 ## Choosing a branch
 
-Inside a step, `to(step)` runs another step or flow with the same context, signal and path. It fits
+Inside a step, `invoke(step, input)` runs another step or flow with the same context, signal and path. It fits
 [ts-pattern](https://github.com/gvergnaud/ts-pattern), which you install separately:
 
 ```ts
 import { match, P } from 'ts-pattern';
 
-const pay = flow<Payment>('pay').pipe('route', (payment, { to }) =>
+const pay = flow<Payment>('pay').pipe('route', (payment, { invoke }) =>
   match(payment)
-    .with({ type: 'card' }, to(chargeCard))
-    .with({ type: 'transfer', amount: P.number.gt(1000) }, to(review))
+    .with({ type: 'card' }, (card) => invoke(chargeCard, card))
+    .with({ type: 'transfer', amount: P.number.gt(1000) }, (transfer) => invoke(review, transfer))
     .with({ type: 'transfer', iban: P.select() }, async (iban) => `debited ${iban}`)
     .with({ type: 'voucher', code: P.select() }, (code) => `used ${code}`)
     .exhaustive(),
@@ -279,10 +291,7 @@ flow<Payment>('checkout')
   );
 ```
 
-`to` knows nothing about ts-pattern, so `if`, `switch` and other matchers work as well.
-
-In a `match`, give `to` a function whose parameter has a type, or a flow. TypeScript can't infer the parameter of
-`to((x) => ...)` there. Write short branches as plain functions, as in the last two above.
+`invoke` knows nothing about ts-pattern, so `if`, `switch` and other matchers work as well.
 
 ## All of it together
 

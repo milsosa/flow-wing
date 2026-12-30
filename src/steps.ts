@@ -67,7 +67,7 @@ export function wrap<In, Out, Result, Context>(
       // Without a name, it runs as a part of this step.
       const inside: typeof step = (_, insideRun) =>
         callStep(step, input, createRun({ ...insideRun, signal }), '') as Out;
-      return run.to(builtIn('', inside))(input);
+      return run.invoke(builtIn('', inside), input);
     });
   return Object.defineProperty(wrapped, 'name', { value: step.name });
 }
