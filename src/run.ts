@@ -6,8 +6,8 @@ export interface Run<Context = unknown> {
   readonly signal: AbortSignal;
   /** Where this step sits, from the outermost flow inwards. */
   readonly path: readonly string[];
-  /** Told about every step, given by the caller. */
-  readonly hooks?: Hooks | undefined;
+  /** Told about every step, given by the caller. One, or several. */
+  readonly hooks?: Hooks | readonly Hooks[] | undefined;
   /**
    * Calls another step from inside this one, keeping the context, signal and path.
    * @example flow<User>().pipe((user, { to }) => (user.isPro ? to(proSetup)(user) : to(freeSetup)(user)))
@@ -94,22 +94,29 @@ export async function callStep<In, Out, Context>(
   kind: StepInfo['kind'] = 'step',
 ): Promise<Awaited<Out>> {
   const { signal } = parent;
-  const hooks = label ? parent.hooks : undefined;
+  const hooks = label ? [parent.hooks ?? []].flat() : [];
   const path = label ? [...parent.path, label] : parent.path;
   const children = new Set<Promise<unknown>>();
   const info: StepInfo = { path, kind, input };
   const start = performance.now();
-  report(() => hooks?.onStart?.(info));
+  const end = (result: StepResult) => {
+    for (const hook of hooks) report(() => hook.onEnd?.(info, result));
+  };
+  for (const hook of hooks) report(() => hook.onStart?.(info));
 
   try {
     signal.throwIfAborted();
-    const call = () => step(input, createRun({ ...parent, path }, children));
-    const result = hooks?.[callInside] ? hooks[callInside](info, call) : call();
+    let call = () => step(input, createRun({ ...parent, path }, children));
+    for (const { [callInside]: inside } of hooks) {
+      const inner = call;
+      if (inside) call = () => inside(info, inner);
+    }
+    const result = call();
     // Built-in steps stop by themselves, because the steps inside them do.
     const raced = result instanceof Promise && !builtIns.has(step) ? untilAborted(result, signal, children) : result;
     const value = await raced;
     if (!builtIns.has(step)) signal.throwIfAborted();
-    report(() => hooks?.onEnd?.(info, { ok: true, value, ms: performance.now() - start }));
+    end({ ok: true, value, ms: performance.now() - start });
     return value;
   } catch (cause) {
     // Steps started through `to` may still be running, and have to be undone too once they're done.
@@ -117,7 +124,7 @@ export async function callStep<In, Out, Context>(
     // A nested step already recorded a more precise path below this one.
     const isPrecise = cause instanceof FlowError && path.every((part, i) => cause.path[i] === part);
     const error = isPrecise ? cause : new FlowError(path, signal.aborted ? signal.reason : cause);
-    report(() => hooks?.onEnd?.(info, { ok: false, error, ms: performance.now() - start }));
+    end({ ok: false, error, ms: performance.now() - start });
     throw error;
   }
 }

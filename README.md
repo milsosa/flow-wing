@@ -153,6 +153,22 @@ await placeOrder(order, { hooks: log });
 - `retry`, `timeout` and `attempt` aren't steps of their own, so a step that needed three tries is reported once. To log each
   failed try, do it in `when`.
 
+### What to log where
+
+Use a hook for what is the same for every step: that it ran, how long it took, whether it failed. Log inside a step what only
+that step knows, with a logger from `context`:
+
+```ts
+const chargeCard = async (order: Order, { context }: Run<Services>) => {
+  const answer = await context.bank.charge(order);
+  context.log.info({ orderId: order.id, bankCode: answer.code }, 'charged');
+};
+
+await placeOrder(order, { context, hooks: [log, openTelemetry()] }); // one hook, or several
+```
+
+![One order whose card is declined, as seen in the logs, in a trace, and in metrics](docs/watching.svg)
+
 ### OpenTelemetry
 
 If your app already uses [OpenTelemetry](https://opentelemetry.io/docs/languages/js/getting-started/nodejs/), pass the

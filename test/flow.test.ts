@@ -396,6 +396,16 @@ describe('hooks', () => {
     expect(onEnd.mock.calls[2]?.[0]).toBe(onStart.mock.calls[0]?.[0]);
   });
 
+  it('can be several, for example one for logs and one for metrics', async () => {
+    const seen: string[] = [];
+    const named = (name: string): Hooks => ({
+      onStart: () => seen.push(`${name} start`),
+      onEnd: () => seen.push(`${name} end`),
+    });
+    await flow()(undefined, { hooks: [named('logs'), named('metrics')] });
+    expect(seen).toEqual(['logs start', 'metrics start', 'logs end', 'metrics end']);
+  });
+
   it("can't break a step: what they throw is reported on its own", async () => {
     const reported = vi.spyOn(globalThis, 'queueMicrotask').mockImplementation(() => {});
     const hooks: Hooks = { onStart: boom, onEnd: boom };

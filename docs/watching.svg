@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1040" width="1000" height="1040" role="img" aria-label="Hooks watch one order whose card is declined. They feed a log, a trace and metrics.">
+<defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="#1f2937"/></marker><marker id="g" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="#15803d"/></marker><marker id="r" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="#b91c1c"/></marker></defs>
+<rect width="1000" height="1040" rx="12" fill="#f8fafc"/>
+<text x="24" y="42" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="20" font-weight="600" fill="#1f2937" text-anchor="start" xml:space="preserve">What you can see of one order, when the card is declined</text>
+<rect x="24" y="78" width="80" height="34" rx="17.0" fill="#f1f5f9" stroke="#64748b" stroke-width="1.5"/>
+<text x="64.0" y="100.0" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#1f2937" text-anchor="middle" xml:space="preserve">order</text>
+<path d="M104 95H142" fill="none" stroke="#1f2937" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="144" y="78" width="150" height="34" rx="6" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+<text x="219" y="100" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#15803d" text-anchor="middle" xml:space="preserve">reserveStock</text>
+<path d="M294 95H342" fill="none" stroke="#1f2937" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="344" y="78" width="150" height="34" rx="6" fill="#fee2e2" stroke="#b91c1c" stroke-width="1.5"/>
+<text x="419" y="100" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#b91c1c" text-anchor="middle" xml:space="preserve">chargeCard</text>
+<path d="M494 95H542" fill="none" stroke="#b91c1c" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#r)"/>
+<rect x="544" y="78" width="190" height="34" rx="6" fill="#fff" stroke="#1f2937" stroke-width="1.5"/>
+<text x="639" y="100" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#1f2937" text-anchor="middle" xml:space="preserve">undo reserveStock</text>
+<rect x="784" y="78" width="192" height="34" rx="6" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="5 4"/>
+<text x="880" y="100" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" font-weight="400" fill="#64748b" text-anchor="middle" xml:space="preserve">shipParcel never runs</text>
+<path d="M219 114V150" fill="none" stroke="#1f2937" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#a)"/>
+<path d="M419 114V150" fill="none" stroke="#1f2937" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#a)"/>
+<path d="M639 114V150" fill="none" stroke="#1f2937" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#a)"/>
+<text x="232" y="137" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="12" font-weight="400" fill="#64748b" text-anchor="start" xml:space="preserve">starts, ends</text>
+<rect x="24" y="154" width="952" height="42" rx="9" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/>
+<text x="500" y="180" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="15" font-weight="400" fill="#1d4ed8" text-anchor="middle" xml:space="preserve">placeOrder(order, { hooks: [log, openTelemetry()] })</text>
+<rect x="24" y="218" width="952" height="214" rx="10" fill="#fff" stroke="#cbd5e1" stroke-width="1"/>
+<text x="44" y="248" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="17" font-weight="600" fill="#1f2937" text-anchor="start" xml:space="preserve">Logs: what happened</text>
+<text x="44" y="269" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" font-weight="400" fill="#64748b" text-anchor="start" xml:space="preserve">One line per step comes from the log hook. Details that only the step knows are logged inside the step.</text>
+<text x="48" y="300" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="400" fill="#1f2937" text-anchor="start" xml:space="preserve">ok     placeOrder &gt; reserveStock 17 ms</text>
+<text x="952" y="300" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="12" font-weight="400" fill="#64748b" text-anchor="end" xml:space="preserve">from the hook</text>
+<rect x="36" y="308" width="928" height="25" rx="4" fill="#eff6ff" stroke="none" stroke-width="1.5"/>
+<text x="48" y="326" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="400" fill="#1f2937" text-anchor="start" xml:space="preserve">bank refused card ending 4242</text>
+<text x="952" y="326" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="12" font-weight="400" fill="#1d4ed8" text-anchor="end" xml:space="preserve">logged inside chargeCard</text>
+<text x="48" y="352" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="400" fill="#b91c1c" text-anchor="start" xml:space="preserve">failed placeOrder &gt; chargeCard 57 ms</text>
+<text x="952" y="352" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="12" font-weight="400" fill="#64748b" text-anchor="end" xml:space="preserve">from the hook</text>
+<text x="48" y="378" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="400" fill="#1f2937" text-anchor="start" xml:space="preserve">ok     placeOrder &gt; undo reserveStock 11 ms</text>
+<text x="952" y="378" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="12" font-weight="400" fill="#64748b" text-anchor="end" xml:space="preserve">from the hook</text>
+<text x="48" y="404" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="400" fill="#b91c1c" text-anchor="start" xml:space="preserve">failed placeOrder 86 ms</text>
+<text x="952" y="404" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="12" font-weight="400" fill="#64748b" text-anchor="end" xml:space="preserve">from the hook</text>
+<rect x="24" y="450" width="952" height="284" rx="10" fill="#fff" stroke="#cbd5e1" stroke-width="1"/>
+<text x="44" y="480" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="17" font-weight="600" fill="#1f2937" text-anchor="start" xml:space="preserve">Trace: where the time went</text>
+<text x="44" y="501" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" font-weight="400" fill="#64748b" text-anchor="start" xml:space="preserve">From OpenTelemetry. Each step is a bar, and the calls it makes are nested under it.</text>
+<text x="48" y="537" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" font-weight="400" fill="#1f2937" text-anchor="start" xml:space="preserve">placeOrder</text>
+<rect x="330.0" y="522" width="540.0" height="20" rx="4" fill="#fee2e2" stroke="#b91c1c" stroke-width="1"/>
+<text x="878.0" y="537" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="12" font-weight="400" fill="#64748b" text-anchor="start" xml:space="preserve">86 ms</text>
+<text x="70" y="565" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" font-weight="400" fill="#1f2937" text-anchor="start" xml:space="preserve">reserveStock</text>
+<rect x="330.0" y="550" width="104.2" height="20" rx="4" fill="#dcfce7" stroke="#15803d" stroke-width="1"/>
+<text x="442.2" y="565" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="12" font-weight="400" fill="#64748b" text-anchor="start" xml:space="preserve">17 ms</text>
+<text x="92" y="593" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="400" fill="#64748b" text-anchor="start" xml:space="preserve">POST /stock</text>
+<rect x="330.0" y="578" width="103.2" height="20" rx="4" fill="#f1f5f9" stroke="#64748b" stroke-width="1"/>
+<text x="441.2" y="593" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="12" font-weight="400" fill="#64748b" text-anchor="start" xml:space="preserve">16 ms</text>
+<text x="70" y="621" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" font-weight="400" fill="#1f2937" text-anchor="start" xml:space="preserve">chargeCard</text>
+<rect x="430.8" y="606" width="360.3" height="20" rx="4" fill="#fee2e2" stroke="#b91c1c" stroke-width="1"/>
+<text x="799.1" y="621" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="12" font-weight="400" fill="#64748b" text-anchor="start" xml:space="preserve">57 ms</text>
+<text x="92" y="649" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="400" fill="#64748b" text-anchor="start" xml:space="preserve">POST /charges</text>
+<rect x="430.8" y="634" width="355.5" height="20" rx="4" fill="#f1f5f9" stroke="#64748b" stroke-width="1"/>
+<text x="794.3" y="649" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="12" font-weight="400" fill="#64748b" text-anchor="start" xml:space="preserve">56 ms</text>
+<text x="70" y="677" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" font-weight="400" fill="#1f2937" text-anchor="start" xml:space="preserve">undo reserveStock</text>
+<rect x="796.2" y="662" width="72.4" height="20" rx="4" fill="#dcfce7" stroke="#15803d" stroke-width="1"/>
+<text x="876.5" y="677" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="12" font-weight="400" fill="#64748b" text-anchor="start" xml:space="preserve">11 ms</text>
+<text x="92" y="705" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="400" fill="#64748b" text-anchor="start" xml:space="preserve">DELETE /stock</text>
+<rect x="796.2" y="690" width="71.0" height="20" rx="4" fill="#f1f5f9" stroke="#64748b" stroke-width="1"/>
+<text x="875.2" y="705" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="12" font-weight="400" fill="#64748b" text-anchor="start" xml:space="preserve">11 ms</text>
+<rect x="24" y="752" width="952" height="262" rx="10" fill="#fff" stroke="#cbd5e1" stroke-width="1"/>
+<text x="44" y="782" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="17" font-weight="600" fill="#1f2937" text-anchor="start" xml:space="preserve">Metrics: how it goes over time</text>
+<text x="44" y="803" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" font-weight="400" fill="#64748b" text-anchor="start" xml:space="preserve">From OpenTelemetry. The same steps, measured over 506 simulated orders, like you would measure an API endpoint.</text>
+<text x="48" y="834" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" font-weight="600" fill="#64748b" text-anchor="start" xml:space="preserve">Step</text>
+<text x="520" y="834" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" font-weight="600" fill="#64748b" text-anchor="end" xml:space="preserve">Calls</text>
+<text x="680" y="834" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" font-weight="600" fill="#64748b" text-anchor="end" xml:space="preserve">Failed</text>
+<text x="952" y="834" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" font-weight="600" fill="#64748b" text-anchor="end" xml:space="preserve">95% took at most</text>
+<path d="M44 845H956" stroke="#e2e8f0"/>
+<text x="48" y="864" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#1f2937" text-anchor="start" xml:space="preserve">placeOrder</text>
+<text x="520" y="864" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#1f2937" text-anchor="end" xml:space="preserve">506</text>
+<text x="680" y="864" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#b91c1c" text-anchor="end" xml:space="preserve">21 (4%)</text>
+<text x="952" y="864" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#1f2937" text-anchor="end" xml:space="preserve">250 ms</text>
+<path d="M44 875H956" stroke="#e2e8f0"/>
+<text x="48" y="894" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#1f2937" text-anchor="start" xml:space="preserve">placeOrder &gt; reserveStock</text>
+<text x="520" y="894" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#1f2937" text-anchor="end" xml:space="preserve">506</text>
+<text x="680" y="894" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#1f2937" text-anchor="end" xml:space="preserve">0</text>
+<text x="952" y="894" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#1f2937" text-anchor="end" xml:space="preserve">25 ms</text>
+<path d="M44 905H956" stroke="#e2e8f0"/>
+<text x="48" y="924" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#1f2937" text-anchor="start" xml:space="preserve">placeOrder &gt; chargeCard</text>
+<text x="520" y="924" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#1f2937" text-anchor="end" xml:space="preserve">506</text>
+<text x="680" y="924" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#b91c1c" text-anchor="end" xml:space="preserve">21 (4%)</text>
+<text x="952" y="924" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#1f2937" text-anchor="end" xml:space="preserve">100 ms</text>
+<path d="M44 935H956" stroke="#e2e8f0"/>
+<text x="48" y="954" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#1f2937" text-anchor="start" xml:space="preserve">placeOrder &gt; shipParcel</text>
+<text x="520" y="954" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#1f2937" text-anchor="end" xml:space="preserve">485</text>
+<text x="680" y="954" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#1f2937" text-anchor="end" xml:space="preserve">0</text>
+<text x="952" y="954" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#1f2937" text-anchor="end" xml:space="preserve">50 ms</text>
+<path d="M44 965H956" stroke="#e2e8f0"/>
+<text x="48" y="984" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#1f2937" text-anchor="start" xml:space="preserve">placeOrder &gt; undo reserveStock</text>
+<text x="520" y="984" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#1f2937" text-anchor="end" xml:space="preserve">21</text>
+<text x="680" y="984" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#1f2937" text-anchor="end" xml:space="preserve">0</text>
+<text x="952" y="984" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#1f2937" text-anchor="end" xml:space="preserve">25 ms</text>
+</svg>
