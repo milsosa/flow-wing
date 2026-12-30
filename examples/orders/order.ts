@@ -13,22 +13,22 @@ const safely = <In, Out, Context>(step: Step<In, Out, Context>) =>
     when: ({ cause }) => !(cause instanceof Refused), // "card declined" won't change by asking again
   });
 
-type Call = Scope<Services>;
-const startOrder = ({ id }: Order, { context }: Call) => context.orders.start(id);
-const reserveStock = ({ id }: Order, { context }: Call) => context.stock.reserve(id);
-const chargeCard = ({ id }: Order, { context }: Call) => context.bank.charge(id);
-const shipParcel = ({ id }: Order, { context }: Call) => context.courier.ship(id);
+type OrderScope = Scope<Services>;
+const startOrder = ({ id }: Order, { context }: OrderScope) => context.orders.start(id);
+const reserveStock = ({ id }: Order, { context }: OrderScope) => context.stock.reserve(id);
+const chargeCard = ({ id }: Order, { context }: OrderScope) => context.bank.charge(id);
+const shipParcel = ({ id }: Order, { context }: OrderScope) => context.courier.ship(id);
 
-const cancelOrder = ({ id }: Order, { context }: Call) => context.orders.cancel(id);
-const cancelParcel = ({ id }: Order, { context }: Call) => context.courier.cancel(id);
-const refundCard = ({ id }: Order, { context }: Call) => context.bank.refund(id);
-const releaseStock = ({ id }: Order, { context }: Call) => context.stock.release(id);
+const cancelOrder = ({ id }: Order, { context }: OrderScope) => context.orders.cancel(id);
+const cancelParcel = ({ id }: Order, { context }: OrderScope) => context.courier.cancel(id);
+const refundCard = ({ id }: Order, { context }: OrderScope) => context.bank.refund(id);
+const releaseStock = ({ id }: Order, { context }: OrderScope) => context.stock.release(id);
 
 /** `startOrder` is refused if an earlier run began to cancel this order. */
 const place = flow<Order, Services>('place')
-  .do(safely(startOrder))
-  .do(safely(reserveStock))
-  .do(safely(chargeCard))
+  .tap(safely(startOrder))
+  .tap(safely(reserveStock))
+  .tap(safely(chargeCard))
   .pipe(safely(shipParcel));
 
 /**
@@ -36,10 +36,10 @@ const place = flow<Order, Services>('place')
  * still on its way. The rest undoes the newest step first, and stops where it fails: no refund for a parcel that was sent.
  */
 const cancel = flow<Order, Services>('cancel')
-  .do(safely(cancelOrder))
-  .do(safely(cancelParcel))
-  .do(safely(refundCard))
-  .do(safely(releaseStock));
+  .tap(safely(cancelOrder))
+  .tap(safely(cancelParcel))
+  .tap(safely(refundCard))
+  .tap(safely(releaseStock));
 
 /**
  * One undo for all the steps, instead of one beside each step. Undos beside the steps only cover this run, but an
@@ -51,7 +51,7 @@ const placeOrder = flow<Order, Services>('placeOrder').pipe(place, { undo: cance
  * Turns success or failure into the one outcome of this order. It starts a run of its own, so an order that is placed
  * stays placed if saving or publishing fails later.
  */
-async function decide(order: Order, { context, path, hooks, engine }: Call): Promise<Outcome> {
+async function decide(order: Order, { context, path, hooks, engine }: OrderScope): Promise<Outcome> {
   const orderId = order.id;
   try {
     return { type: 'OrderShipped', orderId, tracking: await placeOrder(order, { context, path, hooks, engine }) };
@@ -81,5 +81,5 @@ type Worker = Services & { readonly worker: string };
 export const onOrderPlaced = flow<Order, Worker>('onOrderPlaced')
   .pipe(safely(claim))
   .pipe('decide', ({ order, saved }, scope) => saved ?? decide(order, scope))
-  .do(safely(save))
-  .do(safely(publish));
+  .tap(safely(save))
+  .tap(safely(publish));

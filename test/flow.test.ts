@@ -415,8 +415,8 @@ describe('hooks', () => {
       onEnd: ({ name }) => seen.push(`end ${name}`),
     };
     await flow('f')
-      .do('a', () => {})
-      .do('b', () => {})(undefined, { hooks });
+      .tap('a', () => {})
+      .tap('b', () => {})(undefined, { hooks });
     expect(seen).toEqual(['start b', 'end b']);
   });
 
@@ -430,12 +430,31 @@ describe('hooks', () => {
   });
 });
 
-describe('do', () => {
+it('runs a flow with thousands of steps', async () => {
+  let f = flow<number>();
+  for (let i = 0; i < 20_000; i++) f = f.pipe((n) => n + 1);
+  expect(await f(0)).toBe(20_000);
+});
+
+it('hands a query builder to the first step without running the query', async () => {
+  const run = vi.fn((resolve: (rows: string[]) => void) => resolve(['ana']));
+  const query = { limit: vi.fn(() => query), then: run };
+  const f = flow<typeof query>()
+    .tap(() => {})
+    .pipe((given) => {
+      expect(run).not.toHaveBeenCalled();
+      return given.limit();
+    });
+  expect(await f(query)).toEqual(['ana']);
+  expect(run).toHaveBeenCalledOnce();
+});
+
+describe('tap', () => {
   it('runs a step and passes its input on', async () => {
     const seen: unknown[] = [];
     const f = flow<number>('f')
-      .do('log', async (n) => seen.push(n))
-      .do((n) => seen.push(n))
+      .tap('log', async (n) => seen.push(n))
+      .tap((n) => seen.push(n))
       .pipe((n) => n + 1);
     expect(await f(1)).toBe(2);
     expect(seen).toEqual([1, 1]);
@@ -444,8 +463,8 @@ describe('do', () => {
   it('fails and undoes like any other step', async () => {
     const undo = vi.fn();
     const f = flow<number>('f')
-      .do('a', () => 'output', { undo: (input, { output }) => undo(input, output) })
-      .do('b', boom);
+      .tap('a', () => 'output', { undo: (input, { output }) => undo(input, output) })
+      .tap('b', boom);
     expect((await failure(f(1))).message).toBe('f > b: boom');
     expect(undo).toHaveBeenCalledWith(1, 'output');
   });
@@ -618,7 +637,7 @@ describe('wrap', () => {
   it('waits for the step inside to undo its work before it rejects', async () => {
     const log: string[] = [];
     const inner = flow('inner')
-      .do('a', () => void log.push('a'), { undo: () => sleep(5).then(() => log.push('undo a')) })
+      .tap('a', () => void log.push('a'), { undo: () => sleep(5).then(() => log.push('undo a')) })
       .pipe('slow', () => sleep(10_000));
     await failure(flow().pipe(wrap(inner, (_, __, call) => call()))(undefined, { signal: AbortSignal.timeout(5) }));
     expect(log).toEqual(['a', 'undo a']);
@@ -635,7 +654,7 @@ describe('engine', () => {
       },
     };
     const f = flow('f')
-      .do('a', () => 1, { undo: () => {} })
+      .tap('a', () => 1, { undo: () => {} })
       .pipe('both', all({ b: () => 2, c: boom }));
     await failure(f(undefined, { engine }));
     expect(seen).toEqual([

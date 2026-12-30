@@ -14,7 +14,7 @@ const undoMessages = (error: FlowError) => error.undoErrors.map(({ message }) =>
 /** Charges, then does `next`. The refund always fails, so the money is still gone. */
 const pay = <Out>(next: () => Out) =>
   flow('pay')
-    .do('charge', () => {}, { undo: fail('refund failed') })
+    .tap('charge', () => {}, { undo: fail('refund failed') })
     .pipe('next', next);
 
 describe('a failed undo is always reported', () => {
@@ -74,7 +74,7 @@ describe('thenables, such as Knex and Drizzle queries, are limited and cancelled
 describe('a step started with run() is undone, even if its parent did not wait for it', () => {
   it('the loser of a Promise.race', async () => {
     const log: string[] = [];
-    const slow = flow('slow').do('hold', () => sleep(50).then(() => log.push('hold')), {
+    const slow = flow('slow').tap('hold', () => sleep(50).then(() => log.push('hold')), {
       undo: () => log.push('release'),
     });
     const f = flow('f')

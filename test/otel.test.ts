@@ -45,7 +45,7 @@ it('nests spans like the steps, and what a step calls inside its span', async ()
     if (++calls === 1) throw new Error('try again');
   };
   const f = flow('f')
-    .do(retry(load, { attempts: 2, delay: 5 }))
+    .tap(retry(load, { attempts: 2, delay: 5 }))
     .pipe('both', all({ a: query, b: query }));
   await tracer.startActiveSpan('GET /', async (span) => {
     await f(undefined, { hooks: openTelemetry() });
@@ -111,11 +111,11 @@ it('keeps orders that run at the same time apart, with the same hooks', async ()
 });
 
 it('can name spans differently, and leave steps out without breaking the nesting', async () => {
-  const f = flow('f').do(
+  const f = flow('f').tap(
     'outer',
-    flow('g').do(
+    flow('g').tap(
       'noise',
-      flow('h').do('inner', () => {}),
+      flow('h').tap('inner', () => {}),
     ),
   );
   const spanName = ({ name, path }: StepInfo) => `${path.length} ${name}`;
@@ -135,8 +135,8 @@ it('leaves sampling to OpenTelemetry, which can decide by step', async () => {
     new TracerProvider({ sampler, spanProcessors: [new SimpleSpanProcessor({ exporter })] }),
   );
   const f = flow('f')
-    .do('noise', () => {})
-    .do('charge', () => {});
+    .tap('noise', () => {})
+    .tap('charge', () => {});
   await f(undefined, { hooks: openTelemetry() });
   trace.disable();
   trace.setGlobalTracerProvider(provider);

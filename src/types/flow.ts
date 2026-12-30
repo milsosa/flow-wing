@@ -1,6 +1,6 @@
 import type { Scope, Step } from './step.ts';
 
-/** An async function that can be extended with `.pipe()` and `.do()`. */
+/** An async function that can be extended with `.pipe()` and `.tap()`. */
 export interface Flow<In, Out, Context = unknown> {
   (input: In, ...args: RunArgs<Context>): Promise<Awaited<Out>>;
 
@@ -22,13 +22,13 @@ export interface Flow<In, Out, Context = unknown> {
   /**
    * Runs a step for what it does, and ignores what it returns: the next step gets the same input as this one.
    * Otherwise it's like `.pipe()`: the flow waits for the step, fails if it fails, and can undo it.
-   * @example flow<Order>('order').do(reserveStock).do(chargeCard).pipe(ship) // each one gets the order
+   * @example flow<Order>('order').tap(reserveStock).tap(chargeCard).pipe(ship) // each one gets the order
    */
-  do<Ignored>(
+  tap<Ignored>(
     step: Step<Out, Ignored, Context>,
     options?: StepOptions<Out, Awaited<Ignored>, Context>,
   ): Flow<In, Out, Context>;
-  do<Ignored>(
+  tap<Ignored>(
     name: string,
     step: Step<Out, Ignored, Context>,
     options?: StepOptions<Out, Awaited<Ignored>, Context>,
@@ -45,7 +45,7 @@ type RunArgs<Context> = unknown extends Context
   ? [options?: Partial<RunOptions<Context>>]
   : [options: RunOptions<Context>];
 
-/** What `.pipe()` and `.do()` take after the step. */
+/** What `.pipe()` and `.tap()` take after the step. */
 export interface StepOptions<In, Out, Context> {
   /**
    * Undoes the step if the flow fails later. It gets the step's input, and its output as `scope.output`.

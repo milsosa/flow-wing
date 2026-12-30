@@ -1,4 +1,4 @@
-import { builtIn } from '../internal/built-in.ts';
+import { libraryStep } from '../internal/library-step.ts';
 import { callStep, createScope } from '../internal/run-step.ts';
 import type { Scope, Step } from '../types/step.ts';
 
@@ -26,7 +26,7 @@ export function wrap<In, Out, Result, Context>(
         const signal = extra ? AbortSignal.any([insideScope.signal, extra]) : insideScope.signal;
         return callStep(step, input, createScope({ ...insideScope, signal }), '');
       };
-      return scope.run(builtIn('', inside), input);
+      return scope.run(libraryStep('', inside), input);
     });
   return Object.defineProperty(wrapped, 'name', { value: step.name });
 }

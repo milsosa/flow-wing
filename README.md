@@ -57,15 +57,15 @@ A step is called as `step(input, scope)`. `scope` has:
 Steps are labelled by function name. Minifiers change those, so pass a name, `.pipe('create user', fn)`,
 when the label matters.
 
-### `.do()`: run a step, ignore its output
+### `.tap()`: run a step, ignore its output
 
-Some steps are there for what they do, not for what they return: reserve stock, charge a card, send an email. `.do(step)` runs
+Some steps are there for what they do, not for what they return: reserve stock, charge a card, send an email. `.tap(step)` runs
 one, and then hands the **same input** to the next step:
 
 ```ts
 const placeOrder = flow<Order>('placeOrder')
-  .do(reserveStock) // gets the order
-  .do(chargeCard) // gets the order too, not what reserveStock returned
+  .tap(reserveStock) // gets the order
+  .tap(chargeCard) // gets the order too, not what reserveStock returned
   .pipe(shipParcel) // also gets the order, and returns a tracking code
   .pipe(sendTracking); // gets the tracking code
 ```
@@ -79,14 +79,14 @@ With only `.pipe()`, every step would have to return the order just to pass it o
 })
 ```
 
-|                    | `.pipe(step)`             | `.do(step)`                 |
+|                    | `.pipe(step)`             | `.tap(step)`                |
 | ------------------ | ------------------------- | --------------------------- |
 | The step gets      | the value so far          | the value so far            |
 | The next step gets | what this one returned    | the same value this one got |
 | Use it to          | turn a value into another | make something happen       |
 
 Everything else is the same. The flow waits for the step, and if it fails, the flow fails. It takes a name and an `undo`, and
-hooks still see what it returned. If a failure shouldn't stop the flow, use `.do(attempt(sendEmail))`.
+hooks still see what it returned. If a failure shouldn't stop the flow, use `.tap(attempt(sendEmail))`.
 
 It passes on the same object, not a copy, so a step that changes its input changes it for the next steps too.
 

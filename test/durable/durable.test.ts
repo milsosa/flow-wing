@@ -112,9 +112,9 @@ describe('durable', () => {
       const calls: string[] = [];
       const step = (name: string) => () => void calls.push(name);
       const steps = flow('trip')
-        .do('a', step('a'), { undo: step('undo a') })
-        .do('b', step('b'), { undo: step('undo b') })
-        .do('c', attempt(step('c')))
+        .tap('a', step('a'), { undo: step('undo a') })
+        .tap('b', step('b'), { undo: step('undo b') })
+        .tap('c', attempt(step('c')))
         .pipe('d', () => 'end');
       const store = inMemory();
 

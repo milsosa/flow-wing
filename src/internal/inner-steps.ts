@@ -2,7 +2,7 @@ import { undoErrorsOf } from '../errors.ts';
 import type { FlowError } from '../errors.ts';
 
 /** The steps that one step calls with `run`. They never outlive it. */
-export class Children {
+export class InnerSteps {
   private readonly running = new Set<Promise<unknown>>();
   readonly undoErrors: FlowError[] = [];
   private stop: AbortController | undefined;
@@ -20,20 +20,20 @@ export class Children {
       if (this.parent.aborted) this.cancel();
       else this.parent.addEventListener('abort', this.cancel, { once: true });
     }
-    const child = call(this.stop.signal)
+    const inner = call(this.stop.signal)
       .catch((error: unknown) => {
         this.undoErrors.push(...undoErrorsOf(error));
         throw error;
       })
-      .finally(() => this.running.delete(child));
-    this.running.add(child);
-    return child;
+      .finally(() => this.running.delete(inner));
+    this.running.add(inner);
+    return inner;
   }
 
   /** Waits for the ones that are still running, and returns the first error among them. */
   async firstError(): Promise<unknown> {
     const settled = await Promise.allSettled(this.running);
-    return settled.find((child) => child.status === 'rejected')?.reason;
+    return settled.find((inner) => inner.status === 'rejected')?.reason;
   }
 
   /** Ends the ones that the step didn't wait for. It fails if their work can't be undone. */

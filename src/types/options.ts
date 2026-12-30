@@ -1,7 +1,7 @@
 import type { FlowError } from '../errors.ts';
 
 /** The options of `all` and `each`. */
-export interface Concurrency {
+export interface ConcurrencyOptions {
   /** How many steps may run at once. Unlimited by default. */
   readonly concurrency?: number;
 }
@@ -12,7 +12,7 @@ export type Attempt<Out> =
   | { readonly ok: false; readonly error: FlowError };
 
 /** The options of `retry`. */
-export interface Retry {
+export interface RetryOptions {
   /** How many times to run the step at most, counting the first. */
   readonly attempts: number;
   /** Milliseconds to wait before the next attempt, or a function of how many have failed. */

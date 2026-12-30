@@ -1,8 +1,8 @@
 import { isFrom, toFlowError, withUndoErrors } from '../errors.ts';
 import type { StepInfo } from '../types/hooks.ts';
 import type { Scope, Step } from '../types/step.ts';
-import { isBuiltIn } from './built-in.ts';
-import { Children } from './children.ts';
+import { isLibraryStep } from './library-step.ts';
+import { InnerSteps } from './inner-steps.ts';
 import { tellHooks } from './hooks.ts';
 import type { RunInside } from './hooks.ts';
 import { untilAborted } from './until-aborted.ts';
@@ -42,34 +42,34 @@ async function execute<In, Out, Context>(
   runInside: RunInside = directly,
 ): Promise<Awaited<Out>> {
   const { signal, path } = settings;
-  const children = new Children(signal);
+  const innerSteps = new InnerSteps(signal);
   try {
     signal.throwIfAborted();
     // Async, so that it never throws, and a query builder that is only like a promise becomes a real one.
-    const call = async () => step(input, createScope(settings, children));
+    const call = async () => step(input, createScope(settings, innerSteps));
     const running = runInside(call);
-    if (isBuiltIn(step)) return await running;
+    if (isLibraryStep(step)) return await running;
 
-    const output = await untilAborted(running, signal, children);
+    const output = await untilAborted(running, signal, innerSteps);
     signal.throwIfAborted();
-    await children.endUnneeded();
+    await innerSteps.endUnneeded();
     return output;
   } catch (cause) {
-    await children.end(cause);
+    await innerSteps.end(cause);
     // An error after a cancel is only a result of it, unless a step recorded it.
     const reason = signal.aborted && !isFrom(cause, path) ? signal.reason : cause;
-    throw withUndoErrors(toFlowError(reason, path), children.undoErrors);
+    throw withUndoErrors(toFlowError(reason, path), innerSteps.undoErrors);
   }
 }
 
-/** Makes what a step receives next to its input. The steps it calls with `run` become its `children`. */
+/** Makes what a step receives next to its input. The steps it calls with `run` become its `innerSteps`. */
 export function createScope<Context>(
   settings: Omit<Scope<Context>, 'run'>,
-  children = new Children(settings.signal),
+  innerSteps = new InnerSteps(settings.signal),
 ): Scope<Context> {
   const scope: Scope<Context> = {
     ...settings,
-    run: (step, input) => children.start((signal) => callStep(step, input, { ...scope, signal })),
+    run: (step, input) => innerSteps.start((signal) => callStep(step, input, { ...scope, signal })),
   };
   return scope;
 }

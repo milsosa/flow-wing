@@ -16,22 +16,22 @@ export interface Agency {
   sendTickets(tripId: string): Promise<string>;
 }
 
-type Call = Scope<Agency>;
-const bookFlight = ({ id }: Trip, { context }: Call) => context.book('flight', id);
-const cancelFlight = ({ id }: Trip, { context }: Call) => context.cancel('flight', id);
-const bookHotel = ({ id }: Trip, { context }: Call) => context.book('hotel', id);
-const cancelHotel = ({ id }: Trip, { context }: Call) => context.cancel('hotel', id);
-const charge = ({ id }: Trip, { context }: Call) => context.charge(id);
-const refund = ({ id }: Trip, { context }: Call) => context.refund(id);
-const sendTickets = ({ id }: Trip, { context }: Call) => context.sendTickets(id);
+type TripScope = Scope<Agency>;
+const bookFlight = ({ id }: Trip, { context }: TripScope) => context.book('flight', id);
+const cancelFlight = ({ id }: Trip, { context }: TripScope) => context.cancel('flight', id);
+const bookHotel = ({ id }: Trip, { context }: TripScope) => context.book('hotel', id);
+const cancelHotel = ({ id }: Trip, { context }: TripScope) => context.cancel('hotel', id);
+const charge = ({ id }: Trip, { context }: TripScope) => context.charge(id);
+const refund = ({ id }: Trip, { context }: TripScope) => context.refund(id);
+const sendTickets = ({ id }: Trip, { context }: TripScope) => context.sendTickets(id);
 
 export const bookTrip = flow<Trip, Agency>('bookTrip')
-  .do(
+  .tap(
     'book',
     all({
       flight: flow<Trip, Agency>('flight').pipe(bookFlight, { undo: cancelFlight }),
       hotel: flow<Trip, Agency>('hotel').pipe(bookHotel, { undo: cancelHotel }),
     }),
   )
-  .do(charge, { undo: refund })
+  .tap(charge, { undo: refund })
   .pipe(sendTickets);

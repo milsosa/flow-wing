@@ -1,7 +1,7 @@
-import { builtIn } from '../internal/built-in.ts';
-import { createMapper } from '../internal/concurrently.ts';
+import { libraryStep } from '../internal/library-step.ts';
+import { checkedLimit, mapConcurrently } from '../internal/map-concurrently.ts';
 import { callStep } from '../internal/run-step.ts';
-import type { Concurrency } from '../types/built-in-steps.ts';
+import type { ConcurrencyOptions } from '../types/options.ts';
 import type { Step } from '../types/step.ts';
 
 /**
@@ -10,11 +10,11 @@ import type { Step } from '../types/step.ts';
  */
 export function each<Item, Out, Context>(
   step: Step<Item, Out, Context>,
-  options?: Concurrency,
+  options?: ConcurrencyOptions,
 ): Step<readonly Item[], Promise<Awaited<Out>[]>, Context> {
-  const mapConcurrently = createMapper(options);
+  const limit = checkedLimit(options);
 
-  return builtIn('each', (items, scope) =>
-    mapConcurrently(items, scope, (item, childScope, index) => callStep(step, item, childScope, `[${index}]`)),
+  return libraryStep('each', (items, scope) =>
+    mapConcurrently(items, limit, scope, (item, itemScope, index) => callStep(step, item, itemScope, `[${index}]`)),
   );
 }

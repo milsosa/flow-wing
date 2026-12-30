@@ -12,18 +12,18 @@ type World = {
   /** Whether the first failure of `flaky step` was saved. */
   readonly failedBefore: () => boolean;
 };
-type Call = Scope<World>;
+type RaceScope = Scope<World>;
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 /** It needs a name, because a function without one is a part of the step that runs it, and isn't saved. */
 const step = (name: string, ms: number) =>
-  Object.defineProperty((_: unknown, { context }: Call) => context.work(name, ms), 'name', { value: name });
-const tell = (result: string, { context }: Call) => context.tell(result);
+  Object.defineProperty((_: unknown, { context }: RaceScope) => context.work(name, ms), 'name', { value: name });
+const tell = (result: string, { context }: RaceScope) => context.tell(result);
 
-const race = (name: string, run: (scope: Call) => Promise<string>) =>
+const race = (name: string, run: (scope: RaceScope) => Promise<string>) =>
   flow<void, World>(name)
     .pipe('race', (_, scope) => run(scope))
-    .do(tell)
+    .tap(tell)
     .pipe('end', (result) => `${result}!`);
 
 const slow = flow<void, World>('slow').pipe('slow 1', step('slow 1', 3)).pipe('slow 2', step('slow 2', 3));
@@ -131,7 +131,7 @@ describe('durable', () => {
     };
     await start(['a', 'b', 'c']);
     const changed = flow('f')
-      .do('x', () => 'x')
+      .tap('x', () => 'x')
       .pipe('c', () => 'new c');
     // `c` got another input than before, which is a reason to stop. `a` and `b` being gone is not.
     await expect(durable(changed, store, { patience: 20 })('1', undefined, { context: {} })).rejects.toThrow(
@@ -139,14 +139,14 @@ describe('durable', () => {
     );
     await expect(
       durable(
-        flow('f').do('a', () => 'a'),
+        flow('f').tap('a', () => 'a'),
         store,
         { patience: 20 },
       )('1', undefined, { context: {} }),
     ).resolves.toBe(undefined);
     await expect(
       durable(
-        flow('f').do('x', () => 'x'),
+        flow('f').tap('x', () => 'x'),
         store,
         { patience: 20 },
       )('1', undefined, { context: {} }),

@@ -1,4 +1,4 @@
-import { builtIn } from './internal/built-in.ts';
+import { libraryStep } from './internal/library-step.ts';
 import { callStep, createScope } from './internal/run-step.ts';
 import { callWithUndo, rollBack, undoList } from './internal/undo.ts';
 import type { UndoList } from './internal/undo.ts';
@@ -31,7 +31,7 @@ function build<In, Out, Context>(
   length: number,
   runSteps: RunSteps<In, Out, Context>,
 ): Flow<In, Out, Context> {
-  const run = builtIn(name, async (input: In, options: Partial<Scope<Context>> = {}): Promise<Awaited<Out>> => {
+  const run = libraryStep(name, async (input: In, options: Partial<Scope<Context>> = {}): Promise<Awaited<Out>> => {
     const { signal = new AbortController().signal, path, hooks, engine } = options;
     // Left out only when the flow declares no context: `Flow` requires it otherwise.
     const context = options.context as Context;
@@ -50,26 +50,26 @@ function build<In, Out, Context>(
     }
   });
 
+  /** `choose` picks what the next step gets. */
+  const add = <StepOut, Next>(
+    args: AddArgs<Out, StepOut, Context>,
+    choose: (output: Awaited<StepOut>, input: Out) => Next,
+  ): Flow<In, Next, Context> => {
+    const { label, step, undo } = readArgs(args, length + 1);
+    return build(name, length + 1, async (input, scope) => {
+      await undefined; // Each step waits for the ones before it. This keeps thousands of them from filling the stack.
+      const { value } = await runSteps(input, scope);
+      return { value: choose(await callWithUndo(step, value, scope, label, undo), value) };
+    });
+  };
+
   return Object.assign(run, {
-    pipe: <Next>(...args: AddArgs<Out, Next, Context>) => {
-      const { label, step, undo } = readArgs(args, length + 1);
-      return build<In, Awaited<Next>, Context>(name, length + 1, async (input, scope) => {
-        const { value } = await runSteps(input, scope);
-        return { value: await callWithUndo(step, value, scope, label, undo) };
-      });
-    },
-    do: <Ignored>(...args: AddArgs<Out, Ignored, Context>) => {
-      const { label, step, undo } = readArgs(args, length + 1);
-      return build<In, Out, Context>(name, length + 1, async (input, scope) => {
-        const result = await runSteps(input, scope);
-        await callWithUndo(step, result.value, scope, label, undo);
-        return result;
-      });
-    },
+    pipe: <Next>(...args: AddArgs<Out, Next, Context>) => add(args, (output) => output),
+    tap: <Ignored>(...args: AddArgs<Out, Ignored, Context>) => add(args, (_, input) => input),
   });
 }
 
-/** What `.pipe()` and `.do()` accept: the name is optional. */
+/** What `.pipe()` and `.tap()` accept: the name is optional. */
 type AddArgs<In, Out, Context> = Unnamed<In, Out, Context> | Named<In, Out, Context>;
 type Unnamed<In, Out, Context> = [step: Step<In, Out, Context>, options?: StepOptions<In, Awaited<Out>, Context>];
 type Named<In, Out, Context> = [name: string, ...Unnamed<In, Out, Context>];

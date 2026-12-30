@@ -1,7 +1,7 @@
 import { toFlowError } from '../errors.ts';
 import { assertPositiveInteger } from '../internal/assert.ts';
 import { sleep } from '../internal/timers.ts';
-import type { Retry } from '../types/built-in-steps.ts';
+import type { RetryOptions } from '../types/options.ts';
 import type { Step } from '../types/step.ts';
 import { wrap } from './wrap.ts';
 
@@ -11,7 +11,7 @@ import { wrap } from './wrap.ts';
  */
 export function retry<In, Out, Context>(
   step: Step<In, Out, Context>,
-  { attempts, delay = 0, when = () => true }: Retry,
+  { attempts, delay = 0, when = () => true }: RetryOptions,
 ): Step<In, Promise<Awaited<Out>>, Context> {
   assertPositiveInteger('attempts', attempts);
 

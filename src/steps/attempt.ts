@@ -1,5 +1,5 @@
 import { toFlowError } from '../errors.ts';
-import type { Attempt } from '../types/built-in-steps.ts';
+import type { Attempt } from '../types/options.ts';
 import type { Step } from '../types/step.ts';
 import { wrap } from './wrap.ts';
 
