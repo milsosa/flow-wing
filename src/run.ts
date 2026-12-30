@@ -6,32 +6,51 @@ export interface Run<Context = unknown> {
   readonly signal: AbortSignal;
   /** Where this step sits, from the outermost flow inwards. */
   readonly path: readonly string[];
-  /** Called when any step starts and ends, for logs, timings and tracing. It must not throw. */
-  readonly onStep?: (event: StepEvent) => void;
+  /** The caller's lifecycle hook, if there is one. */
+  readonly around?: Around | undefined;
   /**
    * Calls another step from inside this one, keeping the context, signal and path.
    * @example flow<User>().pipe((user, { to }) => (user.isPro ? to(proSetup)(user) : to(freeSetup)(user)))
    */
   readonly to: <In, Out>(step: Step<In, Out, Context>) => (input: In) => Promise<Awaited<Out>>;
+  /** Collects how to undo the steps that ran, for the flow around them. Internal. */
+  readonly [undoList]?: UndoList;
 }
 
 /** Any function, sync or async, that takes an input. Flows are steps too. */
 export type Step<In, Out, Context = unknown> = (input: In, run: Run<Context>) => Out;
 
-export type StepEvent = { readonly path: readonly string[] } & (
-  | { readonly type: 'start' }
-  | { readonly type: 'success'; readonly ms: number; readonly output: unknown }
-  | { readonly type: 'failure'; readonly ms: number; readonly error: FlowError }
-);
+export interface StepInfo {
+  readonly path: readonly string[];
+  /** `undo` when the step is undoing another one. */
+  readonly kind: 'step' | 'undo';
+  readonly input: unknown;
+}
+
+/**
+ * Wraps every step, nested ones and the flow itself included. Call `next` to run the step and get its output.
+ * What you return becomes the output, so you can also skip a step whose output you already have.
+ * @example
+ * const logged: Around = async ({ path }, next) => {
+ *   console.log('start', path.join(' > '));
+ *   return next();
+ * };
+ */
+export type Around = (step: StepInfo, next: () => Promise<unknown>) => Promise<unknown>;
 
 /** Every failure inside a flow rejects with this. `cause` is what the step threw, or why the run was cancelled. */
 export class FlowError extends Error {
   readonly path: readonly string[];
+  /** The undo steps that failed too, so what they should have undone is still there. */
+  readonly undoErrors: readonly FlowError[];
 
-  constructor(path: readonly string[], cause: unknown) {
-    super(`${path.join(' > ')}: ${cause instanceof Error ? cause.message : String(cause)}`, { cause });
+  constructor(path: readonly string[], cause: unknown, undoErrors: readonly FlowError[] = []) {
+    const reason = cause instanceof Error ? cause.message : String(cause);
+    const notUndone = undoErrors.map((error) => `; could not undo: ${error.message}`).join('');
+    super(`${path.join(' > ')}: ${reason}${notUndone}`, { cause });
     this.name = 'FlowError';
     this.path = path;
+    this.undoErrors = undoErrors;
   }
 }
 
@@ -51,53 +70,64 @@ export function createRun<Context>(
   return run;
 }
 
-/** Runs one step as a child of `parent`, reports it, and records where it failed if it throws. */
+/** Runs one step as a child of `parent`, and records where it failed if it throws. */
 export async function callStep<In, Out, Context>(
   step: Step<In, Out, Context>,
   input: In,
   parent: Run<Context>,
   label = step.name || 'anonymous',
+  kind: StepInfo['kind'] = 'step',
 ): Promise<Awaited<Out>> {
-  const { signal, onStep } = parent;
+  const { signal, around } = parent;
   const path = [...parent.path, label];
   const children = new Set<Promise<unknown>>();
   const run = createRun({ ...parent, path }, children);
 
-  const start = performance.now();
-  onStep?.({ type: 'start', path });
-  try {
+  const next = async () => {
     signal.throwIfAborted();
     const result = step(input, run);
     // Built-in steps stop by themselves, because the steps inside them do.
-    const canHang = result instanceof Promise && !builtIns.has(step);
-    const output = await (canHang ? untilAborted(result, signal, children) : result);
+    if (builtIns.has(step)) return result;
+    const output = await (result instanceof Promise ? untilAborted(result, signal, children) : result);
     signal.throwIfAborted();
-    onStep?.({ type: 'success', path, ms: performance.now() - start, output });
     return output;
-  } catch (cause) {
-    const error = locate(signal.aborted ? signal.reason : cause, cause, path);
-    onStep?.({ type: 'failure', path, ms: performance.now() - start, error });
-    throw error;
+  };
+
+  try {
+    return (await (around ? around({ path, kind, input }, next) : next())) as Awaited<Out>;
+  } catch (error) {
+    // Steps started through `to` may still be running, and have to be undone too once they're done.
+    await Promise.allSettled(children);
+    // A nested step already recorded a more precise path below this one.
+    if (error instanceof FlowError && path.every((part, i) => error.path[i] === part)) throw error;
+    throw new FlowError(path, signal.aborted ? signal.reason : error);
   }
 }
 
-/** Keeps the error of a nested step, which has a more precise path. Wraps anything else. */
-function locate(reason: unknown, thrown: unknown, path: readonly string[]): FlowError {
-  const isNested = thrown instanceof FlowError && path.every((part, i) => thrown.path[i] === part);
-  return isNested ? thrown : new FlowError(path, reason);
+/** Settles like `output`, unless the run is cancelled first: JavaScript can't stop a running function. */
+function untilAborted<Out>(output: Promise<Out>, signal: AbortSignal, children: Set<Promise<unknown>>): Promise<Out> {
+  return new Promise((resolve, reject) => {
+    const cancel = async () => {
+      // The children are being cancelled too. Let them clean up: their errors say more precisely where.
+      const settled = await Promise.allSettled(children);
+      reject(settled.find((child) => child.status === 'rejected')?.reason ?? signal.reason);
+    };
+    if (signal.aborted) void cancel(); // the step itself cancelled the run
+    signal.addEventListener('abort', cancel, { once: true });
+    output.finally(() => signal.removeEventListener('abort', cancel)).then(resolve, reject);
+  });
 }
 
-/** Settles like `output`, unless the run is cancelled first: JavaScript can't stop a running function. */
-function untilAborted<Out>(output: Out, signal: AbortSignal, children: Set<Promise<unknown>>): Promise<Awaited<Out>> {
-  return new Promise((resolve, reject) => {
-    // The children are being cancelled too, and their errors say more precisely where.
-    const cancel = () => Promise.all(children).then(() => reject(signal.reason), reject);
-    if (signal.aborted) cancel(); // the step itself cancelled the run
-    signal.addEventListener('abort', cancel, { once: true });
-    Promise.resolve(output)
-      .finally(() => signal.removeEventListener('abort', cancel))
-      .then(resolve as (value: Out) => void, reject);
-  });
+export const undoList = Symbol('undoList');
+export type UndoList = (() => Promise<unknown>)[];
+
+/** Undoes the newest step first, carries on if an undo fails, and returns the error to reject with. */
+export async function rollBack(undos: UndoList, error: FlowError): Promise<FlowError> {
+  const undoErrors = [...error.undoErrors];
+  for (const undo of undos.splice(0).reverse()) {
+    await undo().catch((undoError: FlowError) => undoErrors.push(undoError));
+  }
+  return undoErrors.length > error.undoErrors.length ? new FlowError(error.path, error.cause, undoErrors) : error;
 }
 
 const builtIns = new WeakSet<object>();

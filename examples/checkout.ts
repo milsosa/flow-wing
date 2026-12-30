@@ -1,5 +1,5 @@
 // Runs offline: node examples/checkout.ts
-// One checkout that uses every part of flow-wing. The README has a diagram of it.
+// One checkout that combines most of flow-wing. The README has a diagram of it.
 import { isMatching, match, P } from 'ts-pattern';
 import { all, attempt, each, flow, retry, timeout } from '../src/index.ts';
 
@@ -91,13 +91,18 @@ const orders: Order[] = [
 
 for (const order of orders) console.log(await checkout(order));
 
-// Watch it run: every step reports when it starts and ends.
+// Watch it run: `around` wraps every step.
 bankCalls = 0;
 await chargeCard(
   { card: '4111', total: 400 },
   {
-    onStep: (event) => {
-      if (event.type !== 'start') console.log(event.type, event.path.join(' > '), `${event.ms.toFixed(1)} ms`);
+    around: async ({ path }, next) => {
+      const start = performance.now();
+      try {
+        return await next();
+      } finally {
+        console.log(path.join(' > '), `${(performance.now() - start).toFixed(1)} ms`);
+      }
     },
   },
 );

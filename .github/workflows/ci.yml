@@ -17,4 +17,4 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run test:package
-      - run: node examples/signup.ts && node examples/checkout.ts
+      - run: node examples/signup.ts && node examples/checkout.ts && node examples/orders.ts

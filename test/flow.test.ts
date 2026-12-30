@@ -1,6 +1,6 @@
 import { describe, expect, expectTypeOf, it, vi } from 'vitest';
 import { all, attempt, each, flow, FlowError, retry, timeout } from '../src/index.ts';
-import type { Flow, StepEvent } from '../src/index.ts';
+import type { Around, Flow, StepInfo } from '../src/index.ts';
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 const boom = () => {
@@ -348,27 +348,189 @@ describe('timeout', () => {
   });
 });
 
-describe('onStep', () => {
-  it('reports every step, nested ones and retries included', async () => {
-    const events: StepEvent[] = [];
+describe('around', () => {
+  const pathOf = ({ path, kind }: StepInfo) => `${kind} ${path.join(' > ')}`;
+
+  it('wraps every step, the flow itself, nested ones and retries included', async () => {
+    const seen: string[] = [];
+    const around: Around = async (step, next) => {
+      seen.push(`start ${pathOf(step)}`);
+      try {
+        return await next();
+      } finally {
+        seen.push(`end ${pathOf(step)}`);
+      }
+    };
     let calls = 0;
     const flaky = flow<number>('load').pipe('get', (n) => (++calls === 1 ? boom() : n));
-    const f = flow<number>('f').pipe(retry(flaky, { attempts: 2 }));
-    await f(7, { onStep: (event) => events.push(event) });
-
-    expect(events.map(({ type, path }) => `${type} ${path.join(' > ')}`)).toEqual([
-      'start f > retry',
-      'start f > retry > load',
-      'start f > retry > load > get',
-      'failure f > retry > load > get',
-      'failure f > retry > load',
-      'start f > retry > load',
-      'start f > retry > load > get',
-      'success f > retry > load > get',
-      'success f > retry > load',
-      'success f > retry',
+    expect(await flow<number>('f').pipe(retry(flaky, { attempts: 2 }))(7, { around })).toBe(7);
+    expect(seen).toEqual([
+      'start step f',
+      'start step f > retry',
+      'start step f > retry > load',
+      'start step f > retry > load > get',
+      'end step f > retry > load > get',
+      'end step f > retry > load',
+      'start step f > retry > load',
+      'start step f > retry > load > get',
+      'end step f > retry > load > get',
+      'end step f > retry > load',
+      'end step f > retry',
+      'end step f',
     ]);
-    expect(events[3]).toMatchObject({ error: { cause: { message: 'boom' } }, ms: expect.any(Number) });
-    expect(events.at(-1)).toMatchObject({ output: 7 });
+  });
+
+  it('can skip a step by returning its output', async () => {
+    const charge = vi.fn(() => 'charged');
+    const around: Around = async ({ path }, next) => (path.at(-1) === 'charge' ? 'charged before' : next());
+    expect(
+      await flow('f')
+        .pipe('charge', charge)
+        .pipe((s) => s.length)(undefined, { around }),
+    ).toBe(14);
+    expect(charge).not.toHaveBeenCalled();
+  });
+
+  it('names the step it was wrapping when it throws', async () => {
+    const around: Around = async ({ path }, next) => (path.at(-1) === 'b' ? boom() : next());
+    const f = flow('f')
+      .pipe('a', () => 1)
+      .pipe('b', () => 2);
+    expect((await failure(f(undefined, { around }))).message).toBe('f > b: boom');
+  });
+});
+
+describe('undo', () => {
+  /** Steps that log what they do, and an undo for each. */
+  const setup = () => {
+    const log: string[] = [];
+    const act = (text: string) => async (n: number) => {
+      await sleep(1);
+      log.push(text);
+      return n;
+    };
+    const order = flow<number>('order')
+      .pipe('reserve', act('reserve'), { undo: act('release') })
+      .pipe('charge', act('charge'), { undo: act('refund') });
+    return { log, act, order };
+  };
+  const undone = ['reserve', 'charge', 'refund', 'release'];
+
+  it('does nothing when the flow works', async () => {
+    const { log, order } = setup();
+    expect(await order(1)).toBe(1);
+    expect(log).toEqual(['reserve', 'charge']);
+  });
+
+  it('undoes in reverse before rejecting', async () => {
+    const { log, order } = setup();
+    expect((await failure(order.pipe('ship', boom)(1))).message).toBe('order > ship: boom');
+    expect(log).toEqual(undone);
+  });
+
+  it('undoes before rejecting when the run is cancelled, wherever the flow sits', async () => {
+    const hang = () => sleep(10_000);
+    for (const wrap of ['alone', 'all', 'to', 'timeout'] as const) {
+      const { log, order } = setup();
+      const f = order.pipe('ship', hang);
+      const signal = AbortSignal.timeout(30);
+      const runs = {
+        alone: () => f(1, { signal }),
+        all: () => flow<number>().pipe(all({ f, hang }))(1, { signal }),
+        to: () => flow<number>().pipe('call', (n, { to }) => Promise.all([to(hang)(n), to(f)(n)]))(1, { signal }),
+        timeout: () => flow<number>().pipe(timeout(f, 30))(1),
+      };
+      expect((await failure(runs[wrap]())).cause).toMatchObject({ name: 'TimeoutError' });
+      expect(log, wrap).toEqual(undone);
+    }
+  });
+
+  it('undoes a finished inner flow when the outer one fails', async () => {
+    for (const inner of ['pipe', 'all', 'to'] as const) {
+      const { log, order } = setup();
+      const f = flow<number>('outer');
+      const steps = {
+        pipe: () => f.pipe(order).pipe(boom),
+        all: () => f.pipe(all({ order })).pipe(boom),
+        to: () => f.pipe('call', (n, { to }) => to(order)(n)).pipe(boom),
+      };
+      await failure(steps[inner]()(1));
+      expect(log, inner).toEqual(undone);
+    }
+  });
+
+  it('waits for a sibling to undo when another one fails', async () => {
+    const { log, order } = setup();
+    const f = flow<number>().pipe(all({ order: order.pipe(() => sleep(10_000)), fails: () => sleep(20).then(boom) }));
+    expect((await failure(f(1))).path.at(-1)).toBe('fails');
+    expect(log).toEqual(undone);
+  });
+
+  it('uses the undo of a step instead of the ones inside it', async () => {
+    const { log, act, order } = setup();
+    await failure(
+      flow<number>()
+        .pipe(order, { undo: act('cancel order') })
+        .pipe(boom)(1),
+    );
+    expect(log).toEqual(['reserve', 'charge', 'cancel order']);
+  });
+
+  it('undoes each failed attempt of a retried flow', async () => {
+    const { log, order } = setup();
+    let calls = 0;
+    const f = order.pipe('ship', (n) => (++calls === 1 ? boom() : n));
+    await flow<number>().pipe(retry(f, { attempts: 2 }))(1);
+    expect(log).toEqual([...undone, 'reserve', 'charge']);
+  });
+
+  it('also undoes a step that failed, because it may have done its work', async () => {
+    const undo = vi.fn();
+    await failure(
+      flow<number>().pipe(
+        'charge',
+        timeout(() => sleep(10_000), 5),
+        { undo },
+      )(7),
+    );
+    expect(undo).toHaveBeenCalledExactlyOnceWith(7, expect.objectContaining({ output: undefined }));
+  });
+
+  it('gives the undo the input, the output and the context', async () => {
+    const undo = vi.fn();
+    const f = flow<number, { db: string }>()
+      .pipe((n) => `charge ${n}`, {
+        undo: (input, { output, context }) => {
+          expectTypeOf(input).toEqualTypeOf<number>();
+          expectTypeOf(output).toEqualTypeOf<string | undefined>();
+          undo(input, output, context.db);
+        },
+      })
+      .pipe(boom);
+    await failure(f(7, { context: { db: 'main' } }));
+    expect(undo).toHaveBeenCalledExactlyOnceWith(7, 'charge 7', 'main');
+  });
+
+  it('carries on when an undo fails, and reports both errors', async () => {
+    const { log, act } = setup();
+    const f = flow<number>('order')
+      .pipe('reserve', act('reserve'), { undo: act('release') })
+      .pipe('charge', act('charge'), { undo: () => boom() })
+      .pipe('ship', () => Promise.reject(new Error('no courier')));
+    const error = await failure(f(1));
+    expect(log).toEqual(['reserve', 'charge', 'release']);
+    expect(error.cause).toMatchObject({ message: 'no courier' });
+    expect(error.undoErrors.map(({ path }) => path)).toEqual([['order', 'undo charge']]);
+    expect(error.message).toBe('order > ship: no courier; could not undo: order > undo charge: boom');
+  });
+
+  it('undoes everything when the hook fails after the last step', async () => {
+    const { log, order } = setup();
+    const around: Around = async ({ path }, next) => {
+      const output = await next();
+      return path.length === 1 ? boom() : output;
+    };
+    await failure(order(1, { around }));
+    expect(log).toEqual(undone);
   });
 });

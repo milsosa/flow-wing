@@ -21,13 +21,14 @@ What you get over plain `await`:
 - **Errors that say where.** `signup > all > plan: connection refused`, with the original error as `cause`.
 - **Cancelling that works.** A cancelled flow rejects at once, one `AbortSignal` goes to every step, and a failure in
   `all` or `each` aborts the siblings.
-- **One place to watch.** Every step reports when it starts and ends, for logs, timings and tracing.
+- **Rollback.** Say how to undo a step, and the flow does it when a later one fails.
+- **One lifecycle hook** around every step, for logs, tracing or skipping work that is already done.
 - **A shared context** without threading it through every call.
 - **Types that follow the data** from step to step, including through `all` and pattern matching.
 
 If you don't need those, `await` is simpler.
 
-![Eight ways to use flow-wing: compose, do different things at once, do one thing to every item, branch, retry, handle errors, limit the time, and watch it run](docs/patterns.svg)
+![Nine ways to use flow-wing: compose, do different things at once, do one thing to every item, branch, retry, handle errors, limit the time, hook into every step, and roll back](docs/patterns.svg)
 
 ## Install
 
@@ -49,7 +50,7 @@ A step is called as `step(input, run)`. `run` has:
 | `context` | the value the caller passed as `context` |
 | `signal` | an `AbortSignal`, to pass on to `fetch` and friends |
 | `path` | where the step sits, such as `['signup', 'create user']` |
-| `onStep` | the caller's listener, see [Watching a run](#watching-a-run) |
+| `around` | the caller's lifecycle hook, see [Lifecycle](#lifecycle) |
 | `to(step)` | calls another step from inside this one, see [Choosing a branch](#choosing-a-branch) |
 
 Steps are labelled by function name. Minifiers change those, so pass a name, `.pipe('create user', fn)`,
@@ -93,7 +94,7 @@ chances. Without it, every failure is retried. `retry` takes a whole flow too, a
 await signup(email, { context, signal: AbortSignal.timeout(5000) });
 ```
 
-The flow rejects at once, and the error names the step that was running. JavaScript can't stop a function from outside,
+The flow rejects at once, or as soon as it has [rolled back](#rolling-back), and the error names the step that was running. JavaScript can't stop a function from outside,
 so that step carries on in the background unless it uses `signal`. Pass it on wherever you can, as in
 `fetch(url, { signal })`.
 
@@ -103,28 +104,46 @@ To limit one step instead of the whole flow, wrap it in `timeout`. The rest of t
 retry(timeout(callBank, 2000), { attempts: 3 });
 ```
 
-## Watching a run
+## Rolling back
 
 ```ts
-await chargeCard(bill, {
-  onStep: (event) => {
-    if (event.type !== 'start') console.log(event.type, event.path.join(' > '), `${event.ms.toFixed(1)} ms`);
-  },
-});
+const placeOrder = flow<Order>('placeOrder')
+  .pipe('reserve', reserveStock, { undo: releaseStock })
+  .pipe('charge', chargeCard, { undo: retry(refundCard, { attempts: 3 }) })
+  .pipe('ship', ship);
 ```
 
-```
-failure chargeCard > retry > timeout > callBank 0.1 ms
-failure chargeCard > retry > timeout 0.6 ms
-failure chargeCard > retry > timeout > callBank 0.1 ms
-failure chargeCard > retry > timeout 0.5 ms
-success chargeCard > retry > timeout > callBank 0.0 ms
-success chargeCard > retry > timeout 0.3 ms
-success chargeCard > retry 62.8 ms
+If shipping fails, or the run is cancelled, the flow refunds the card, releases the stock, and only then rejects. This is
+known as a saga.
+
+- An undo gets the step's input, and `run` with the step's `output`.
+- **It also runs for the step that failed**, because a charge that timed out may still have gone through. So it must be
+  safe to run when there is nothing to undo. To stop a late charge, cancel it by an id of your own, such as the order's.
+- An undo that fails doesn't stop the others. The error lists it in `undoErrors`: that work is still there, so tell someone.
+- A flow inside another one is undone too if the outer one fails later, unless you give it an `undo` of its own.
+- The list of undos is in memory. It doesn't survive a crash of the process.
+
+[examples/orders.ts](examples/orders.ts) shows this in an event-driven order.
+
+## Lifecycle
+
+`around` wraps every step, nested ones, undos and the flow itself included:
+
+```ts
+const timed: Around = async ({ path, kind }, next) => {
+  const start = performance.now();
+  try {
+    return await next();
+  } finally {
+    console.log(kind, path.join(' > '), performance.now() - start);
+  }
+};
+
+await placeOrder(order, { around: timed });
 ```
 
-An event has a `type` of `start`, `success` (with `output`) or `failure` (with `error`), a `path`, and `ms` once the step has
-ended. Outputs can hold private data, so choose what you log. `onStep` must not throw.
+`next()` runs the step and resolves to its output, or rejects. What the hook returns becomes the output, so it can also skip
+a step whose output it already has. `kind` is `step` or `undo`.
 
 ## Choosing a branch
 
@@ -173,7 +192,7 @@ In a `match`, give `to` a function whose parameter has a type, or a flow. TypeSc
 Every piece takes a step and gives back a step, so they combine freely: `each(attempt(retry(loadUser, { attempts: 3 })))`
 loads many users, tries each up to three times, and reports the ones that still fail.
 
-This is [examples/checkout.ts](examples/checkout.ts), which uses every piece:
+This is [examples/checkout.ts](examples/checkout.ts), which uses most of them:
 
 ![The checkout example: prepare the order, branch on the payment, retry bank timeouts, and turn every outcome into an answer](docs/checkout.svg)
 

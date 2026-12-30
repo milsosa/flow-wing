@@ -160,7 +160,9 @@ function createMapper({ concurrency = Infinity }: Concurrency = {}) {
       }
     };
 
-    await Promise.all(Array.from({ length: Math.min(concurrency, items.length) }, worker));
+    // Wait for every worker: a failure aborts the others, but they may still have steps to undo.
+    await Promise.allSettled(Array.from({ length: Math.min(concurrency, items.length) }, worker));
+    siblings.signal.throwIfAborted();
     return results;
   };
 }
