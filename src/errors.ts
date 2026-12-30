@@ -1,4 +1,4 @@
-/** Every failure inside a flow rejects with this. `cause` is what the step threw. */
+/** Every failure inside a flow rejects with this. `cause` is what the step threw, or why the run was cancelled. */
 export class FlowError extends Error {
   /** Where it failed, from the outermost flow inwards. */
   readonly path: readonly string[];
@@ -15,5 +15,5 @@ export const toFlowError = (cause: unknown, path: readonly string[]) =>
   isFrom(cause, path) ? cause : new FlowError(path, cause);
 
 /** Whether an error comes from the step at `path`, or from a step inside it. */
-const isFrom = (cause: unknown, path: readonly string[]): cause is FlowError =>
+export const isFrom = (cause: unknown, path: readonly string[]): cause is FlowError =>
   cause instanceof FlowError && path.every((part, i) => cause.path[i] === part);

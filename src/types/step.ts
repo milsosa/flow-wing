@@ -5,10 +5,12 @@ export type Step<In, Out, Context = unknown> = (input: In, scope: Scope<Context>
 export interface Scope<Context = unknown> {
   /** The value given as `context` when the flow was started, shared by every step. */
   readonly context: Context;
+  /** Aborted when the caller cancels the run, or when the step that started this one ends. */
+  readonly signal: AbortSignal;
   /** Where this step sits, from the outermost flow inwards. */
   readonly path: readonly string[];
   /**
-   * Calls another step from inside this one, keeping the context and path.
+   * Calls another step from inside this one, keeping the context, signal and path.
    * @example flow<User>().pipe((user, { run }) => run(user.isPro ? proSetup : freeSetup, user))
    */
   readonly run: <In, Out>(step: Step<In, Out, Context>, input: In) => Promise<Awaited<Out>>;

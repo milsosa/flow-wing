@@ -13,7 +13,7 @@ export interface Flow<In, Out, Context = unknown> {
 }
 
 /** What the caller passes to a flow. A flow that declares a context requires it. */
-export type RunOptions<Context> = Partial<Pick<Scope, 'path'>> & {
+export type RunOptions<Context> = Partial<Pick<Scope, 'signal' | 'path'>> & {
   readonly context: Context;
 };
 
