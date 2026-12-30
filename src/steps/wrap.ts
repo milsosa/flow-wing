@@ -3,7 +3,7 @@ import { callStep, createScope } from '../internal/run-step.ts';
 import type { Scope, Step } from '../types/step.ts';
 
 /**
- * Changes how a step runs, without adding a step: the result has the step's name, and paths only show the step.
+ * Changes how a step runs, without adding a step: the result has the step's name, and paths and hooks only show the step.
  * `settle`, `retry` and `timeout` are made with it, and so can your own.
  *
  * `call()` runs the step with the same input, as often as you like or not at all. Give it a signal if the step should be able
