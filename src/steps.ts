@@ -1,4 +1,4 @@
-import { builtIn, callStep, createScope, FlowError } from './run.ts';
+import { builtIn, callStep, createScope, FlowError, withUndoErrors } from './run.ts';
 import type { Scope, Step } from './run.ts';
 
 export interface Concurrency {
@@ -49,8 +49,8 @@ export function each<Item, Out, Context>(
  * Changes how a step runs, without adding a step: the result has the step's name, and paths and hooks only show the step.
  * `attempt`, `retry` and `timeout` are made with it, and so can your own.
  *
- * `call()` runs the step with the same input, as often as you like or not at all. It takes another signal if the step should
- * stop earlier than the run does.
+ * `call()` runs the step with the same input, as often as you like or not at all. Give it a signal if the step should be able
+ * to stop earlier than the run does.
  * @example
  * const cached = <Out>(step: Step<string, Out>, cache: Map<string, Awaited<Out>>) =>
  *   wrap(step, async (key, _, call) => {
@@ -63,10 +63,12 @@ export function wrap<In, Out, Result, Context>(
   around: (input: In, scope: Scope<Context>, call: (signal?: AbortSignal) => Promise<Awaited<Out>>) => Promise<Result>,
 ): Step<In, Promise<Result>, Context> {
   const wrapped: Step<In, Promise<Result>, Context> = (input, scope) =>
-    around(input, scope, (signal = scope.signal) => {
+    around(input, scope, (extra) => {
       // Without a name, it runs as a part of this step.
-      const inside: typeof step = (_, insideScope) =>
-        callStep(step, input, createScope({ ...insideScope, signal }), '') as Out;
+      const inside: typeof step = (_, insideScope) => {
+        const signal = extra ? AbortSignal.any([insideScope.signal, extra]) : insideScope.signal;
+        return callStep(step, input, createScope({ ...insideScope, signal }), '') as Out;
+      };
       return scope.run(builtIn('', inside), input);
     });
   return Object.defineProperty(wrapped, 'name', { value: step.name });
@@ -99,7 +101,7 @@ export interface Retry {
 }
 
 /**
- * Runs a step again when it fails. Gives up with the last error. Cancelling the run stops it.
+ * Runs a step again when it fails. Gives up with the last error, or when an undo failed. Cancelling the run stops it.
  * @example retry(callBank, { attempts: 3, delay: 200, when: ({ cause }) => cause instanceof BankTimeout })
  */
 export function retry<In, Out, Context>(
@@ -113,7 +115,10 @@ export function retry<In, Out, Context>(
       try {
         return await call();
       } catch (error) {
-        if (scope.signal.aborted || failures === attempts || !when(error as FlowError)) throw error;
+        const { undoErrors } = error as FlowError;
+        // After a failed undo, another try could do the same work twice.
+        if (scope.signal.aborted || failures === attempts || undoErrors.length > 0) throw error;
+        if (!when(error as FlowError)) throw error;
       }
       await sleep(typeof delay === 'number' ? delay : delay(failures), scope.signal);
     }
@@ -129,19 +134,21 @@ export function timeout<In, Out, Context>(
   ms: number,
 ): Step<In, Promise<Awaited<Out>>, Context> {
   assertPositiveInteger('ms', ms);
+  assertCanWait(ms);
 
   return wrap(step, async (_, scope, call): Promise<Awaited<Out>> => {
     const clock = new AbortController();
     const timer = setTimeout(() => clock.abort(new DOMException(`took longer than ${ms} ms`, 'TimeoutError')), ms);
     try {
-      return await call(AbortSignal.any([scope.signal, clock.signal]));
+      return await call(clock.signal);
     } finally {
       clearTimeout(timer);
     }
   });
 }
 
-function sleep(ms: number, signal: AbortSignal): Promise<void> {
+async function sleep(ms: number, signal: AbortSignal): Promise<void> {
+  assertCanWait(ms);
   return new Promise((resolve, reject) => {
     const cancel = () => {
       clearTimeout(timer);
@@ -153,6 +160,11 @@ function sleep(ms: number, signal: AbortSignal): Promise<void> {
     }, ms);
     signal.addEventListener('abort', cancel, { once: true });
   });
+}
+
+/** A longer timer would fire at once. */
+function assertCanWait(ms: number): void {
+  if (ms >= 2 ** 31) throw new RangeError(`a timer can wait for 24.8 days at most, got ${ms} ms`);
 }
 
 function assertPositiveInteger(name: string, value: number): void {
@@ -173,6 +185,7 @@ function createMapper({ concurrency = Infinity }: Concurrency = {}) {
     const siblings = new AbortController();
     const childScope = createScope({ ...scope, signal: AbortSignal.any([scope.signal, siblings.signal]) });
     const results = new Array<Result>(items.length);
+    const undoErrors: FlowError[] = [];
     const queue = items.entries();
 
     // Workers share one queue, so each item is taken once.
@@ -182,6 +195,7 @@ function createMapper({ concurrency = Infinity }: Concurrency = {}) {
           results[index] = await fn(item, childScope, index);
         } catch (error) {
           siblings.abort(error);
+          undoErrors.push(...(error as FlowError).undoErrors);
         }
         // The first failure is the reason, even if an aborted sibling gets here before it.
         siblings.signal.throwIfAborted();
@@ -190,7 +204,7 @@ function createMapper({ concurrency = Infinity }: Concurrency = {}) {
 
     // Wait for every worker: a failure aborts the others, but they may still have steps to undo.
     await Promise.allSettled(Array.from({ length: Math.min(concurrency, items.length) }, worker));
-    siblings.signal.throwIfAborted();
+    if (siblings.signal.aborted) throw withUndoErrors(siblings.signal.reason as FlowError, undoErrors);
     return results;
   };
 }

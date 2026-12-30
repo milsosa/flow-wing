@@ -124,7 +124,7 @@ retry(callBank, {
 ```
 
 `when` decides whether a failure is worth another try, so a declined card can fail at once while a timeout gets three
-chances. Without it, every failure is retried. `retry` takes a whole flow too, and then runs it from its start.
+chances. Without it, every failure is retried. `retry` takes a whole flow too, and then runs it from its start. It gives up if an undo of the flow failed, because another try could charge the card twice.
 
 ## Cancelling
 
@@ -149,7 +149,7 @@ retry(timeout(callBank, 2000), { attempts: 3 });
 ```ts
 const placeOrder = flow<Order>('placeOrder')
   .pipe('reserve', reserveStock, { undo: releaseStock })
-  .pipe('charge', chargeCard, { undo: retry(refundCard, { attempts: 3 }) })
+  .pipe('charge', chargeCard, { undo: retry(timeout(refundCard, 5000), { attempts: 3 }) })
   .pipe('ship', ship);
 ```
 
@@ -161,6 +161,7 @@ known as a saga.
 - An undo gets the step's input, and `scope` with the step's `output`.
 - **It also runs for the step that failed**, because a charge that timed out may still have gone through. So it must be
   safe to run when there is nothing to undo. To stop a late charge, cancel it by an id of your own, such as the order's.
+- The flow waits for its undos, even when it's cancelled. Give them a `timeout`, or one that never answers holds it forever.
 - An undo that fails doesn't stop the others. The error lists it in `undoErrors`: that work is still there, so tell someone.
 - A flow inside another one is undone too if the outer one fails later, unless you give it an `undo` of its own.
 - The list of undos is in memory. It doesn't survive a crash of the process, unless the run is [durable](#engines-decide-how-steps-run).
@@ -196,8 +197,11 @@ await placeOrder(order, { hooks: log });
 - `onStart(step)` gets the step's `name`, its `path`, the `input`, and the `kind`, which is `step` or `undo`.
 - `onEnd(step, result)` gets the same `step` object, and `{ ok: true, value, ms }` or `{ ok: false, error, ms }`.
 - `when(step)` chooses the steps that the hooks are told about. Without it, they are told about every step.
-- Hooks only watch. They can't change, delay or fail a step, so a flow does the same with or without them. If a hook throws,
-  that surfaces as an uncaught exception.
+- Hooks only watch. They can't change, delay or fail a step, so a flow does the same with or without them.
+- A hook that throws is a bug in the hook. It surfaces as an uncaught exception, which **stops the process** unless you handle
+  those. If that's too strict for your logger, catch its errors in the hook.
+- `runInside(step, call)` is for tools that keep track of what is running, such as tracing with `AsyncLocalStorage`. Most hooks
+  don't need it.
 - `retry`, `timeout` and `attempt` aren't steps of their own, so a step that needed three tries is reported once. To log each
   failed try, do it in `when`.
 
@@ -292,6 +296,13 @@ flow<Payment>('checkout')
 ```
 
 `run` knows nothing about ts-pattern, so `if`, `switch` and other matchers work as well.
+
+Steps started with `run` end with the step that started them. If it fails, or returns without waiting for them, they are cancelled
+and undone. So the loser of a `Promise.race` doesn't carry on, and `Promise.all` works as you'd hope:
+
+```ts
+Promise.all([run(loadUser, id), run(loadPosts, id)]); // if one fails, the other is cancelled
+```
 
 ## All of it together
 

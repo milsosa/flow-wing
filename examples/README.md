@@ -77,6 +77,7 @@ What to know before you use it:
 - Inputs and answers are saved as JSON, so a `Date` comes back as text. An error keeps its `name` and message, but not its class.
 - If a flow or its input changed in the meantime, it stops with an error instead of mixing the two.
 - If the store fails, the run stops without undoing anything. Start it again later.
+- `Promise.race` between steps can have another winner after a restart, because saved answers all come back at once.
 - A cancelled run is undone, and that is final. To pause a run, stop the process.
 
 Still missing for production: starting unfinished runs again by itself, making sure that only one process has a run, cleaning up

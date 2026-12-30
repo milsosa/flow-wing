@@ -421,9 +421,9 @@ describe('hooks', () => {
 
   it("can't break a step: what they throw is reported on its own", async () => {
     const reported = vi.spyOn(globalThis, 'queueMicrotask').mockImplementation(() => {});
-    const hooks: Hooks = { onStart: boom, onEnd: boom };
+    const hooks: Hooks = { onStart: boom, runInside: boom, onEnd: boom };
     expect(await flow('f').pipe('a', () => 1)(undefined, { hooks })).toBe(1);
-    expect(reported).toHaveBeenCalledTimes(4);
+    expect(reported).toHaveBeenCalledTimes(6);
     expect(() => reported.mock.calls[0]?.[0]()).toThrow('boom');
     reported.mockRestore();
   });

@@ -51,10 +51,10 @@ export interface Hooks {
   readonly onStart?: (step: StepInfo) => void;
   readonly onEnd?: (step: StepInfo, result: StepResult) => void;
   /**
-   * Makes something active while the step runs, such as a trace span in an `AsyncLocalStorage`. It has to return `call()`.
+   * Makes something active while the step runs, such as a trace span in an `AsyncLocalStorage`. It has to call `call`.
    * @example runInside: (step, call) => storage.run(step.name, call)
    */
-  readonly runInside?: <Out>(step: StepInfo, call: () => Out) => Out;
+  readonly runInside?: (step: StepInfo, call: () => void) => void;
 }
 
 /**
@@ -75,28 +75,72 @@ export class FlowError extends Error {
   /** The undo steps that failed too, so what they should have undone is still there. */
   readonly undoErrors: readonly FlowError[];
 
-  constructor(path: readonly string[], cause: unknown, undoErrors: readonly FlowError[] = []) {
+  constructor(path: readonly string[], cause: unknown, undoErrors: readonly FlowError[] = undoErrorsOf(cause)) {
     const reason = cause instanceof Error ? cause.message : String(cause);
-    const notUndone = undoErrors.map((error) => `; could not undo: ${error.message}`).join('');
-    super(`${path.join(' > ')}: ${reason}${notUndone}`, { cause });
+    // The message of the cause already mentions its own.
+    const others = undoErrors.filter((error) => !undoErrorsOf(cause).includes(error));
+    super(`${path.join(' > ')}: ${reason}${others.map(({ message }) => `; could not undo: ${message}`).join('')}`, {
+      cause,
+    });
     this.name = 'FlowError';
     this.path = path;
     this.undoErrors = undoErrors;
   }
 }
 
-/** `children` collects the steps called through `run` that are still running. */
+const undoErrorsOf = (error: unknown) => (error instanceof FlowError ? error.undoErrors : []);
+
+/** Adds failed undos from elsewhere to an error, so that none of them goes unnoticed. */
+export function withUndoErrors(error: FlowError, others: readonly FlowError[]): FlowError {
+  const undoErrors = new Set([...error.undoErrors, ...others]);
+  return undoErrors.size > error.undoErrors.length ? new FlowError(error.path, error.cause, [...undoErrors]) : error;
+}
+
+/** The steps that one step calls with `run`. They never outlive it. */
+class Children {
+  readonly running = new Set<Promise<unknown>>();
+  readonly undoErrors: FlowError[] = [];
+  private stop: AbortController | undefined;
+  private readonly parent: AbortSignal;
+  private readonly cancel = () => this.stop?.abort(this.parent.reason);
+
+  constructor(parent: AbortSignal) {
+    this.parent = parent;
+  }
+
+  start<Out>(call: (signal: AbortSignal) => Promise<Out>): Promise<Out> {
+    if (!this.stop) {
+      this.stop = new AbortController();
+      // Like `AbortSignal.any`, but faster.
+      if (this.parent.aborted) this.cancel();
+      else this.parent.addEventListener('abort', this.cancel, { once: true });
+    }
+    const child = call(this.stop.signal)
+      .catch((error: FlowError) => {
+        this.undoErrors.push(...error.undoErrors);
+        throw error;
+      })
+      .finally(() => this.running.delete(child));
+    this.running.add(child);
+    return child;
+  }
+
+  /** Cancels the ones that are still running, and waits until they have undone their work. */
+  async end(reason: unknown) {
+    if (!this.stop) return;
+    this.parent.removeEventListener('abort', this.cancel);
+    this.stop.abort(reason);
+    await Promise.allSettled(this.running);
+  }
+}
+
 export function createScope<Context>(
   settings: Omit<Scope<Context>, 'run'>,
-  children = new Set<Promise<unknown>>(),
+  children = new Children(settings.signal),
 ): Scope<Context> {
   const scope: Scope<Context> = {
     ...settings,
-    run: (step, input) => {
-      const child = callStep(step, input, scope).finally(() => children.delete(child));
-      children.add(child);
-      return child;
-    },
+    run: (step, input) => children.start((signal) => callStep(step, input, { ...scope, signal })),
   };
   return scope;
 }
@@ -125,7 +169,7 @@ export async function callStep<In, Out, Context>(
   }
 }
 
-type RunInside = <Out>(call: () => Out) => Out;
+type RunInside = (call: () => Promise<unknown>) => Promise<unknown>;
 
 async function execute<In, Out, Context>(
   step: Step<In, Out, Context>,
@@ -134,20 +178,27 @@ async function execute<In, Out, Context>(
   inside: readonly RunInside[],
 ): Promise<Awaited<Out>> {
   const { signal, path } = parent;
-  const children = new Set<Promise<unknown>>();
+  const children = new Children(signal);
   try {
     signal.throwIfAborted();
-    const call = () => step(input, createScope(parent, children));
-    const result = inside.reduce((inner, runInside) => () => runInside(inner), call)();
+    // Async, so that it never throws, and a query builder that is only like a promise becomes a real one.
+    const call = async () => step(input, createScope(parent, children));
+    const result = inside.reduce<typeof call>(
+      (inner, runInside) => () => runInside(inner) as ReturnType<typeof call>,
+      call,
+    )();
     // Built-in steps stop by themselves, because the steps inside them do.
     if (builtIns.has(step)) return await result;
-    const output = await (result instanceof Promise ? untilAborted(result, signal, children) : result);
+    const output = await untilAborted(result, signal, children.running);
     signal.throwIfAborted();
+    const undoErrors = children.undoErrors.length;
+    await children.end(new DOMException('the step that started it has ended', 'AbortError'));
+    if (children.undoErrors.length > undoErrors) throw new Error('could not undo a step that was no longer needed');
     return output;
   } catch (cause) {
-    // Steps started through `run` may still be running, and have to be undone too once they're done.
-    await Promise.allSettled(children);
-    throw toFlowError(signal.aborted && !isFrom(cause, path) ? signal.reason : cause, path);
+    await children.end(cause);
+    const error = toFlowError(signal.aborted && !isFrom(cause, path) ? signal.reason : cause, path);
+    throw withUndoErrors(error, children.undoErrors);
   }
 }
 
@@ -172,7 +223,7 @@ async function tellHooks<Out>(
   for (const hook of hooks) report(() => hook.onStart?.(step));
   try {
     const value = await execute(
-      hooks.flatMap(({ runInside }) => (runInside ? [<T>(call: () => T) => runInside(step, call)] : [])),
+      hooks.flatMap(({ runInside }) => (runInside ? [enter((call) => runInside(step, call))] : [])),
     );
     end({ ok: true, value, ms: performance.now() - start });
     return value;
@@ -181,6 +232,16 @@ async function tellHooks<Out>(
     throw error;
   }
 }
+
+/** The step runs once, whatever the hook does. */
+const enter =
+  (runInside: (call: () => void) => void): RunInside =>
+  (call) => {
+    let result: Promise<unknown> | undefined;
+    const once = () => (result ??= call());
+    report(() => runInside(once));
+    return once();
+  };
 
 /** Calls a hook. If it throws, the error surfaces on its own, as it does for the listeners of an `EventTarget`. */
 function report<Out>(callHook: () => Out): Out | undefined {
@@ -213,11 +274,11 @@ export type UndoList = (() => Promise<unknown>)[];
 
 /** Undoes the newest step first, carries on if an undo fails, and returns the error to reject with. */
 export async function rollBack(undos: UndoList, error: FlowError): Promise<FlowError> {
-  const undoErrors = [...error.undoErrors];
+  const undoErrors: FlowError[] = [];
   for (const undo of undos.splice(0).reverse()) {
     await undo().catch((undoError: FlowError) => undoErrors.push(undoError));
   }
-  return undoErrors.length > error.undoErrors.length ? new FlowError(error.path, error.cause, undoErrors) : error;
+  return withUndoErrors(error, undoErrors);
 }
 
 const builtIns = new WeakSet<object>();
