@@ -159,14 +159,20 @@ If your app already uses [OpenTelemetry](https://opentelemetry.io/docs/languages
 hooks from `flow-wing/otel`. They need `@opentelemetry/api`, which such an app has:
 
 ```ts
-import { traceSteps } from 'flow-wing/otel';
+import { openTelemetry } from 'flow-wing/otel';
 
-await placeOrder(order, { hooks: traceSteps() });
+await placeOrder(order, { hooks: openTelemetry() });
 ```
 
-Every step becomes a span, nested like the steps are. What a step calls, such as an instrumented `fetch` or database client,
-shows up inside its span. A failed step has the error's message. Inputs and outputs are left out, because they may be private.
-From there the traces go wherever your app sends them, such as Jaeger, Grafana, Honeycomb or Datadog.
+This measures every step the way you would measure an API endpoint:
+
+- **Metrics:** `flow.step.duration` records how long each step takes, in seconds. The same metric counts the calls, and the
+  failures by `error.type`, so you can chart the rate, the errors and the 95th percentile of any step, and set alerts on them.
+- **Traces:** every step becomes a span, nested like the steps are.
+
+What a step calls, such as an instrumented `fetch` or database client, shows up inside its span. A failed step has the
+error's message. Inputs and outputs are left out, because they may be private. From there the data goes wherever your app
+sends it, such as Prometheus, Grafana, Honeycomb or Datadog.
 
 ## Choosing a branch
 

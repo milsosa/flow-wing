@@ -1,11 +1,17 @@
-import { context, SpanStatusCode, trace } from '@opentelemetry/api';
+import { context, metrics, SpanStatusCode, trace } from '@opentelemetry/api';
 import { AsyncLocalStorageContextManager } from '@opentelemetry/context-async-hooks';
 import { TracerProvider, InMemorySpanExporter, SimpleSpanProcessor } from '@opentelemetry/sdk-trace';
+import {
+  AggregationTemporality,
+  InMemoryMetricExporter,
+  MeterProvider,
+  PeriodicExportingMetricReader,
+} from '@opentelemetry/sdk-metrics';
 import { afterEach, expect, it } from 'vitest';
 import { onOrderPlaced } from '../examples/orders/order.ts';
 import { InMemory, Refused } from '../examples/orders/services.ts';
-import { all, flow, retry } from '../src/index.ts';
-import { traceSteps } from '../src/otel.ts';
+import { all, each, flow, retry } from '../src/index.ts';
+import { openTelemetry } from '../src/otel.ts';
 
 // The real OpenTelemetry SDK, keeping the spans in memory instead of sending them.
 const exporter = new InMemorySpanExporter();
@@ -40,7 +46,7 @@ it('nests spans like the steps, and what a step calls inside its span', async ()
     .do(retry(load, { attempts: 2, delay: 5 }))
     .pipe('both', all({ a: query, b: query }));
   await tracer.startActiveSpan('GET /', async (span) => {
-    await f(undefined, { hooks: traceSteps() });
+    await f(undefined, { hooks: openTelemetry() });
     span.end();
   });
   expect(traces()).toEqual({
@@ -63,7 +69,7 @@ it('nests spans like the steps, and what a step calls inside its span', async ()
 it('traces a cancelled order, undos included', async () => {
   const services = new InMemory();
   services.bank.charge = () => Promise.reject(new Refused('card declined'));
-  await onOrderPlaced({ id: '1' }, { context: { ...services, worker: 'w' }, hooks: traceSteps() });
+  await onOrderPlaced({ id: '1' }, { context: { ...services, worker: 'w' }, hooks: openTelemetry() });
   expect(traces().lines).toEqual([
     'onOrderPlaced',
     '  claim',
@@ -82,11 +88,11 @@ it('traces a cancelled order, undos included', async () => {
   ]);
   const charge = exporter.getFinishedSpans().find(({ name }) => name === 'chargeCard');
   expect(charge?.status.message).toBe('onOrderPlaced > decide > place > chargeCard: card declined');
-  expect(charge?.attributes).toMatchObject({ 'error.type': 'Error', 'flow.kind': 'step' });
+  expect(charge?.attributes).toMatchObject({ 'error.type': 'Refused', 'flow.kind': 'step' });
 });
 
 it('keeps orders that run at the same time apart, with the same hooks', async () => {
-  const hooks = traceSteps();
+  const hooks = openTelemetry();
   const services = new InMemory();
   const handle = (id: string) => onOrderPlaced({ id }, { context: { ...services, worker: id }, hooks });
   await Promise.all(Array.from({ length: 20 }, (_, i) => handle(String(i))));
@@ -100,4 +106,29 @@ it('keeps orders that run at the same time apart, with the same hooks', async ()
         .map((order) => order.replace('onOrderPlaced', '')),
     ).size,
   ).toBe(1);
+});
+
+it('measures every step: how often it runs, how often it fails, and how long it takes', async () => {
+  const exporter = new InMemoryMetricExporter(AggregationTemporality.CUMULATIVE);
+  const provider = new MeterProvider({ readers: [new PeriodicExportingMetricReader({ exporter })] });
+  metrics.setGlobalMeterProvider(provider);
+  const check = (item: number) => {
+    if (item === 3) throw new TypeError('no');
+  };
+  const f = flow<number[]>('f').pipe(each(check));
+  await f([1, 2], { hooks: openTelemetry() });
+  await f([3], { hooks: openTelemetry() }).catch(() => {});
+  await provider.forceFlush();
+
+  const [metric] = exporter.getMetrics()[0]?.scopeMetrics[0]?.metrics ?? [];
+  expect(metric?.descriptor).toMatchObject({ name: 'flow.step.duration', unit: 's' });
+  const step = (path: string) => ({ 'flow.step': path, 'flow.kind': 'step' });
+  expect(metric?.dataPoints.map(({ attributes, value }) => [attributes, (value as { count: number }).count])).toEqual([
+    [step('f > each > []'), 2],
+    [step('f > each'), 1],
+    [step('f'), 1],
+    [{ ...step('f > each > []'), 'error.type': 'TypeError' }, 1],
+    [{ ...step('f > each'), 'error.type': 'TypeError' }, 1],
+    [{ ...step('f'), 'error.type': 'TypeError' }, 1],
+  ]);
 });

@@ -1,20 +1,32 @@
-import { context, SpanStatusCode, trace } from '@opentelemetry/api';
-import type { Span, Tracer } from '@opentelemetry/api';
+import { context, metrics, SpanStatusCode, trace } from '@opentelemetry/api';
+import type { Attributes, Span } from '@opentelemetry/api';
 import { callInside } from './run.ts';
 import type { Hooks, StepInfo } from './run.ts';
 
+/** The buckets that OpenTelemetry recommends for the duration of HTTP requests, in seconds. */
+const buckets = [0.005, 0.01, 0.025, 0.05, 0.075, 0.1, 0.25, 0.5, 0.75, 1, 2.5, 5, 7.5, 10];
+
 /**
- * Hooks that report every step as an OpenTelemetry span, nested like the steps are. Whatever a step calls, such as an
- * instrumented `fetch`, becomes a child of its span. Inputs and outputs are not recorded, because they may be private.
- * @example await placeOrder(order, { hooks: traceSteps() })
+ * Hooks that report every step to OpenTelemetry, the way an API endpoint is.
+ * - Traces: a span for each step, nested like the steps are. What a step calls, such as an instrumented `fetch`, becomes a
+ *   child of its span.
+ * - Metrics: `flow.step.duration`, a histogram in seconds. It also counts the calls, and the failures by `error.type`.
+ *
+ * Inputs and outputs are not recorded, because they may be private.
+ * @example await placeOrder(order, { hooks: openTelemetry() })
  */
-export function traceSteps(tracer: Tracer = trace.getTracer('flow-wing')): Hooks {
+export function openTelemetry(): Hooks {
+  const tracer = trace.getTracer('flow-wing');
+  const duration = metrics.getMeter('flow-wing').createHistogram('flow.step.duration', {
+    description: 'How long a step of a flow took',
+    unit: 's',
+    advice: { explicitBucketBoundaries: buckets },
+  });
   const spans = new WeakMap<StepInfo, Span>();
 
   return {
     onStart: (step) => {
-      const attributes = { 'flow.path': step.path.join(' > '), 'flow.kind': step.kind };
-      spans.set(step, tracer.startSpan(step.path.at(-1) ?? 'flow', { attributes }));
+      spans.set(step, tracer.startSpan(step.path.at(-1) ?? 'flow', { attributes: describe(step) }));
     },
     [callInside]: (step, call) => {
       const span = spans.get(step);
@@ -22,12 +34,26 @@ export function traceSteps(tracer: Tracer = trace.getTracer('flow-wing')): Hooks
     },
     onEnd: (step, result) => {
       const span = spans.get(step);
+      const attributes = describe(step);
       if (!result.ok) {
         const { cause, message } = result.error;
-        span?.setAttribute('error.type', cause instanceof Error ? cause.name : typeof cause);
-        span?.setStatus({ code: SpanStatusCode.ERROR, message });
+        attributes['error.type'] = nameOf(cause);
+        span?.setAttributes(attributes).setStatus({ code: SpanStatusCode.ERROR, message });
       }
+      duration.record(result.ms / 1000, attributes);
       span?.end();
     },
   };
+}
+
+/** Items of `each` share one name, `each > []`, or every index would become a metric of its own. */
+const describe = ({ path, kind }: StepInfo): Attributes => ({
+  'flow.step': path.join(' > ').replace(/\[\d+\]/g, '[]'),
+  'flow.kind': kind,
+});
+
+/** Classes that extend `Error` are called "Error" too, unless they set `name`. The class says more. */
+function nameOf(cause: unknown): string {
+  if (!(cause instanceof Error)) return typeof cause;
+  return cause.name === 'Error' ? cause.constructor.name : cause.name;
 }
