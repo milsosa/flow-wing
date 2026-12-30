@@ -26,12 +26,12 @@ const refund = ({ id }: Trip, { context }: TripScope) => context.refund(id);
 const sendTickets = ({ id }: Trip, { context }: TripScope) => context.sendTickets(id);
 
 export const bookTrip = flow<Trip, Agency>('bookTrip')
-  .tap(
+  .also(
     'book',
     all({
       flight: flow<Trip, Agency>('flight').pipe(bookFlight, { undo: cancelFlight }),
       hotel: flow<Trip, Agency>('hotel').pipe(bookHotel, { undo: cancelHotel }),
     }),
   )
-  .tap(charge, { undo: refund })
+  .also(charge, { undo: refund })
   .pipe(sendTickets);

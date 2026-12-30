@@ -1,7 +1,7 @@
 {
   "name": "flow-wing",
   "version": "2.0.0",
-  "description": "Small, typed, pipeable flows on top of async/await",
+  "description": "Composable async flows that are resilient, undoable, cancellable and traceable",
   "keywords": [
     "async",
     "compose",

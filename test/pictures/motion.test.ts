@@ -84,19 +84,19 @@ it('retry', async () => {
 it('rollback', async () => {
   const made = await film(({ step }) =>
     flow('order')
-      .tap(
+      .also(
         step('reserve', 400, () => 'reserved'),
         { undo: step('reserve', 400, () => 'released', 'undo') },
       )
-      .tap(
+      .also(
         step('charge', 500, () => 'charged'),
         { undo: step('charge', 400, () => 'refunded', 'undo') },
       )
-      .tap(step('ship', 500, () => new Error('no courier')))()
+      .also(step('ship', 500, () => new Error('no courier')))()
       .catch(() => {}),
   );
   const says = 'Shipping fails, so the flow undoes the newest step first, and only then rejects.';
-  const code = '.tap(reserve, { undo: release }).tap(charge, { undo: refund }).tap(ship)';
+  const code = '.also(reserve, { undo: release }).also(charge, { undo: refund }).also(ship)';
   await expect(draw(made, { code, says })).toMatchFileSnapshot(picture('rollback'));
 });
 
@@ -104,15 +104,15 @@ it('durable', async () => {
   const store = inMemory();
   const made = await film(async (film) => {
     const order = flow('order')
-      .tap(
+      .also(
         'reserve',
         film.step('reserve', 400, () => 'reserved'),
       )
-      .tap(
+      .also(
         'charge',
         film.step('charge', 500, () => 'charged'),
       )
-      .tap(
+      .also(
         'ship',
         film.step('ship', 600, () => 'shipped'),
       );

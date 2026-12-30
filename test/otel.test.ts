@@ -11,7 +11,7 @@ import {
 import { afterEach, expect, it } from 'vitest';
 import { onOrderPlaced } from '../examples/orders/order.ts';
 import { InMemory, Refused } from '../examples/orders/services.ts';
-import { all, attempt, each, flow, retry } from '../src/index.ts';
+import { all, each, flow, retry, settle } from '../src/index.ts';
 import type { StepInfo } from '../src/index.ts';
 import { openTelemetry } from '../src/otel.ts';
 
@@ -45,7 +45,7 @@ it('nests spans like the steps, and what a step calls inside its span', async ()
     if (++calls === 1) throw new Error('try again');
   };
   const f = flow('f')
-    .tap(retry(load, { attempts: 2, delay: 5 }))
+    .also(retry(load, { attempts: 2, delay: 5 }))
     .pipe('both', all({ a: query, b: query }));
   await tracer.startActiveSpan('GET /', async (span) => {
     await f(undefined, { hooks: openTelemetry() });
@@ -110,9 +110,9 @@ it('keeps orders that run at the same time apart, with the same hooks', async ()
   ).toBe(1);
 });
 
-it('marks a step as failed when `attempt` handled its failure', async () => {
+it('marks a step as failed when `settle` handled its failure', async () => {
   const boom = () => Promise.reject(new Refused('no answer'));
-  const f = flow('f').tap('news', attempt(boom)).pipe('ads', attempt(boom));
+  const f = flow('f').also('news', settle(boom)).pipe('ads', settle(boom));
   await f(undefined, { hooks: openTelemetry() });
   expect(traces().lines).toEqual(['f', '  news (failed)', '  ads (failed)']);
   const news = exporter.getFinishedSpans().find(({ name }) => name === 'news');
@@ -120,11 +120,11 @@ it('marks a step as failed when `attempt` handled its failure', async () => {
 });
 
 it('can name spans differently, and leave steps out without breaking the nesting', async () => {
-  const f = flow('f').tap(
+  const f = flow('f').also(
     'outer',
-    flow('g').tap(
+    flow('g').also(
       'noise',
-      flow('h').tap('inner', () => {}),
+      flow('h').also('inner', () => {}),
     ),
   );
   const spanName = ({ name, path }: StepInfo) => `${path.length} ${name}`;
@@ -144,8 +144,8 @@ it('leaves sampling to OpenTelemetry, which can decide by step', async () => {
     new TracerProvider({ sampler, spanProcessors: [new SimpleSpanProcessor({ exporter })] }),
   );
   const f = flow('f')
-    .tap('noise', () => {})
-    .tap('charge', () => {});
+    .also('noise', () => {})
+    .also('charge', () => {});
   await f(undefined, { hooks: openTelemetry() });
   trace.disable();
   trace.setGlobalTracerProvider(provider);

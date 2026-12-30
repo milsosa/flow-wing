@@ -23,7 +23,7 @@ const tell = (result: string, { context }: RaceScope) => context.tell(result);
 const race = (name: string, run: (scope: RaceScope) => Promise<string>) =>
   flow<void, World>(name)
     .pipe('race', (_, scope) => run(scope))
-    .tap(tell)
+    .also(tell)
     .pipe('end', (result) => `${result}!`);
 
 const slow = flow<void, World>('slow').pipe('slow 1', step('slow 1', 3)).pipe('slow 2', step('slow 2', 3));
@@ -131,7 +131,7 @@ describe('durable', () => {
     };
     await start(['a', 'b', 'c']);
     const changed = flow('f')
-      .tap('x', () => 'x')
+      .also('x', () => 'x')
       .pipe('c', () => 'new c');
     // `c` got another input than before, which is a reason to stop. `a` and `b` being gone is not.
     await expect(durable(changed, store, { patience: 20 })('1', undefined, { context: {} })).rejects.toThrow(
@@ -139,14 +139,14 @@ describe('durable', () => {
     );
     await expect(
       durable(
-        flow('f').tap('a', () => 'a'),
+        flow('f').also('a', () => 'a'),
         store,
         { patience: 20 },
       )('1', undefined, { context: {} }),
     ).resolves.toBe(undefined);
     await expect(
       durable(
-        flow('f').tap('x', () => 'x'),
+        flow('f').also('x', () => 'x'),
         store,
         { patience: 20 },
       )('1', undefined, { context: {} }),

@@ -1,6 +1,6 @@
 // What happens to steps that nobody waits for any more, and to undos that fail. Most of these come from a review of version 3.
 import { describe, expect, it, vi } from 'vitest';
-import { all, attempt, flow, FlowError, retry, timeout, wrap } from '../src/index.ts';
+import { all, flow, FlowError, retry, settle, timeout, wrap } from '../src/index.ts';
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 const fail = (message: string) => () => Promise.reject(new Error(message));
@@ -14,7 +14,7 @@ const undoMessages = (error: FlowError) => error.undoErrors.map(({ message }) =>
 /** Charges, then does `next`. The refund always fails, so the money is still gone. */
 const pay = <Out>(next: () => Out) =>
   flow('pay')
-    .tap('charge', () => {}, { undo: fail('refund failed') })
+    .also('charge', () => {}, { undo: fail('refund failed') })
     .pipe('next', next);
 
 describe('a failed undo is always reported', () => {
@@ -39,9 +39,9 @@ describe('a failed undo is always reported', () => {
     expect(undoMessages(await failure(f(undefined, { signal: AbortSignal.timeout(20) })))).toEqual(['refund failed']);
   });
 
-  it('when an attempt() is thrown again, as in the README', async () => {
+  it('when an settle() is thrown again, as in the README', async () => {
     const f = flow('f')
-      .pipe(attempt(pay(fail('no courier'))))
+      .pipe(settle(pay(fail('no courier'))))
       .pipe('answer', (result) => {
         if (!result.ok) throw result.error;
       });
@@ -74,7 +74,7 @@ describe('thenables, such as Knex and Drizzle queries, are limited and cancelled
 describe('a step started with run() is undone, even if its parent did not wait for it', () => {
   it('the loser of a Promise.race', async () => {
     const log: string[] = [];
-    const slow = flow('slow').tap('hold', () => sleep(50).then(() => log.push('hold')), {
+    const slow = flow('slow').also('hold', () => sleep(50).then(() => log.push('hold')), {
       undo: () => log.push('release'),
     });
     const f = flow('f')

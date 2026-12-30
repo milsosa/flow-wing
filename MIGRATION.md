@@ -9,7 +9,7 @@ Version 3 is a rewrite and shares no API with v2.
 | `flow.series([a, b])`                             | `all({ a, b }, { concurrency: 1 })`       |
 | `(ctx, input) => ...`                             | `(input, { context }) => ...`             |
 | `.run(ctx)` giving `{ results, errors, context }` | `f(input, { context })` giving the result |
-| `abortOnError: false`                             | `attempt(step)`                           |
+| `abortOnError: false`                             | `settle(step)`                            |
 | `.asTask()`, `Task.create()`                      | not needed, flows and functions are steps |
 | callback tasks                                    | `util.promisify`                          |
 | `TaskError` (VError)                              | `FlowError`, with `path` and `cause`      |

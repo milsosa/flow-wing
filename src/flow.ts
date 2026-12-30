@@ -65,11 +65,11 @@ function build<In, Out, Context>(
 
   return Object.assign(run, {
     pipe: <Next>(...args: AddArgs<Out, Next, Context>) => add(args, (output) => output),
-    tap: <Ignored>(...args: AddArgs<Out, Ignored, Context>) => add(args, (_, input) => input),
+    also: <Ignored>(...args: AddArgs<Out, Ignored, Context>) => add(args, (_, input) => input),
   });
 }
 
-/** What `.pipe()` and `.tap()` accept: the name is optional. */
+/** What `.pipe()` and `.also()` accept: the name is optional. */
 type AddArgs<In, Out, Context> = Unnamed<In, Out, Context> | Named<In, Out, Context>;
 type Unnamed<In, Out, Context> = [step: Step<In, Out, Context>, options?: StepOptions<In, Awaited<Out>, Context>];
 type Named<In, Out, Context> = [name: string, ...Unnamed<In, Out, Context>];

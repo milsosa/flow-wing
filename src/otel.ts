@@ -17,7 +17,7 @@ export interface TelemetryOptions {
  *   child of its span.
  * - Metrics: `flow.step.duration`, a histogram in seconds. It also counts the calls, and the failures by `error.type`.
  *
- * A failure that `attempt` turned into a value counts as one too, with `flow.handled` set to `true`.
+ * A failure that `settle` turned into a value counts as one too, with `flow.handled` set to `true`.
  * Sampling is up to your OpenTelemetry setup. Inputs and outputs are not recorded, because they may be private.
  * @example await placeOrder(order, { hooks: openTelemetry() })
  */

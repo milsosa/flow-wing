@@ -11,7 +11,7 @@ export interface Logger {
 /**
  * Hooks that log a line when a step ends: how it ended, where it sits, and how long it took.
  * A failure is one `error` line, from the step that failed. The steps around it are `info` lines, and so is a failure that
- * `attempt` turned into a value.
+ * `settle` turned into a value.
  * Inputs and outputs are not logged, because they may be private.
  * @example await placeOrder(order, { hooks: logTo(console) })
  */

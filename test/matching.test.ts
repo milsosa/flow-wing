@@ -1,6 +1,6 @@
 import { match, P } from 'ts-pattern';
 import { describe, expect, expectTypeOf, it } from 'vitest';
-import { attempt, flow, FlowError } from '../src/index.ts';
+import { flow, FlowError, settle } from '../src/index.ts';
 import type { Flow } from '../src/index.ts';
 
 type Payment =
@@ -58,9 +58,9 @@ describe('ts-pattern with run()', () => {
     expect((error as FlowError).path).toEqual(['pay', 'route']);
   });
 
-  it('matches on failures through attempt()', async () => {
+  it('matches on failures through settle()', async () => {
     const safePay = flow<Payment, Context>('safePay')
-      .pipe(attempt(pay))
+      .pipe(settle(pay))
       .pipe((result) =>
         match(result)
           .with({ ok: true }, () => 'paid')

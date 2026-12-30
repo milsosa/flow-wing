@@ -10,7 +10,7 @@ const safely = <In, Out, Context>(step: Step<In, Out, Context>) =>
   retry(timeout(step, 1000), {
     attempts: 3,
     delay: (failures) => Math.random() * 100 * 2 ** failures,
-    when: ({ cause }) => !(cause instanceof Refused), // "card declined" won't change by asking again
+    shouldRetry: ({ cause }) => !(cause instanceof Refused), // "card declined" won't change by asking again
   });
 
 type OrderScope = Scope<Services>;
@@ -26,9 +26,9 @@ const releaseStock = ({ id }: Order, { context }: OrderScope) => context.stock.r
 
 /** `startOrder` is refused if an earlier run began to cancel this order. */
 const place = flow<Order, Services>('place')
-  .tap(safely(startOrder))
-  .tap(safely(reserveStock))
-  .tap(safely(chargeCard))
+  .also(safely(startOrder))
+  .also(safely(reserveStock))
+  .also(safely(chargeCard))
   .pipe(safely(shipParcel));
 
 /**
@@ -36,10 +36,10 @@ const place = flow<Order, Services>('place')
  * still on its way. The rest undoes the newest step first, and stops where it fails: no refund for a parcel that was sent.
  */
 const cancel = flow<Order, Services>('cancel')
-  .tap(safely(cancelOrder))
-  .tap(safely(cancelParcel))
-  .tap(safely(refundCard))
-  .tap(safely(releaseStock));
+  .also(safely(cancelOrder))
+  .also(safely(cancelParcel))
+  .also(safely(refundCard))
+  .also(safely(releaseStock));
 
 /**
  * One undo for all the steps, instead of one beside each step. Undos beside the steps only cover this run, but an
@@ -81,5 +81,5 @@ type Worker = Services & { readonly worker: string };
 export const onOrderPlaced = flow<Order, Worker>('onOrderPlaced')
   .pipe(safely(claim))
   .pipe('decide', ({ order, saved }, scope) => saved ?? decide(order, scope))
-  .tap(safely(save))
-  .tap(safely(publish));
+  .also(safely(save))
+  .also(safely(publish));

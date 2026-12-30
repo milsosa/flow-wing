@@ -6,7 +6,7 @@ import type { Store } from '../../examples/durable/durable.ts';
 import { inMemory, sqlite } from '../../examples/durable/stores.ts';
 import { bookTrip } from '../../examples/durable/trip.ts';
 import type { Agency } from '../../examples/durable/trip.ts';
-import { attempt, flow } from '../../src/index.ts';
+import { flow, settle } from '../../src/index.ts';
 
 const trip = { id: '7', city: 'Lisbon' };
 const refusals = ['none', 'book flight', 'book hotel', 'charge', 'send tickets'] as const;
@@ -112,9 +112,9 @@ describe('durable', () => {
       const calls: string[] = [];
       const step = (name: string) => () => void calls.push(name);
       const steps = flow('trip')
-        .tap('a', step('a'), { undo: step('undo a') })
-        .tap('b', step('b'), { undo: step('undo b') })
-        .tap('c', attempt(step('c')))
+        .also('a', step('a'), { undo: step('undo a') })
+        .also('b', step('b'), { undo: step('undo b') })
+        .also('c', settle(step('c')))
         .pipe('d', () => 'end');
       const store = inMemory();
 
@@ -148,7 +148,7 @@ describe('durable', () => {
     const store = inMemory();
     const steps = flow('steps').pipe(
       'try',
-      attempt(() => Promise.reject(new RangeError('too far'))),
+      settle(() => Promise.reject(new RangeError('too far'))),
     );
     for (let i = 0; i < 2; i++) {
       const result = await durable(steps, store)('1', undefined, { context: {} });

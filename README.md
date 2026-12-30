@@ -1,26 +1,26 @@
 # Flow-wing [![Build Status](https://github.com/milsosa/flow-wing/actions/workflows/ci.yml/badge.svg)](https://github.com/milsosa/flow-wing/actions/workflows/ci.yml)
 
-> Small, typed, pipeable flows on top of async/await
+> Composable async flows that are resilient, undoable, cancellable and traceable
 
 A web shop holds a flight and a hotel while the customer waits. A slow airline must not keep them waiting, and nothing may
 stay held if the hotel is full or the customer closes the page:
 
 ```ts
-import { all, attempt, each, flow, retry, timeout } from 'flow-wing';
+import { all, each, flow, retry, settle, timeout } from 'flow-wing';
 
 const findFlight = flow<string>('findFlight')
   .pipe(listAirlines)
-  .pipe(each(attempt(timeout(askAirline, 200)))) // too slow? leave it out
+  .pipe(each(settle(timeout(askAirline, 200)))) // too slow? leave it out
   .pipe('cheapest', pickCheapest);
 
 const findHotel = retry(timeout(askHotels, 200), { attempts: 2 });
 
-const holdOffer = flow<Offer>('holdOffer').tap(hold, { undo: release });
+const holdOffer = flow<Offer>('holdOffer').also(hold, { undo: release });
 
 const holdTrip = flow<string>('holdTrip')
   .pipe('find', all({ flight: findFlight, hotel: findHotel }))
   .pipe('choose', ({ flight, hotel }) => [flight, hotel])
-  .tap('hold', each(holdOffer)); // one can't be held? release the other
+  .also('hold', each(holdOffer)); // one can't be held? release the other
 
 const offers = await holdTrip('Lisbon', { signal }); // aborted when the customer leaves
 ```
@@ -34,17 +34,28 @@ Run it with a real web server: [examples/hold-trip.ts](examples/hold-trip.ts).
 A **step** is any function, such as `askHotels`. A **flow** is an async function made of steps, so a flow can be a step of
 another flow. That is the whole model. There are no dependencies.
 
-What you get over plain `await`:
+What you get:
 
-- **Errors that say where.** `holdTrip > hold > [1] > hold: the hotel is full`, with the original error as `cause`.
-- **Cancelling that works.** A cancelled flow rejects at once, one `AbortSignal` goes to every step, and a failure in
-  `all` or `each` aborts the siblings.
-- **Rollback.** Say how to undo a step, and the flow does it when a later one fails.
-- **Hooks** that are told when every step starts and ends, for logs, metrics and tracing.
-- **A shared context** without threading it through every call.
-- **Types that follow the data** from step to step, including through `all` and pattern matching.
+- **Composable.** Everything is a step: a function, a retry, a whole flow. So anything fits inside anything:
+  `each(settle(retry(timeout(sendInvite, 2000), { attempts: 3 })))`
+- **Resilient.** Try again only when it's worth it, limit the time, or turn a failure into a value and carry on:
+  `retry(callBank, { attempts: 3, shouldRetry: ({ cause }) => cause instanceof BankTimeout })`
+- **Undoable.** Say how to undo a step right beside it. If a later step fails, the undos run, newest first:
+  `.also(chargeCard, { undo: refundCard })`
+- **Cancellable.** One signal reaches every step, so nothing new starts, and the undos run:
+  `placeOrder(order, { signal })`
+- **Traceable.** Every step has a name, and errors, logs, traces and metrics all use it. Start with your console, and swap in
+  `openTelemetry()` for production: `placeOrder(order, { hooks: logTo(console) })`
+- **Typed.** Each step knows what the one before it returned: after `.pipe(all({ user: loadUser, plan: loadPlan }))`, the next
+  step gets `{ user, plan }`.
 
-If you don't need those, `await` is simpler.
+They also work together, which is the hard part to write by hand: a retry stops when the customer leaves, and a charge that
+timed out is still refunded.
+
+An error names the step that failed, `holdTrip > hold > [1] > hold: the hotel is full`, even where a stack trace gets cut off.
+The original error, with its stack, is in `cause`.
+
+For two or three simple steps, plain `await` is enough.
 
 ![Nine ways to use flow-wing: compose, do different things at once, do one thing to every item, branch, retry, handle errors, limit the time, watch every step, and roll back](docs/patterns.svg)
 
@@ -83,15 +94,15 @@ A step is called as `step(input, scope)`. `scope` has:
 Steps are labelled by function name. Minifiers change those, so pass a name, `.pipe('create user', fn)`,
 when the label matters.
 
-### `.tap()`: run a step, ignore its output
+### `.also()`: run a step, ignore its output
 
-Some steps are there for what they do, not for what they return: reserve stock, charge a card, send an email. `.tap(step)` runs
+Some steps are there for what they do, not for what they return: reserve stock, charge a card, send an email. `.also(step)` runs
 one, and then hands the **same input** to the next step:
 
 ```ts
 const placeOrder = flow<Order>('placeOrder')
-  .tap(reserveStock) // gets the order
-  .tap(chargeCard) // gets the order too, not what reserveStock returned
+  .also(reserveStock) // gets the order
+  .also(chargeCard) // gets the order too, not what reserveStock returned
   .pipe(shipParcel) // also gets the order, and returns a tracking code
   .pipe(sendTracking); // gets the tracking code
 ```
@@ -105,14 +116,14 @@ With only `.pipe()`, every step would have to return the order just to pass it o
 })
 ```
 
-|                    | `.pipe(step)`             | `.tap(step)`                |
+|                    | `.pipe(step)`             | `.also(step)`               |
 | ------------------ | ------------------------- | --------------------------- |
 | The step gets      | the value so far          | the value so far            |
 | The next step gets | what this one returned    | the same value this one got |
 | Use it to          | turn a value into another | make something happen       |
 
 Everything else is the same. The flow waits for the step, and if it fails, the flow fails. It takes a name and an `undo`, and
-hooks still see what it returned. If a failure shouldn't stop the flow, use `.tap(attempt(sendEmail))`.
+hooks still see what it returned. If a failure shouldn't stop the flow, use `.also(settle(sendEmail))`.
 
 It passes on the same object, not a copy, so a step that changes its input changes it for the next steps too.
 
@@ -131,10 +142,10 @@ The first failure rejects the flow straight away and aborts the others.
 
 ## Failures
 
-A flow rejects with a `FlowError`, which has `path` and `cause`. To carry on instead, wrap a step in `attempt`:
+A flow rejects with a `FlowError`, which has `path` and `cause`. To carry on instead, wrap a step in `settle`:
 
 ```ts
-each(attempt(sendInvite)); // gives { ok: true, value } or { ok: false, error } for each item
+each(settle(sendInvite)); // gives { ok: true, value } or { ok: false, error } for each item
 ```
 
 ## Retrying
@@ -145,11 +156,11 @@ import { isMatching, P } from 'ts-pattern';
 retry(callBank, {
   attempts: 3, // counting the first
   delay: (failures) => failures * 200, // or a number, in milliseconds
-  when: isMatching({ cause: P.instanceOf(BankTimeout) }), // or any function of the FlowError
+  shouldRetry: isMatching({ cause: P.instanceOf(BankTimeout) }), // or any function of the FlowError
 });
 ```
 
-`when` decides whether a failure is worth another try, so a declined card can fail at once while a timeout gets three
+`shouldRetry` decides whether a failure is worth another try, so a declined card can fail at once while a timeout gets three
 chances. Without it, every failure is retried. `retry` takes a whole flow too, and then runs it from its start. It gives up if an undo of the flow failed, because another try could charge the card twice.
 
 ## Cancelling
@@ -242,7 +253,7 @@ await placeOrder(order, { hooks: log });
   those. If that's too strict for your logger, catch its errors in the hook.
 - `runInside(step, call)` is for tools that keep track of what is running, such as tracing with `AsyncLocalStorage`. Most hooks
   don't need it.
-- `retry`, `timeout` and `attempt` aren't steps of their own, so a step that needed three tries is reported once. To log each
+- `retry`, `timeout` and `settle` aren't steps of their own, so a step that needed three tries is reported once. To log each
   failed try, do it in `when`.
 
 ### Different hooks for different steps
@@ -286,7 +297,7 @@ This measures every step the way you would measure an API endpoint:
 
 - **Metrics:** `flow.step.duration` records how long each step takes, in seconds. The same metric counts the calls, and the
   failures by `error.type`, so you can chart the rate, the errors and the 95th percentile of any step, and set alerts on them.
-  A failure that `attempt` turned into a value counts too, with `flow.handled` set, so that alerts can leave it out.
+  A failure that `settle` turned into a value counts too, with `flow.handled` set, so that alerts can leave it out.
 - **Traces:** every step becomes a span, nested like the steps are.
 
 To name spans your way, pass `openTelemetry({ spanName: ({ path }) => path.join('.') })`.
@@ -324,7 +335,7 @@ Failures can be matched too:
 
 ```ts
 flow<Payment>('checkout')
-  .pipe(attempt(pay))
+  .pipe(settle(pay))
   .pipe((result) =>
     match(result)
       .with({ ok: true, value: P.select() }, (message) => message)
@@ -347,7 +358,7 @@ Promise.all([run(loadUser, id), run(loadPosts, id)]); // if one fails, the other
 
 ## All of it together
 
-Every piece takes a step and gives back a step, so they combine freely: `each(attempt(retry(loadUser, { attempts: 3 })))`
+Every piece takes a step and gives back a step, so they combine freely: `each(settle(retry(loadUser, { attempts: 3 })))`
 loads many users, tries each up to three times, and reports the ones that still fail.
 
 This is [examples/checkout.ts](examples/checkout.ts), which uses most of them:
@@ -368,7 +379,7 @@ They keep flow-wing small: caching, rate limits and circuit breakers belong in y
 
 ### `wrap` changes one step
 
-`attempt`, `retry` and `timeout` are made with `wrap`, so yours can do what they do:
+`settle`, `retry` and `timeout` are made with `wrap`, so yours can do what they do:
 
 ```ts
 import { wrap, type Step } from 'flow-wing';

@@ -7,11 +7,11 @@ import { wrap } from './wrap.ts';
 
 /**
  * Runs a step again when it fails. Gives up with the last error, or when an undo failed. Cancelling the run stops it.
- * @example retry(callBank, { attempts: 3, delay: 200, when: ({ cause }) => cause instanceof BankTimeout })
+ * @example retry(callBank, { attempts: 3, delay: 200, shouldRetry: ({ cause }) => cause instanceof BankTimeout })
  */
 export function retry<In, Out, Context>(
   step: Step<In, Out, Context>,
-  { attempts, delay = 0, when = () => true }: RetryOptions,
+  { attempts, delay = 0, shouldRetry = () => true }: RetryOptions,
 ): Step<In, Promise<Awaited<Out>>, Context> {
   assertPositiveInteger('attempts', attempts);
 
@@ -23,7 +23,7 @@ export function retry<In, Out, Context>(
         const error = toFlowError(cause, scope.path);
         // After a failed undo, another try could do the same work twice.
         if (scope.signal.aborted || failures === attempts || error.undoErrors.length > 0) throw error;
-        if (!when(error)) throw error;
+        if (!shouldRetry(error)) throw error;
       }
       await sleep(typeof delay === 'number' ? delay : delay(failures), scope.signal);
     }

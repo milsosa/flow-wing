@@ -74,7 +74,7 @@
 <text x="927.0" y="438.0" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#1f2937" text-anchor="middle" xml:space="preserve">output</text>
 <rect x="20" y="556" width="470" height="252" rx="10" fill="#fff" stroke="#cbd5e1" stroke-width="1"/>
 <text x="40" y="586" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="17" font-weight="600" fill="#1f2937" text-anchor="start" xml:space="preserve">Retry on a condition</text>
-<text x="40" y="609" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="400" fill="#64748b" text-anchor="start" xml:space="preserve">retry(step, { attempts, when })</text>
+<text x="40" y="609" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="400" fill="#64748b" text-anchor="start" xml:space="preserve">retry(step, { attempts, shouldRetry })</text>
 <rect x="40" y="648" width="66" height="34" rx="17.0" fill="#f1f5f9" stroke="#64748b" stroke-width="1.5"/>
 <text x="73.0" y="670.0" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#1f2937" text-anchor="middle" xml:space="preserve">input</text>
 <path d="M106 665H148" fill="none" stroke="#1f2937" stroke-width="1.6" marker-end="url(#a)"/>
@@ -87,7 +87,7 @@
 <path d="M205 682V746H236" fill="none" stroke="#b91c1c" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#r)"/>
 <text x="212" y="716" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="12" font-weight="400" fill="#b91c1c" text-anchor="start" xml:space="preserve">fails</text>
 <polygon points="238.0,746 306,713.0 374.0,746 306,779.0" fill="#fef3c7" stroke="#b45309" stroke-width="1.5"/>
-<text x="306" y="751" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#1f2937" text-anchor="middle" xml:space="preserve">when(error)?</text>
+<text x="306" y="751" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#1f2937" text-anchor="middle" xml:space="preserve">shouldRetry?</text>
 <path d="M306 779V792H170V684" fill="none" stroke="#1f2937" stroke-width="1.6" marker-end="url(#a)"/>
 <text x="162" y="736" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="12" font-weight="400" fill="#1f2937" text-anchor="end" xml:space="preserve">yes, and</text>
 <text x="162" y="751" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="12" font-weight="400" fill="#1f2937" text-anchor="end" xml:space="preserve">attempts left</text>
@@ -97,7 +97,7 @@
 <text x="439.0" y="751.0" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#b91c1c" text-anchor="middle" xml:space="preserve">FlowError</text>
 <rect x="510" y="556" width="470" height="252" rx="10" fill="#fff" stroke="#cbd5e1" stroke-width="1"/>
 <text x="530" y="586" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="17" font-weight="600" fill="#1f2937" text-anchor="start" xml:space="preserve">Handle errors</text>
-<text x="530" y="609" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="400" fill="#64748b" text-anchor="start" xml:space="preserve">attempt(step)</text>
+<text x="530" y="609" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" font-weight="400" fill="#64748b" text-anchor="start" xml:space="preserve">settle(step)</text>
 <rect x="534" y="684" width="66" height="34" rx="17.0" fill="#f1f5f9" stroke="#64748b" stroke-width="1.5"/>
 <text x="567.0" y="706.0" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#1f2937" text-anchor="middle" xml:space="preserve">input</text>
 <path d="M600 701H632" fill="none" stroke="#1f2937" stroke-width="1.6" marker-end="url(#a)"/>

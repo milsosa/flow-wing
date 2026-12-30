@@ -1,5 +1,5 @@
 import { describe, expect, expectTypeOf, it, vi } from 'vitest';
-import { all, attempt, each, flow, FlowError, retry, timeout, wrap } from '../src/index.ts';
+import { all, each, flow, FlowError, retry, settle, timeout, wrap } from '../src/index.ts';
 import type { Engine, Flow, Hooks, Step, StepInfo } from '../src/index.ts';
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -192,9 +192,9 @@ describe('each', () => {
   });
 });
 
-describe('attempt', () => {
+describe('settle', () => {
   it('turns failures into values', async () => {
-    const f = flow<number[]>('f').pipe(each(attempt((n) => (n === 2 ? boom() : n))));
+    const f = flow<number[]>('f').pipe(each(settle((n) => (n === 2 ? boom() : n))));
     const [one, two] = await f([1, 2]);
     expect(one).toEqual({ ok: true, value: 1 });
     expect(two).toMatchObject({ ok: false, error: { path: ['f', 'each', '[1]'] } });
@@ -204,7 +204,7 @@ describe('attempt', () => {
     const controller = new AbortController();
     const after = vi.fn();
     const f = flow()
-      .pipe(attempt(() => controller.abort(new Error('stop')) ?? boom()))
+      .pipe(settle(() => controller.abort(new Error('stop')) ?? boom()))
       .pipe(after);
     expect((await failure(f(undefined, { signal: controller.signal }))).cause).toMatchObject({ message: 'stop' });
     expect(after).not.toHaveBeenCalled();
@@ -237,7 +237,7 @@ describe('retry', () => {
 
   it('only retries failures that pass `when`', async () => {
     const step = failing(new TypeError('try again'), new Error('final'));
-    const f = flow<string>().pipe(retry(step, { attempts: 5, when: ({ cause }) => cause instanceof TypeError }));
+    const f = flow<string>().pipe(retry(step, { attempts: 5, shouldRetry: ({ cause }) => cause instanceof TypeError }));
     expect((await failure(f('in'))).cause).toMatchObject({ message: 'final' });
     expect(step).toHaveBeenCalledTimes(2);
   });
@@ -288,7 +288,7 @@ describe('cancelling', () => {
       .pipe('second', () => sleep(10_000));
     const f = flow('f').pipe('route', async (_, { run }) => {
       await sleep(1);
-      await run(all({ a: retry(attempt(timeout(deaf, 9_000)), { attempts: 2 }) }), undefined);
+      await run(all({ a: retry(settle(timeout(deaf, 9_000)), { attempts: 2 }) }), undefined);
     });
     const error = await failure(f(undefined, { signal: AbortSignal.timeout(30) }));
     expect(error.path).toEqual(['f', 'route', 'all', 'a', 'second']);
@@ -415,8 +415,8 @@ describe('hooks', () => {
       onEnd: ({ name }) => seen.push(`end ${name}`),
     };
     await flow('f')
-      .tap('a', () => {})
-      .tap('b', () => {})(undefined, { hooks });
+      .also('a', () => {})
+      .also('b', () => {})(undefined, { hooks });
     expect(seen).toEqual(['start b', 'end b']);
   });
 
@@ -440,7 +440,7 @@ it('hands a query builder to the first step without running the query', async ()
   const run = vi.fn((resolve: (rows: string[]) => void) => resolve(['ana']));
   const query = { limit: vi.fn(() => query), then: run };
   const f = flow<typeof query>()
-    .tap(() => {})
+    .also(() => {})
     .pipe((given) => {
       expect(run).not.toHaveBeenCalled();
       return given.limit();
@@ -449,12 +449,12 @@ it('hands a query builder to the first step without running the query', async ()
   expect(run).toHaveBeenCalledOnce();
 });
 
-describe('tap', () => {
+describe('also', () => {
   it('runs a step and passes its input on', async () => {
     const seen: unknown[] = [];
     const f = flow<number>('f')
-      .tap('log', async (n) => seen.push(n))
-      .tap((n) => seen.push(n))
+      .also('log', async (n) => seen.push(n))
+      .also((n) => seen.push(n))
       .pipe((n) => n + 1);
     expect(await f(1)).toBe(2);
     expect(seen).toEqual([1, 1]);
@@ -463,8 +463,8 @@ describe('tap', () => {
   it('fails and undoes like any other step', async () => {
     const undo = vi.fn();
     const f = flow<number>('f')
-      .tap('a', () => 'output', { undo: (input, { output }) => undo(input, output) })
-      .tap('b', boom);
+      .also('a', () => 'output', { undo: (input, { output }) => undo(input, output) })
+      .also('b', boom);
     expect((await failure(f(1))).message).toBe('f > b: boom');
     expect(undo).toHaveBeenCalledWith(1, 'output');
   });
@@ -546,7 +546,7 @@ describe('undo', () => {
     expect(log).toEqual(['reserve', 'charge', 'cancel order']);
   });
 
-  it('undoes each failed attempt of a retried flow', async () => {
+  it('undoes each failed try of a retried flow', async () => {
     const { log, order } = setup();
     let calls = 0;
     const f = order.pipe('ship', (n) => (++calls === 1 ? boom() : n));
@@ -637,7 +637,7 @@ describe('wrap', () => {
   it('waits for the step inside to undo its work before it rejects', async () => {
     const log: string[] = [];
     const inner = flow('inner')
-      .tap('a', () => void log.push('a'), { undo: () => sleep(5).then(() => log.push('undo a')) })
+      .also('a', () => void log.push('a'), { undo: () => sleep(5).then(() => log.push('undo a')) })
       .pipe('slow', () => sleep(10_000));
     await failure(flow().pipe(wrap(inner, (_, __, call) => call()))(undefined, { signal: AbortSignal.timeout(5) }));
     expect(log).toEqual(['a', 'undo a']);
@@ -654,7 +654,7 @@ describe('engine', () => {
       },
     };
     const f = flow('f')
-      .tap('a', () => 1, { undo: () => {} })
+      .also('a', () => 1, { undo: () => {} })
       .pipe('both', all({ b: () => 2, c: boom }));
     await failure(f(undefined, { engine }));
     expect(seen).toEqual([
