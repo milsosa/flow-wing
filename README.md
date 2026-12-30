@@ -294,6 +294,12 @@ Promise.all([run(loadUser, id), run(loadPosts, id)]); // if one fails, the other
 Every piece takes a step and gives back a step, so they combine freely: `each(settle(retry(loadUser, { attempts: 3 })))`
 loads many users, tries each up to three times, and reports the ones that still fail.
 
+This is [examples/checkout.ts](examples/checkout.ts), which uses most of them:
+
+![The checkout example: check the stock and add up at once, branch on the payment, and turn every failure into an answer for the customer](docs/checkout.svg)
+
+More examples are in [examples](examples/README.md).
+
 ## Extending it
 
 There are three ways to add something from outside, and each has one job:

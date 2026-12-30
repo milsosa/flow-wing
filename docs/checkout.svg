@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-20 -16 680 502" width="680" height="502" role="img" aria-label="The checkout: check the stock and add up at once, choose a step by payment, and turn success or failure into an answer" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif"><rect class="card" x="-20" y="-16" width="680" height="502" rx="12" fill="#fff"/>
+<text x="320" y="16" fill="#374151" font-size="14" text-anchor="middle">order</text>
+<path d="M320 24V86m-4 -5l4 5l4 -5" stroke="#9ca3af" stroke-width="1.5" fill="none" />
+<rect x="1" y="44" width="638" height="312" rx="10" fill="none" stroke="#1d4ed8" stroke-width="1.5"/>
+<text x="16" y="66" fill="#1d4ed8" font-size="14" text-anchor="start" font-weight="600">settle</text>
+<text x="76" y="66" fill="#6b7280" font-size="12" text-anchor="start">a failure in here becomes a value</text>
+<path d="M220 106V88H420V106" stroke="#9ca3af" stroke-width="1.5" fill="none" />
+<text x="220" y="122" fill="#374151" font-size="14" text-anchor="middle">checkStock</text>
+<text x="220" y="138" fill="#6b7280" font-size="11" text-anchor="middle">every item</text>
+<text x="420" y="122" fill="#374151" font-size="14" text-anchor="middle">addUp</text>
+<text x="320" y="122" fill="#6b7280" font-size="11" text-anchor="middle">at once</text>
+<path d="M220 146V160H420V130" stroke="#9ca3af" stroke-width="1.5" fill="none" />
+<path d="M320 160V180m-4 -5l4 5l4 -5" stroke="#9ca3af" stroke-width="1.5" fill="none" />
+<text x="320" y="198" fill="#374151" font-size="14" text-anchor="middle" font-weight="600">which payment?</text>
+<path d="M320 206V218" stroke="#9ca3af" stroke-width="1.5" fill="none" />
+<path d="M90 218H560" stroke="#9ca3af" stroke-width="1.5" fill="none" />
+<path d="M90 218V262m-4 -5l4 5l4 -5" stroke="#9ca3af" stroke-width="1.5" fill="none" />
+<text x="90" y="242" fill="#6b7280" font-size="12" text-anchor="middle" stroke="#fff" stroke-width="8" paint-order="stroke">card</text>
+<text x="90" y="280" fill="#374151" font-size="14" text-anchor="middle">callBank</text>
+<path d="M250 218V262m-4 -5l4 5l4 -5" stroke="#9ca3af" stroke-width="1.5" fill="none" />
+<text x="250" y="242" fill="#6b7280" font-size="12" text-anchor="middle" stroke="#fff" stroke-width="8" paint-order="stroke">transfer over 1000</text>
+<text x="250" y="280" fill="#374151" font-size="14" text-anchor="middle">review</text>
+<path d="M410 218V262m-4 -5l4 5l4 -5" stroke="#9ca3af" stroke-width="1.5" fill="none" />
+<text x="410" y="242" fill="#6b7280" font-size="12" text-anchor="middle" stroke="#fff" stroke-width="8" paint-order="stroke">transfer</text>
+<text x="410" y="280" fill="#374151" font-size="14" text-anchor="middle">debit</text>
+<path d="M560 218V262m-4 -5l4 5l4 -5" stroke="#9ca3af" stroke-width="1.5" fill="none" />
+<text x="560" y="242" fill="#6b7280" font-size="12" text-anchor="middle" stroke="#fff" stroke-width="8" paint-order="stroke">voucher</text>
+<text x="560" y="280" fill="#374151" font-size="14" text-anchor="middle">use code</text>
+<text x="90" y="296" fill="#6b7280" font-size="11" text-anchor="middle">up to 3 tries, 0.5 s each</text>
+<path d="M90 304V320" stroke="#9ca3af" stroke-width="1.5" fill="none" />
+<path d="M250 290V320" stroke="#9ca3af" stroke-width="1.5" fill="none" />
+<path d="M410 290V320" stroke="#9ca3af" stroke-width="1.5" fill="none" />
+<path d="M560 290V320" stroke="#9ca3af" stroke-width="1.5" fill="none" />
+<path d="M90 320H560" stroke="#9ca3af" stroke-width="1.5" fill="none" />
+<path d="M90 320V426m-4 -5l4 5l4 -5" stroke="#1d4ed8" stroke-width="1.5" fill="none" />
+<circle cx="90" cy="356" r="6" fill="#1d4ed8"/>
+<text x="104" y="376" fill="#1d4ed8" font-size="12" text-anchor="start">ok</text>
+<path d="M385 356V384" stroke="#dc2626" stroke-width="1.5" fill="none" />
+<path d="M245 384H545" stroke="#dc2626" stroke-width="1.5" fill="none" />
+<path d="M380 351l10 10m0 -10l-10 10" stroke="#dc2626" stroke-width="1.5" fill="none" style="stroke-width:2"/>
+<text x="399" y="376" fill="#dc2626" font-size="12" text-anchor="start">failed, anywhere inside</text>
+<path d="M245 384V426m-4 -5l4 5l4 -5" stroke="#dc2626" stroke-width="1.5" fill="none" />
+<text x="245" y="408" fill="#6b7280" font-size="12" text-anchor="middle" stroke="#fff" stroke-width="8" paint-order="stroke">card declined</text>
+<text x="245" y="446" fill="#374151" font-size="14" text-anchor="middle">try another card</text>
+<path d="M385 384V426m-4 -5l4 5l4 -5" stroke="#dc2626" stroke-width="1.5" fill="none" />
+<text x="385" y="408" fill="#6b7280" font-size="12" text-anchor="middle" stroke="#fff" stroke-width="8" paint-order="stroke">item sold out</text>
+<text x="385" y="446" fill="#374151" font-size="14" text-anchor="middle">it is sold out</text>
+<path d="M545 384V426m-4 -5l4 5l4 -5" stroke="#dc2626" stroke-width="1.5" fill="none" />
+<text x="545" y="408" fill="#6b7280" font-size="12" text-anchor="middle" stroke="#fff" stroke-width="8" paint-order="stroke">any other error</text>
+<text x="545" y="446" fill="#374151" font-size="14" text-anchor="middle">something went wrong</text>
+<text x="90" y="446" fill="#374151" font-size="14" text-anchor="middle">the receipt</text>
+<text x="545" y="463" fill="#6b7280" font-size="11" text-anchor="middle">where it failed goes to our log</text>
+</svg>
