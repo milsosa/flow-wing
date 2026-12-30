@@ -195,7 +195,7 @@ await placeOrder(order, { hooks: log });
 const hooks = [
   logTo(console), // every step
   { when: ({ name }) => name === 'chargeCard', onEnd: alertOnDecline }, // one step
-  { ...metrics, when: ({ path }) => path.length <= 2 }, // hooks of your own, for the flow and its own steps, nothing deeper
+  { ...openTelemetry(), when: ({ path }) => path.length <= 2 }, // the flow and its own steps, nothing deeper
 ];
 ```
 
@@ -210,8 +210,36 @@ const chargeCard = async (order: Order, { context }: Scope<Services>) => {
   context.log.info({ orderId: order.id, bankCode: answer.code }, 'charged');
 };
 
-await placeOrder(order, { context, hooks: [logTo(console), metrics] }); // one hook, or several
+await placeOrder(order, { context, hooks: [logTo(console), openTelemetry()] }); // one hook, or several
 ```
+
+### OpenTelemetry
+
+If your app already uses [OpenTelemetry](https://opentelemetry.io/docs/languages/js/getting-started/nodejs/), pass the
+hooks from `flow-wing/otel`. They need `@opentelemetry/api`, which such an app has:
+
+```ts
+import { openTelemetry } from 'flow-wing/otel';
+
+await placeOrder(order, { hooks: openTelemetry() });
+```
+
+This measures every step the way you would measure an API endpoint:
+
+- **Metrics:** `flow.step.duration` records how long each step takes, in seconds. The same metric counts the calls, and the
+  failures by `error.type`, so you can chart the rate, the errors and the 95th percentile of any step, and set alerts on them.
+  A failure that `settle` turned into a value counts too, with `flow.handled` set, so that alerts can leave it out.
+- **Traces:** every step becomes a span, nested like the steps are.
+
+To name spans your way, pass `openTelemetry({ spanName: ({ path }) => path.join('.') })`.
+
+Sampling is up to your OpenTelemetry setup. A sampler can decide by step, because it gets the step's path as `flow.step`. To
+keep every trace that has a failure, use tail sampling in the collector, because a failure is only known at the end. The
+metrics count every call, sampled or not.
+
+What a step calls, such as an instrumented `fetch` or database client, shows up inside its span. A failed step has the
+error's message. Inputs and outputs are left out, because they may be private. From there the data goes wherever your app
+sends it, such as Prometheus, Grafana, Honeycomb or Datadog.
 
 ## Choosing a branch
 
@@ -272,7 +300,7 @@ const cached = <Out>(step: Step<string, Out>, cache: Map<string, Awaited<Out>>) 
     return cache.get(key)!;
   });
 
-flow<string>().pipe(cached(loadUser, users)); // still called "loadUser" in errors and logs
+flow<string>().pipe(cached(loadUser, users)); // still called "loadUser" in errors, logs and traces
 ```
 
 `call()` runs the step with its input. Cancelling, undoing and nested steps keep working through it.
