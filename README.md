@@ -351,23 +351,9 @@ is a prototype that saves every answer, with adapters for memory and SQLite. It 
 
 ![The process dies while shipping. A new one finds the saved answers, and only ships](docs/motion/durable.svg)
 
-## Coming from v2
-
-Version 3 is a rewrite and shares no API with v2.
-
-| v2                                                | v3                                        |
-| ------------------------------------------------- | ----------------------------------------- |
-| `flow.waterfall([a, b])`                          | `flow().pipe(a).pipe(b)`                  |
-| `flow.parallel({ a, b }, { concurrency })`        | `all({ a, b }, { concurrency })`          |
-| `flow.series([a, b])`                             | `all({ a, b }, { concurrency: 1 })`       |
-| `(ctx, input) => ...`                             | `(input, { context }) => ...`             |
-| `.run(ctx)` giving `{ results, errors, context }` | `f(input, { context })` giving the result |
-| `abortOnError: false`                             | `attempt(step)`                           |
-| `.asTask()`, `Task.create()`                      | not needed, flows and functions are steps |
-| callback tasks                                    | `util.promisify`                          |
-| `TaskError` (VError)                              | `FlowError`, with `path` and `cause`      |
-
 ## Development
 
 `npm test`, `npm run typecheck` and `npm run lint` check the source. `npm run test:package` builds the package, installs it
 into an empty project and uses it from there.
+
+Version 3 is a rewrite. If you used version 2, see [MIGRATION.md](MIGRATION.md).
