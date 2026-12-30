@@ -40,16 +40,8 @@ It needs Node 22.12 or later.
 
 ## Flows
 
-`flow<Input, Context>(name)` starts an empty flow, and `.pipe(step)` adds a step. Each step receives the previous output.
-`.do(step)` adds a step whose output doesn't matter: the next step gets the same input. Both return a new flow and leave the
-old one alone, so you can branch from a common start.
-
-```ts
-const placeOrder = flow<Order>('placeOrder')
-  .do(reserveStock) // each of these gets the order
-  .do(chargeCard)
-  .pipe(ship); // the output of the flow
-```
+`flow<Input, Context>(name)` starts an empty flow, and `.pipe(step)` adds a step that gets the previous output. It returns a
+new flow and leaves the old one alone, so you can branch from a common start.
 
 ![Three steps, one after the other: each one gets the answer of the one before it](docs/motion/pipe.svg)
 
@@ -64,6 +56,39 @@ A step is called as `step(input, run)`. `run` has:
 
 Steps are labelled by function name. Minifiers change those, so pass a name, `.pipe('create user', fn)`,
 when the label matters.
+
+### `.do()`: run a step, ignore its output
+
+Some steps are there for what they do, not for what they return: reserve stock, charge a card, send an email. `.do(step)` runs
+one, and then hands the **same input** to the next step:
+
+```ts
+const placeOrder = flow<Order>('placeOrder')
+  .do(reserveStock) // gets the order
+  .do(chargeCard) // gets the order too, not what reserveStock returned
+  .pipe(shipParcel) // also gets the order, and returns a tracking code
+  .pipe(sendTracking); // gets the tracking code
+```
+
+With only `.pipe()`, every step would have to return the order just to pass it on:
+
+```ts
+.pipe(async (order) => {
+  await reserveStock(order);
+  return order;
+})
+```
+
+|                    | `.pipe(step)`             | `.do(step)`                 |
+| ------------------ | ------------------------- | --------------------------- |
+| The step gets      | the value so far          | the value so far            |
+| The next step gets | what this one returned    | the same value this one got |
+| Use it to          | turn a value into another | make something happen       |
+
+Everything else is the same. The flow waits for the step, and if it fails, the flow fails. It takes a name and an `undo`, and
+hooks still see what it returned. If a failure shouldn't stop the flow, use `.do(attempt(sendEmail))`.
+
+It passes on the same object, not a copy, so a step that changes its input changes it for the next steps too.
 
 ## Running steps together
 

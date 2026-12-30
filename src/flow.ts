@@ -39,7 +39,8 @@ export interface Flow<In, Out, Context = unknown> {
   ): Flow<In, Awaited<Next>, Context>;
 
   /**
-   * Like `.pipe()`, but the next step gets the same input as this one. For steps whose output doesn't matter.
+   * Runs a step for what it does, and ignores what it returns: the next step gets the same input as this one.
+   * Otherwise it's like `.pipe()`: the flow waits for the step, fails if it fails, and can undo it.
    * @example flow<Order>('order').do(reserveStock).do(chargeCard).pipe(ship) // each one gets the order
    */
   do<Ignored>(
