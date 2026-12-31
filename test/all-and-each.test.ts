@@ -76,7 +76,6 @@ describe('each', () => {
 
   it.each([0, -1, 1.5, NaN])('rejects concurrency %s', (concurrency) => {
     expect(() => each((n: number) => n, { concurrency })).toThrow(RangeError);
-    expect(() => all({}, { concurrency })).toThrow(RangeError);
   });
 });
 

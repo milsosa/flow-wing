@@ -7,7 +7,7 @@ import { once } from 'node:events';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { asResult, each, flow, retry, timeout, withUndo } from '../src/index.ts';
+import { asResult, each, flow, withUndo } from '../src/index.ts';
 import type { Scope } from '../src/index.ts';
 
 interface Offer {
@@ -42,18 +42,19 @@ const release = async ({ from }: Offer) => {
 
 // An airline that fails or takes too long is left out.
 const findFlight = flow('findFlight', async (_city: string, { run }) => {
-  const answers = await run(each(asResult(timeout(askAirline, 200))), Object.keys(airlines));
+  const answers = await run(each(asResult(askAirline), { timeout: 200 }), Object.keys(airlines));
   const offers = answers.flatMap((answer) => (answer.ok ? [answer.value] : []));
   if (offers.length === 0) throw new Error('no airline answered');
   return offers.reduce((best, offer) => (offer.price < best.price ? offer : best));
 });
 
-const findHotel = retry(timeout(askHotels, 200), { attempts: 2 });
-
 const holdOffer = withUndo(hold, release);
 
 const holdTrip = flow('holdTrip', async (city: string, { run }) => {
-  const [flight, hotel] = await Promise.all([run(findFlight, city), run(findHotel, city)]);
+  const [flight, hotel] = await Promise.all([
+    run(findFlight, city),
+    run(askHotels, city, { timeout: 200, retry: { attempts: 2 } }),
+  ]);
   await run(each(holdOffer), [flight, hotel]); // both at once. If one can't be held, the other is released
   return { offers: [flight.from, hotel.from], total: flight.price + hotel.price };
 });

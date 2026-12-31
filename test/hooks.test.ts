@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { describe, expect, it, vi } from 'vitest';
-import { all, asResult, flow, retry, withUndo } from '../src/index.ts';
+import { all, asResult, flow, withUndo } from '../src/index.ts';
 import type { Hooks, StepInfo } from '../src/index.ts';
 import { boom, failure, sleep } from './helpers.ts';
 
@@ -14,11 +14,13 @@ describe('hooks', () => {
       onEnd: (step, { ok }) => seen.push(`${ok ? 'ok' : 'failed'} ${pathOf(step)}`),
     };
     let calls = 0;
-    const flaky = flow<number>('load').pipe('get', (n) => (++calls === 1 ? boom() : n));
-    expect(await flow<number>('f').pipe(retry(flaky, { attempts: 2 }))(7, { hooks })).toBe(7);
+    const get = (n: number) => (++calls === 1 ? boom() : n);
+    const load = flow('load', (n: number, { run }) => run(get, n));
+    const f = flow('f', (n: number, { run }) => run(load, n, { retry: { attempts: 2, delay: 0 } }));
+    expect(await f(7, { hooks })).toBe(7);
     expect(seen).toEqual([
       'start step f',
-      'start step f > load', // once: `retry` changes how the step runs, but isn't a step itself
+      'start step f > load', // once, because its tries are not steps of their own
       'start step f > load > get',
       'failed step f > load > get',
       'start step f > load > get',

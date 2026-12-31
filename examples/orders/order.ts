@@ -1,17 +1,19 @@
 // A production-style order: every call can fail, hang, answer too late, or be cut off by a crash.
 // test/orders runs it through every one of those failures, alone and in pairs.
-import { flow, retry, timeout, withUndo } from '../../src/index.ts';
-import type { FlowError, FlowScope, Scope, Step } from '../../src/index.ts';
+import { flow, withUndo } from '../../src/index.ts';
+import type { FlowError, FlowScope, Scope, StepOptions } from '../../src/index.ts';
 import { Refused } from './services.ts';
 import type { Order, Outcome, Services } from './services.ts';
 
 /** One second per try, three tries, and random waits so that clients don't all retry at the same moment. */
-const safely = <In, Out, Context>(step: Step<In, Out, Context>) =>
-  retry(timeout(step, 1000), {
+const safely: StepOptions = {
+  timeout: 1000,
+  retry: {
     attempts: 3,
     delay: (failures) => Math.random() * 100 * 2 ** failures,
     shouldRetry: ({ cause }) => !(cause instanceof Refused), // "card declined" won't change by asking again
-  });
+  },
+};
 
 type OrderScope = Scope<Services>;
 const startOrder = ({ id }: Order, { context }: OrderScope) => context.orders.start(id);
@@ -26,10 +28,10 @@ const releaseStock = ({ id }: Order, { context }: OrderScope) => context.stock.r
 
 /** `startOrder` is refused if an earlier run began to cancel this order. */
 const place = flow('place', async (order: Order, { run }: FlowScope<Services>) => {
-  await run(safely(startOrder), order);
-  await run(safely(reserveStock), order);
-  await run(safely(chargeCard), order);
-  return run(safely(shipParcel), order);
+  await run(startOrder, order, safely);
+  await run(reserveStock, order, safely);
+  await run(chargeCard, order, safely);
+  return run(shipParcel, order, safely);
 });
 
 /**
@@ -37,10 +39,10 @@ const place = flow('place', async (order: Order, { run }: FlowScope<Services>) =
  * still on its way. The rest undoes the newest step first, and stops where it fails: no refund for a parcel that was sent.
  */
 const cancel = flow('cancel', async (order: Order, { run }: FlowScope<Services>) => {
-  await run(safely(cancelOrder), order);
-  await run(safely(cancelParcel), order);
-  await run(safely(refundCard), order);
-  await run(safely(releaseStock), order);
+  await run(cancelOrder, order, safely);
+  await run(cancelParcel, order, safely);
+  await run(refundCard, order, safely);
+  await run(releaseStock, order, safely);
 });
 
 /**
@@ -82,9 +84,9 @@ type Worker = Services & { readonly worker: string };
  */
 export const onOrderPlaced = flow('onOrderPlaced', async (order: Order, scope: FlowScope<Worker>) => {
   const { run } = scope;
-  const saved = await run(safely(claim), order);
+  const saved = await run(claim, order, safely);
   const outcome = saved ?? (await decide(order, scope));
-  await run(safely(save), outcome);
-  await run(safely(publish), outcome);
+  await run(save, outcome, safely);
+  await run(publish, outcome, safely);
   return outcome;
 });

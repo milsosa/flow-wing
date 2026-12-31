@@ -1,7 +1,7 @@
 // Runs offline: node examples/checkout.ts
 // One checkout that combines most of flow-wing. The README has a diagram of it.
 import { isMatching, match, P } from 'ts-pattern';
-import { asResult, each, flow, retry, timeout } from '../src/index.ts';
+import { asResult, each, flow } from '../src/index.ts';
 
 type Payment =
   | { type: 'card'; number: string }
@@ -38,12 +38,12 @@ const callBank = async ({ card, total }: { card: string; total: number }) => {
 };
 
 // Retry on a condition: a timeout is worth another try, a declined card is not.
-const askBank = retry(timeout(callBank, 500), {
-  attempts: 3,
-  delay: (failures) => failures * 20,
-  shouldRetry: isMatching({ cause: P.instanceOf(BankTimeout) }),
-});
-const chargeCard = flow('chargeCard', (payment: { card: string; total: number }, { run }) => run(askBank, payment));
+const chargeCard = flow('chargeCard', (payment: { card: string; total: number }, { run }) =>
+  run(callBank, payment, {
+    timeout: 500,
+    retry: { attempts: 3, delay: 20, shouldRetry: isMatching({ cause: P.instanceOf(BankTimeout) }) },
+  }),
+);
 
 // Branch on a condition: the first pattern that fits decides which step runs.
 const pay = flow('pay', (bill: Bill, { run }) =>

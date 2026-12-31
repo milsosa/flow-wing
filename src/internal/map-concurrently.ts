@@ -1,15 +1,7 @@
 import { toFlowError, undoErrorsOf, withUndoErrors } from '../errors.ts';
 import type { FlowError } from '../errors.ts';
-import type { ConcurrencyOptions } from '../types/options.ts';
 import type { Scope } from '../types/step.ts';
-import { assertPositiveInteger } from './assert.ts';
 import { createScope } from './run-step.ts';
-
-/** Checked when a step is made, so that a mistake shows up before anything runs. */
-export function checkedLimit({ concurrency = Infinity }: ConcurrencyOptions = {}): number {
-  if (concurrency !== Infinity) assertPositiveInteger('concurrency', concurrency);
-  return concurrency;
-}
 
 /** Like `Promise.all(items.map(fn))`, but at most `limit` run at once, and the first failure aborts the rest. */
 export async function mapConcurrently<Item, Result, Context>(

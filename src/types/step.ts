@@ -1,5 +1,6 @@
 import type { undoList, UndoList } from '../internal/undo.ts';
 import type { Hooks } from './hooks.ts';
+import type { StepOptions } from './options.ts';
 
 /** Any function, sync or async, that takes an input. Flows are steps too. */
 export type Step<In, Out, Context = unknown> = (input: In, scope: Scope<Context>) => Out;
@@ -7,10 +8,10 @@ export type Step<In, Out, Context = unknown> = (input: In, scope: Scope<Context>
 /** What the function of a flow receives next to its input. Declare the context here, if the flow has one. */
 export type FlowScope<Context = unknown> = Scope<Context>;
 
-/** Calls a step. The input can be left out for a step that needs none. */
+/** Calls a step. The options come after the input, which can be left out for a step that needs none. */
 export interface Run<Context> {
   <Out>(step: Step<void, Out, Context>): Promise<Awaited<Out>>;
-  <In, Out>(step: Step<In, Out, Context>, input: In): Promise<Awaited<Out>>;
+  <In, Out>(step: Step<In, Out, Context>, input: In, options?: StepOptions): Promise<Awaited<Out>>;
 }
 
 /** Undoes a step. It gets the step's input, and its output as `scope.output`, which is undefined if the step failed. */
