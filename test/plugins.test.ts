@@ -216,7 +216,7 @@ describe('a plugin', () => {
   });
 
   it('goes around the hooks of a step, so they are not told about one that did not run here', async () => {
-    const elsewhere: Plugin<string> = { run: async (value, step) => step.resolve(value) };
+    const elsewhere: Plugin<string> = { run: async (value, step) => step.resolveWith(value) };
     const onStart = vi.fn();
     const step = vi.fn(() => 'here');
     const f = createFlow({ plugins: { elsewhere }, hooks: { onStart } })('f', (_, { run }) =>
@@ -255,7 +255,7 @@ describe('a plugin', () => {
     const aborted = vi.fn();
     const hang = (_: void, { signal }: Scope) => new Promise(() => signal.addEventListener('abort', aborted));
     const impatient: Plugin<true> = {
-      run: (_, step) => Promise.race([step.execute(), sleep(5).then(() => step.resolve('no answer'))]),
+      run: (_, step) => Promise.race([step.execute(), sleep(5).then(() => step.resolveWith('no answer'))]),
     };
     const f = createFlow({ plugins: { impatient } })('f', (_, { run }) => run(hang, undefined, { impatient: true }));
     expect(await f()).toBe('no answer');
@@ -278,7 +278,7 @@ describe('a plugin', () => {
     const logsEnd: Plugin<true> = {
       run: (_, step) => {
         const output = step.execute();
-        void step.ended().then(() => log.push('ended'));
+        void step.waitUntilEnded().then(() => log.push('ended'));
         return output;
       },
     };
@@ -405,7 +405,7 @@ it('checks the types of the options', () => {
     flow('f', (_, { run }) => run(boom, undefined, { lock: 'one' }));
     // @ts-expect-error every step already has this option
     createFlow({ plugins: { timeout: locks() } });
-    // @ts-expect-error an output from elsewhere needs `resolve`
+    // @ts-expect-error an output from elsewhere needs `resolveWith`
     const wrong: Plugin<string> = { run: async () => 'saved' };
     const used: Plugin<string> = { run: (_, step: PluginStep<never>) => step.execute() };
     return [wrong, used];
