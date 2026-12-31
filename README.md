@@ -25,6 +25,9 @@ a step of another flow. Everything else in it is ordinary code.
 
 What stays with you are the decisions that only you can make, such as how long is too long, and whether a step is safe to repeat.
 
+Other libraries can retry, time out and cancel too. [Where it fits](#where-it-fits) says why to choose this one, and when to choose
+another.
+
 ## Try it
 
 ```bash
@@ -93,6 +96,24 @@ Something else is a better fit when:
 
 If the work has to survive a crash, or waits for days, run the flow on a platform that saves its steps, such as Cloudflare Workflows
 or DBOS. The flow stays the same: see [Carrying on after a crash](docs/saving.md).
+
+### Compared to other libraries
+
+Retries, time limits and cancelling exist in other libraries too. Choose flow-wing for how they come together:
+
+- **Your code stays as it is.** Steps are the functions you already have, and errors are thrown and caught as usual.
+- **Protection is set once.** A step that differs says so where it is called.
+- **You can start with one flow.** There are no dependencies to add, and the rest of the application doesn't change.
+- **The same flow runs in more than one place:** in plain Node.js, in a test, or on a platform that saves its steps.
+
+Each of these is a good choice for something else:
+
+| Library                                              | Choose it when                                                                                      |
+| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| [awaitly](https://github.com/jagreehal/awaitly)      | You want the errors of a flow in its types. A run returns a result object instead of throwing.      |
+| [kompensa](https://github.com/sirelves/kompensa)     | You want a flow as a chain of named steps, with locks and saved runs in Postgres or Redis included. |
+| [Effect](https://effect.website)                     | You want one way to handle errors, concurrency and resources in the whole application.              |
+| [cockatiel](https://github.com/connor4312/cockatiel) | You want to protect single calls, for example with a circuit breaker.                               |
 
 ## A real use
 
