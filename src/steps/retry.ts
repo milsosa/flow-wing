@@ -1,4 +1,5 @@
 import { toFlowError } from '../errors.ts';
+import type { FlowError } from '../errors.ts';
 import { assertPositiveInteger } from '../internal/assert.ts';
 import { assertCanWait, sleep } from '../internal/timers.ts';
 import type { RetryOptions } from '../types/options.ts';
@@ -11,8 +12,9 @@ import { wrap } from './wrap.ts';
  */
 export function retry<In, Out, Context>(
   step: Step<In, Out, Context>,
-  { attempts, delay = 0, shouldRetry = () => true }: RetryOptions,
+  options: RetryOptions,
 ): Step<In, Promise<Awaited<Out>>, Context> {
+  const { attempts, delay = 0 } = options;
   assertPositiveInteger('attempts', attempts);
   if (typeof delay === 'number') assertCanWait(delay);
 
@@ -22,9 +24,7 @@ export function retry<In, Out, Context>(
         return await call();
       } catch (cause) {
         const error = toFlowError(cause, scope.path);
-        // After a failed undo, another try could do the same work twice.
-        if (scope.signal.aborted || failures === attempts || error.undoErrors.length > 0) throw error;
-        if (!shouldRetry(error)) throw error;
+        if (scope.signal.aborted || !mayTryAgain(error, failures, options)) throw error;
 
         const ms = typeof delay === 'number' ? delay : delay(failures);
         assertCanWait(ms, { cause: error });
@@ -33,3 +33,7 @@ export function retry<In, Out, Context>(
     }
   });
 }
+
+/** After a failed undo, another try could do the same work twice. */
+const mayTryAgain = (error: FlowError, failures: number, { attempts, shouldRetry }: RetryOptions) =>
+  failures < attempts && error.undoErrors.length === 0 && shouldRetry?.(error) !== false;

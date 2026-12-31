@@ -1,0 +1,12 @@
+{
+  "testRunner": "vitest",
+  "vitest": { "configFile": "vitest.mutation.config.js" },
+  "coverageAnalysis": "perTest",
+  "mutate": ["src/**/*.ts", "!src/index.ts"],
+  "ignoreStatic": true,
+  "ignorePatterns": ["docs", "coverage", "dist"],
+  "timeoutMS": 3000,
+  "reporters": ["clear-text", "progress-append-only"],
+  "clearTextReporter": { "allowColor": false, "logTests": false, "reportTests": false, "reportScoreTable": true },
+  "thresholds": { "high": 95, "low": 85, "break": 85 }
+}

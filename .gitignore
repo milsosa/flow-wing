@@ -1,5 +1,8 @@
 .idea
 node_modules
 coverage
+.metrics
 .nyc_output
 dist
+.stryker-tmp
+reports
