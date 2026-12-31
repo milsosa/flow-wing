@@ -3,7 +3,7 @@ import { asResult, createFlow, each, flow, logTo, withUndo } from '../src/index.
 import type { Plugin } from '../src/index.ts';
 
 /** Runs a flow and returns what it logged, without the times. */
-async function logOf(run: (hooks: ReturnType<typeof logTo>) => Promise<unknown>) {
+async function logLinesOf(run: (hooks: ReturnType<typeof logTo>) => Promise<unknown>) {
   const lines: string[] = [];
   const log = (level: string) => (message: string) => void lines.push(`${level} ${message.replace(/ \(\d+ ms\)/, '')}`);
   await run(logTo({ info: log('info'), error: log('error') })).catch(() => {});
@@ -22,7 +22,7 @@ it('logs a failure once as an error, and then the undos', async () => {
     await run(reserve);
     await run(soldOut);
   });
-  expect(await logOf((hooks) => order(undefined, { hooks }))).toEqual([
+  expect(await logLinesOf((hooks) => order(undefined, { hooks }))).toEqual([
     'info ok        order > reserve',
     'error failed    order > soldOut: sold out',
     'info ok        order > undo reserve',
@@ -32,7 +32,7 @@ it('logs a failure once as an error, and then the undos', async () => {
 
 it('says which failures were handled', async () => {
   const f = flow('f', (list: number[], { run }) => run(each(asResult((n: number) => (n === 2 ? soldOut() : n))), list));
-  expect(await logOf((hooks) => f([1, 2], { hooks }))).toEqual([
+  expect(await logLinesOf((hooks) => f([1, 2], { hooks }))).toEqual([
     'info ok        f > each > [0]',
     'info handled   f > each > [1]: sold out',
     'info ok        f > each',
@@ -43,7 +43,7 @@ it('says which failures were handled', async () => {
 it('blames only the step that failed, also when the flow returns its result', async () => {
   const load = flow('load', (_, { run }) => run(soldOut));
   const f = flow('f', (_, { run }) => run(asResult(load)));
-  expect(await logOf((hooks) => f(undefined, { hooks }))).toEqual([
+  expect(await logLinesOf((hooks) => f(undefined, { hooks }))).toEqual([
     'error failed    f > load > soldOut: sold out',
     'info handled   f > load: sold out',
     'info ok        f',
@@ -57,7 +57,7 @@ it('says why a step could not run, though its hooks are never told about it', as
   );
   const f = flow('f', (_, { run }) => run(flow('inner', (_, scope) => inner(undefined, scope))));
   const reason = 'f > inner > inner > step: redis is down';
-  expect(await logOf((hooks) => f(undefined, { hooks }))).toEqual([
+  expect(await logLinesOf((hooks) => f(undefined, { hooks }))).toEqual([
     `error failed    f > inner > inner: ${reason}`,
     'info failed    f > inner',
     'info failed    f',
@@ -71,7 +71,7 @@ it('tells a cancelled step from a failed one', async () => {
     return new Promise(() => {});
   };
   const f = flow('f', (_, { run }) => run(wait));
-  expect(await logOf((hooks) => f(undefined, { hooks, signal: stop.signal }))).toEqual([
+  expect(await logLinesOf((hooks) => f(undefined, { hooks, signal: stop.signal }))).toEqual([
     'info cancelled f > wait',
     'info cancelled f',
   ]);

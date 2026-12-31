@@ -1,13 +1,13 @@
-import { group } from './internal/group.ts';
-import { together } from './internal/hooks.ts';
+import { makeGroup } from './internal/group.ts';
+import { combineHooks } from './internal/hooks.ts';
 import { withInnerSteps } from './internal/inner-steps.ts';
-import type { Start } from './internal/inner-steps.ts';
-import { checkOptions, defaults } from './internal/options.ts';
-import { inOrder, plugins } from './internal/plugins.ts';
+import type { StartStep } from './internal/inner-steps.ts';
+import { checkOptions, stepDefaults } from './internal/options.ts';
+import { sortPlugins, plugins } from './internal/plugins.ts';
 import type { PluginList } from './internal/plugins.ts';
 import { callStep } from './internal/run-step.ts';
 import type { Hooks } from './types/hooks.ts';
-import { saving, startSaving } from './internal/saving.ts';
+import { savePoint, makeSavePoint } from './internal/saving.ts';
 import type { Flow, MakeFlow, RunOptions } from './types/flow.ts';
 import type { FlowDefaults, StepOptions } from './types/options.ts';
 import type { NoPlugins, Plugins } from './types/plugin.ts';
@@ -49,7 +49,7 @@ export function flow<Out, In = void, Context = unknown>(
  */
 export function createFlow<Given extends Plugins = NoPlugins>(app: FlowDefaults<Given> = {}): MakeFlow<Given> {
   checkOptions(app);
-  const setup = { ...app, plugins: inOrder(app.plugins) };
+  const setup = { ...app, plugins: sortPlugins(app.plugins) };
   return (name, fn, options) => makeFlow(setup, name, fn, options);
 }
 
@@ -66,28 +66,37 @@ function makeFlow<In, Out, Context, Given extends Plugins>(
   options: StepOptions | undefined,
 ): Flow<In, Awaited<Out>, Context> {
   checkOptions(options);
-  const start = (input: In, given: Partial<RunOptions<Context>> = {}): Promise<Awaited<Out>> => {
-    const { signal = new AbortController().signal, path = [], id, saveWith } = given;
+  const startRun = (input: In, runOptions: Partial<RunOptions<Context>> = {}): Promise<Awaited<Out>> => {
+    const { signal = new AbortController().signal, path = [], id, saveWith } = runOptions;
     // Left out only when the flow declares no context: `Flow` requires it otherwise.
-    const context = given.context as Context;
-    const hooks = together(given.hooks, setup?.hooks);
+    const context = runOptions.context as Context;
+    const hooks = combineHooks(runOptions.hooks, setup?.hooks);
     const scope = { context, id, signal, path, hooks, [plugins]: setup?.plugins };
-    return callStep(start, input, { ...scope, [saving]: saveWith && startSaving(saveWith, path) }, { label: name });
+    return callStep(
+      startRun,
+      input,
+      { ...scope, [savePoint]: saveWith && makeSavePoint(saveWith, path) },
+      { label: name },
+    );
   };
-  const run = (input: In, around: Scope<Context>) => {
-    const scope = { ...around, hooks: together(around.hooks, setup?.hooks), [defaults]: setup ?? around[defaults] };
-    return withInnerSteps(scope, async (startStep) => fn(input, { ...scope, run: runWith(scope, startStep) }));
+  const runAsStep = (input: In, outerScope: Scope<Context>) => {
+    const scope = {
+      ...outerScope,
+      hooks: combineHooks(outerScope.hooks, setup?.hooks),
+      [stepDefaults]: setup ?? outerScope[stepDefaults],
+    };
+    return withInnerSteps(scope, async (startStep) => fn(input, { ...scope, run: makeRun(scope, startStep) }));
   };
-  return group(name, start, run, { options, plugins: setup?.plugins });
+  return makeGroup(name, startRun, runAsStep, { options, plugins: setup?.plugins });
 }
 
 /** Makes the `run` that the function of a flow calls its steps with. */
-function runWith<Context, Given extends Plugins>(scope: Scope<Context>, start: Start): Run<Context, Given> {
+function makeRun<Context, Given extends Plugins>(scope: Scope<Context>, startStep: StartStep): Run<Context, Given> {
   function run<Out>(step: Step<undefined, Out, Context>): Promise<Awaited<Out>>;
   function run<In, Out>(step: Step<In, Out, Context>, input: In, options?: StepOptions): Promise<Awaited<Out>>;
   function run<In, Out>(step: Step<In | undefined, Out, Context>, input?: In, options?: StepOptions) {
     checkOptions(options);
-    return start((signal) => callStep(step, input, { ...scope, signal }, { label: step.name || 'step', options }));
+    return startStep((signal) => callStep(step, input, { ...scope, signal }, { label: step.name || 'step', options }));
   }
   return run;
 }

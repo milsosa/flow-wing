@@ -113,7 +113,7 @@ describe('hooks', () => {
 
   describe('from createFlow', () => {
     /** Hooks that write down which steps they are told about. */
-    const watch = () => {
+    const recordingHooks = () => {
       const seen: string[] = [];
       const hooks: Hooks = { onEnd: (step) => seen.push(step.path.join(' > ')) };
       return { seen, hooks };
@@ -121,8 +121,8 @@ describe('hooks', () => {
     const step = () => {};
 
     it('are told about every run, together with those of the run, and once if they are the same', async () => {
-      const app = watch();
-      const run = watch();
+      const app = recordingHooks();
+      const run = recordingHooks();
       const f = createFlow({ hooks: [app.hooks] })('f', (_, { run }) => run(step));
       await f(undefined, { hooks: [run.hooks, app.hooks] });
       expect([app.seen, run.seen]).toEqual([
@@ -134,8 +134,8 @@ describe('hooks', () => {
     });
 
     it('see only the steps inside their flow when it is a step, and nothing twice', async () => {
-      const outer = watch();
-      const own = watch();
+      const outer = recordingHooks();
+      const own = recordingHooks();
       const inner = createFlow({ hooks: [outer.hooks, own.hooks] })('inner', (_, { run }) => run(step));
       const f = createFlow({ hooks: outer.hooks })('f', async (_, { run }) => {
         await run(inner);
@@ -149,7 +149,7 @@ describe('hooks', () => {
 
   describe('onFail', () => {
     /** Runs a flow, and returns the steps that onFail was told about. */
-    const failuresOf = async (f: Flow<void, unknown>, signal = new AbortController().signal) => {
+    const failuresToldTo = async (f: Flow<void, unknown>, signal = new AbortController().signal) => {
       const seen: [string, string][] = [];
       const hooks: Hooks = { onFail: ({ path }, error) => seen.push([path.join(' > '), error.message]) };
       await f(undefined, { hooks, signal }).catch(() => {});
@@ -159,7 +159,7 @@ describe('hooks', () => {
     it('is told once, after the last try, for the failed step and each flow around it', async () => {
       const inner = flow('inner', (_, { run }) => run(boom, undefined, { retry: { attempts: 3, delay: 0 } }));
       const message = 'f > inner > boom: boom';
-      expect(await failuresOf(flow('f', (_, { run }) => run(inner)))).toEqual([
+      expect(await failuresToldTo(flow('f', (_, { run }) => run(inner)))).toEqual([
         ['f > inner > boom', message],
         ['f > inner', message],
         ['f', message],
@@ -170,19 +170,19 @@ describe('hooks', () => {
       let calls = 0;
       const flaky = () => ++calls === 1 && boom();
       const retried = flow('f', (_, { run }) => run(flaky, undefined, { retry: { attempts: 2, delay: 0 } }));
-      expect(await failuresOf(retried)).toEqual([]);
+      expect(await failuresToldTo(retried)).toEqual([]);
       const hang = flow('f', (_, { run }) => run(() => sleep(10_000)));
-      expect(await failuresOf(hang, AbortSignal.timeout(5))).toEqual([]);
+      expect(await failuresToldTo(hang, AbortSignal.timeout(5))).toEqual([]);
     });
 
     it('is not told about a failure that asResult handled, but about the steps inside it', async () => {
       const inner = flow('inner', (_, { run }) => run(boom));
-      const seen = await failuresOf(flow('f', (_, { run }) => run(asResult(inner))));
+      const seen = await failuresToldTo(flow('f', (_, { run }) => run(asResult(inner))));
       expect(seen.map(([path]) => path)).toEqual(['f > inner > boom']);
     });
 
     it('is told about an undo that failed', async () => {
-      const seen = await failuresOf(
+      const seen = await failuresToldTo(
         flow('f', (_, { run }) => run(asResult(withUndo(() => sleep(1).then(boom), boom)))),
       );
       expect(seen.map(([path]) => path)).toEqual(['f > undo step']);

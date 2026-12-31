@@ -4,24 +4,24 @@
 interface Step<Out> {
   readonly signal: AbortSignal;
   readonly execute: () => Promise<Out>;
-  readonly ended: () => Promise<void>;
-  readonly resolve: (output: unknown) => Out;
+  readonly waitUntilEnded: () => Promise<void>;
+  readonly resolveWith: (output: unknown) => Out;
 }
 
 /** Locks in this process: steps with the same name run one at a time. */
 export function locks() {
-  const lines = new Map<string, Promise<void>>();
+  const lastInLine = new Map<string, Promise<void>>();
   return {
     priority: 200,
     async run<Out>(name: string, step: Step<Out>) {
-      const before = lines.get(name) ?? Promise.resolve();
-      let free = () => {};
-      lines.set(name, new Promise((resolve) => (free = resolve)));
+      const previous = lastInLine.get(name) ?? Promise.resolve();
+      let release = () => {};
+      lastInLine.set(name, new Promise((resolve) => (release = resolve)));
       try {
-        await before;
+        await previous;
         return await step.execute();
       } finally {
-        void Promise.all([before, step.ended()]).then(() => free());
+        void Promise.all([previous, step.waitUntilEnded()]).then(() => release());
       }
     },
   };
@@ -33,7 +33,7 @@ export function cache() {
     priority: 300,
     skipUndo: true,
     async run<Out>(key: string, step: Step<Out>) {
-      if (saved.has(key)) return step.resolve(saved.get(key));
+      if (saved.has(key)) return step.resolveWith(saved.get(key));
       const output = await step.execute();
       saved.set(key, output);
       return output;
@@ -52,12 +52,12 @@ export const limits = {
   },
 };
 
-/** Lets no more calls through after `most` failures. */
-export const breaker = (most: number) => ({ failures: 0, most });
+/** Lets no more calls through after `maxFailures`. */
+export const breaker = (maxFailures: number) => ({ failures: 0, maxFailures });
 export const breakers = {
   priority: 200,
   async attempt<Out>(state: ReturnType<typeof breaker>, step: Step<Out>) {
-    if (state.failures >= state.most) throw new Error('the service is down');
+    if (state.failures >= state.maxFailures) throw new Error('the service is down');
     try {
       return await step.execute();
     } catch (error) {

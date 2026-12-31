@@ -32,7 +32,7 @@ const pay = flow('pay', (payment: Payment, { run }: FlowScope<Context>) =>
     .exhaustive(),
 );
 
-const start = (payment: Payment, log: string[] = []) => pay(payment, { context: { log } });
+const startPay = (payment: Payment, log: string[] = []) => pay(payment, { context: { log } });
 
 describe('ts-pattern with run()', () => {
   it('routes to steps and flows, sharing the context, and infers the union of outputs', async () => {
@@ -40,20 +40,20 @@ describe('ts-pattern with run()', () => {
       Flow<Payment, 'in review' | 'refused' | number | { charged: number } | null, Context>
     >();
     const log: string[] = [];
-    expect(await start({ type: 'card', number: '1', amount: 5 }, log)).toEqual({ charged: 5 });
+    expect(await startPay({ type: 'card', number: '1', amount: 5 }, log)).toEqual({ charged: 5 });
     expect(log).toEqual(['card 5']);
-    expect(await start({ type: 'iban', iban: 'DE1', amount: 5 })).toBe(3);
-    expect(await start({ type: 'iban', iban: 'DE1', amount: 5000 })).toBe('in review');
-    expect(await start({ type: 'free' })).toBeNull();
+    expect(await startPay({ type: 'iban', iban: 'DE1', amount: 5 })).toBe(3);
+    expect(await startPay({ type: 'iban', iban: 'DE1', amount: 5000 })).toBe('in review');
+    expect(await startPay({ type: 'free' })).toBeNull();
   });
 
   it('shows the branch taken in the error path', async () => {
-    const error = await start({ type: 'card', number: 'bad', amount: 5 }).catch((e: unknown) => e);
+    const error = await startPay({ type: 'card', number: 'bad', amount: 5 }).catch((e: unknown) => e);
     expect((error as FlowError).path).toEqual(['pay', 'chargeCard', 'check']);
   });
 
   it('reports an unhandled value from outside as a FlowError', async () => {
-    const error = await start({ type: 'crypto' } as never).catch((e: unknown) => e);
+    const error = await startPay({ type: 'crypto' } as never).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(FlowError);
     expect((error as FlowError).path).toEqual(['pay']);
   });

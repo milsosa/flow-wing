@@ -1,21 +1,21 @@
 import { describe, expect, it, vi } from 'vitest';
-import { flow } from '../src/index.ts';
+import { flow, withUndo } from '../src/index.ts';
 import type { FlowScope, Hooks, Scope } from '../src/index.ts';
 import { boom, failure, sleep } from './helpers.ts';
 
-const deaf = () => sleep(10_000);
+const ignoresSignal = () => sleep(10_000);
 
 describe('cancelling', () => {
   it('starts no further step, and rejects with the reason as cause', async () => {
     const controller = new AbortController();
-    const leave = () => controller.abort('user left');
+    const cancel = () => controller.abort('user left');
     const second = vi.fn();
     const f = flow('f', async (_, { run }) => {
-      await run(leave);
+      await run(cancel);
       await run(second);
     });
     const error = await failure(f(undefined, { signal: controller.signal }));
-    expect([error.path, error.cause]).toEqual([['f', 'leave'], 'user left']);
+    expect([error.path, error.cause]).toEqual([['f', 'cancel'], 'user left']);
     expect(second).not.toHaveBeenCalled();
   });
 
@@ -27,34 +27,34 @@ describe('cancelling', () => {
   });
 
   it('rejects at once when a step ignores the signal', async () => {
-    const f = flow('f', (_, { run }) => run(deaf));
+    const f = flow('f', (_, { run }) => run(ignoresSignal));
     const error = await failure(f(undefined, { signal: AbortSignal.timeout(5) }));
-    expect(error.path).toEqual(['f', 'deaf']);
+    expect(error.path).toEqual(['f', 'ignoresSignal']);
     expect(error.cause).toMatchObject({ name: 'TimeoutError' });
   });
 
   it('names the innermost step', async () => {
     const inner = flow('inner', async (_, { run }) => {
       await run(() => sleep(1));
-      await run(deaf);
+      await run(ignoresSignal);
     });
     const f = flow('f', (_, { run }) => run(inner));
     const error = await failure(f(undefined, { signal: AbortSignal.timeout(30) }));
-    expect(error.path).toEqual(['f', 'inner', 'deaf']);
+    expect(error.path).toEqual(['f', 'inner', 'ignoresSignal']);
   });
 
   it('does not report an earlier failure that the flow already handled', async () => {
     const f = flow('f', async (_, { run }) => {
       await run(boom).catch(() => {});
-      await deaf();
+      await ignoresSignal();
     });
     const error = await failure(f(undefined, { signal: AbortSignal.timeout(5) }));
     expect([error.path, (error.cause as Error).name]).toEqual([['f'], 'TimeoutError']);
   });
 
   it('cancels a flow that catches the error of a cancelled step and carries on', async () => {
-    const f = flow('f', (_, { run }) => run(deaf).catch(() => 'done'));
-    expect((await failure(f(undefined, { signal: AbortSignal.timeout(5) }))).path).toEqual(['f', 'deaf']);
+    const f = flow('f', (_, { run }) => run(ignoresSignal).catch(() => 'done'));
+    expect((await failure(f(undefined, { signal: AbortSignal.timeout(5) }))).path).toEqual(['f', 'ignoresSignal']);
   });
 
   it('has the reason as cause, not what the flow throws because of it', async () => {
@@ -94,6 +94,55 @@ describe('cancelling', () => {
     expect(add).toHaveBeenCalled();
     const calls = ({ mock }: typeof add | typeof remove) => mock.calls.map(([type, listener]) => [type, listener]);
     expect(calls(remove)).toEqual(expect.arrayContaining(calls(add)));
+  });
+
+  it('leaves no listener on it either when the flow has a timeout', async () => {
+    const { signal } = new AbortController();
+    const listening = new Set<unknown>();
+    vi.spyOn(signal, 'addEventListener').mockImplementation((_, listener) => void listening.add(listener));
+    vi.spyOn(signal, 'removeEventListener').mockImplementation((type, listener) => {
+      if (type === 'abort') listening.delete(listener);
+    });
+    const during = await flow('f', () => listening.size, { timeout: 100 })(undefined, { signal });
+    expect([during > 0, listening.size]).toEqual([true, 0]);
+  });
+
+  it('fails the run with the reason, whatever the flow does while a step is still being undone', async () => {
+    const slowUndo = withUndo(ignoresSignal, () => sleep(5));
+    for (const end of [() => 'done', boom]) {
+      const controller = new AbortController();
+      const f = flow('f', (_, { run }) => {
+        run(slowUndo).catch(() => {});
+        controller.abort('user left');
+        return end();
+      });
+      expect((await failure(f(undefined, { signal: controller.signal }))).cause).toBe('user left');
+    }
+  });
+
+  it('names the step it hit, however short before it another one has ended', async () => {
+    const quick = async () => {};
+    for (let ticks = 0; ticks < 20; ticks++) {
+      const controller = new AbortController();
+      const f = flow('f', async (_, { run }) => {
+        const both = Promise.all([run(quick), run(ignoresSignal)]);
+        for (let i = 0; i < ticks; i++) await null;
+        controller.abort('user left');
+        await both;
+      });
+      expect((await failure(f(undefined, { signal: controller.signal }))).path).toHaveLength(2);
+    }
+  });
+
+  it('does not tell a step that has already ended', async () => {
+    const aborted = vi.fn();
+    const quick = (_: void, { signal }: Scope) => signal.addEventListener('abort', aborted);
+    const f = flow('f', async (_, { run }) => {
+      await run(quick);
+      await run(() => sleep(1));
+    });
+    await f();
+    expect(aborted).not.toHaveBeenCalled();
   });
 });
 

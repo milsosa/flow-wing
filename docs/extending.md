@@ -33,6 +33,13 @@ const invoice = flow('invoice', async (id: string, { run }) => {
 });
 ```
 
+A limit has two parts:
+
+- **`limits()` is the plugin.** You add it once to `createFlow`, and every flow made with that `flow` can use it. It gives
+  steps the `limit` option, and makes each try wait for its turn.
+- **`customerServiceLimit` is one limit.** It decides whose turn it is. Steps that use the same one share its 10 calls per second,
+  and another service gets a limit of its own.
+
 `limits`, `callsPerSecond` and `caching` are not part of flow-wing. They are [written below](#writing-one).
 
 A step gives a value, or a function of its input. The options go on `run` and `flow`, beside `timeout` and `retry`. An option
@@ -54,7 +61,7 @@ const plugins = { limit: limits() };
 const flow = createFlow({ plugins });
 
 const importCustomer = flow('importCustomer', async (id: string, { run }: FlowScope<{ db: Db }, typeof plugins>) => {
-  const customer = await run(fetchCustomer, id, { limit: customerServiceLimit });
+  const customer = await run(fetchCustomer, id, { limit: customerServiceLimit }); // the limit from above
   await run(saveCustomer, customer); // uses the database from the context
 });
 ```
@@ -73,6 +80,7 @@ export interface Limit {
   take(): Promise<void>; // resolves when it is your turn
 }
 
+// Makes one limit, which knows when the next turn is
 export const callsPerSecond = (calls: number): Limit => {
   let nextTurn = 0;
   return {
@@ -84,6 +92,7 @@ export const callsPerSecond = (calls: number): Limit => {
   };
 };
 
+// The plugin. It only waits for the limit that a step gives
 export const limits = (): Plugin<Limit> => ({
   priority: 100,
   async attempt(limit, step) {
@@ -96,7 +105,7 @@ export const caching = (saved: Map<string, unknown>): Plugin<string> => ({
   priority: 300,
   skipUndo: true, // an undo must run, and not get the saved output of its step
   async run(key, step) {
-    if (saved.has(key)) return step.resolve(saved.get(key));
+    if (saved.has(key)) return step.resolveWith(saved.get(key));
     const output = await step.execute();
     saved.set(key, output);
     return output;
@@ -116,11 +125,11 @@ A plugin can have:
 Both functions get the value of the option, and the `step`. It has the `name`, `path`, `kind`, `input`, `signal` and `options` of the
 step, and:
 
-|                   |                                                                                                                                                                                |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `execute(signal)` | runs the step, or one try of it in `attempt`. The signal is optional, and can stop it                                                                                          |
-| `resolve(output)` | gives an output from somewhere else, such as a saved one                                                                                                                       |
-| `ended()`         | resolves when the step has really stopped working, also after a timeout, so a lock can wait for it. It waits at most the step's `timeout` once more, or 30 seconds without one |
+|                       |                                                                                                                                                                                |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `execute(signal)`     | runs the step, or one try of it in `attempt`. The signal is optional, and can stop it                                                                                          |
+| `resolveWith(output)` | gives an output from somewhere else, instead of running the step                                                                                                               |
+| `waitUntilEnded()`    | resolves when the step has really stopped working, also after a timeout, so a lock can wait for it. It waits at most the step's `timeout` once more, or 30 seconds without one |
 
 ### Several plugins
 

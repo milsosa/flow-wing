@@ -1,5 +1,5 @@
 import { toFlowError } from '../errors.ts';
-import { layered } from '../internal/layer.ts';
+import { wrapStep } from '../internal/wrap-step.ts';
 import { callStep } from '../internal/run-step.ts';
 import type { Result } from '../types/options.ts';
 import type { Step } from '../types/step.ts';
@@ -13,7 +13,7 @@ import type { Step } from '../types/step.ts';
 export function asResult<In, Out, Context>(
   step: Step<In, Out, Context>,
 ): Step<In, Promise<Result<Awaited<Out>>>, Context> {
-  return layered(step, async (input, scope, call) => {
+  return wrapStep(step, async (input, scope, call) => {
     try {
       return { ok: true, value: await callStep(step, input, scope, { ...call, handled: true }) };
     } catch (error) {

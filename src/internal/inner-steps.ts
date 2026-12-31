@@ -1,44 +1,44 @@
-import { undoErrorsOf, whyItFailed, withUndoErrors } from '../errors.ts';
+import { undoErrorsOf, errorToRejectWith, addUndoErrors } from '../errors.ts';
 import type { FlowError } from '../errors.ts';
 import type { Scope } from '../types/step.ts';
 import { untilAborted } from './until-aborted.ts';
-import { work } from './work.ts';
+import { workReporter } from './track-work.ts';
 
 /** Starts something inside a group, or inside a plugin. */
-export type Start = <Out>(call: (signal: AbortSignal) => Promise<Out>) => Promise<Out>;
+export type StartStep = <Out>(call: (signal: AbortSignal) => Promise<Out>) => Promise<Out>;
 
 /** Runs the code of a group or a plugin. The steps that it starts never outlive it: they are cancelled, and undo their work. */
 export async function withInnerSteps<Out, Context>(
-  { signal, path, [work]: track }: Scope<Context>,
-  code: (start: Start) => Promise<Out>,
+  { signal, path, [workReporter]: reportWork }: Scope<Context>,
+  code: (startStep: StartStep) => Promise<Out>,
 ): Promise<Out> {
   const innerSteps = new InnerSteps(signal);
   try {
     const running = code((call) => innerSteps.start(call));
-    track?.(running);
+    reportWork?.(running);
     // When the run is cancelled, the inner steps are too. Let them clean up: their errors say more precisely where.
-    const output = await untilAborted(running, signal, async () => (await innerSteps.firstError()) ?? signal.reason);
+    const output = await untilAborted(running, signal, () => innerSteps.waitForFirstError());
     signal.throwIfAborted();
     await innerSteps.endUnneeded();
     return output;
   } catch (cause) {
-    await innerSteps.end(cause);
-    throw withUndoErrors(whyItFailed(cause, signal, path), innerSteps.undoErrors);
+    await innerSteps.cancelAndWait(cause);
+    throw addUndoErrors(errorToRejectWith(cause, signal, path), innerSteps.undoErrors);
   }
 }
 
 class InnerSteps {
   private readonly running = new Set<Promise<unknown>>();
   /** One for each running step, because a signal gets slow when thousands of steps listen to it. */
-  private readonly stops = new Set<AbortController>();
-  private readonly parent: AbortSignal;
-  private readonly cancel = () => this.abort(this.parent.reason);
+  private readonly controllers = new Set<AbortController>();
+  private readonly parentSignal: AbortSignal;
+  private readonly onParentAbort = () => this.cancelAll(this.parentSignal.reason);
   private ended: { readonly reason: unknown } | undefined;
   readonly undoErrors: FlowError[] = [];
 
-  constructor(parent: AbortSignal) {
-    this.parent = parent;
-    parent.addEventListener('abort', this.cancel);
+  constructor(parentSignal: AbortSignal) {
+    this.parentSignal = parentSignal;
+    parentSignal.addEventListener('abort', this.onParentAbort);
   }
 
   start<Out>(call: (signal: AbortSignal) => Promise<Out>): Promise<Out> {
@@ -47,45 +47,45 @@ class InnerSteps {
       tooLate.catch(() => {}); // as for the others, the caller may not get to wait for it
       return tooLate;
     }
-    const stop = new AbortController();
-    this.stops.add(stop); // before the call, because the step may cancel the run at once
-    // Kept as the promise that the caller gets, so that `end` also handles its failure when the caller doesn't.
-    const inner = call(stop.signal)
+    const controller = new AbortController();
+    this.controllers.add(controller); // before the call, because the step may cancel the run at once
+    // Kept as the promise that the caller gets, so that `cancelAndWait` also handles its failure when the caller doesn't.
+    const step = call(controller.signal)
       .catch((error: unknown) => {
         this.undoErrors.push(...undoErrorsOf(error));
         throw error;
       })
       .finally(() => {
-        this.running.delete(inner);
-        this.stops.delete(stop);
+        this.running.delete(step);
+        this.controllers.delete(controller);
       });
-    this.running.add(inner);
-    return inner;
+    this.running.add(step);
+    return step;
   }
 
   /** Cancels the ones that are still running. No other can start any more. */
-  private abort(reason: unknown) {
+  private cancelAll(reason: unknown) {
     this.ended ??= { reason };
-    for (const stop of this.stops) stop.abort(reason);
+    for (const controller of this.controllers) controller.abort(reason);
   }
 
   /** Waits for the ones that are still running, and returns the first error among them. */
-  async firstError(): Promise<unknown> {
+  async waitForFirstError(): Promise<unknown> {
     const settled = await Promise.allSettled(this.running);
-    return settled.find((inner) => inner.status === 'rejected')?.reason;
+    return settled.find((outcome) => outcome.status === 'rejected')?.reason;
   }
 
   /** Ends the ones that nobody waited for. It fails if their work can't be undone. */
   async endUnneeded() {
-    const before = this.undoErrors.length;
-    await this.end(new DOMException('what started it has ended', 'AbortError'));
-    if (this.undoErrors.length > before) throw new Error('could not undo a step that was no longer needed');
+    const undoErrorsBefore = this.undoErrors.length;
+    await this.cancelAndWait(new DOMException('what started it has ended', 'AbortError'));
+    if (this.undoErrors.length > undoErrorsBefore) throw new Error('could not undo a step that was no longer needed');
   }
 
   /** Cancels the ones that are still running, and waits until they have undone their work. */
-  async end(reason: unknown) {
-    this.parent.removeEventListener('abort', this.cancel);
-    this.abort(reason);
+  async cancelAndWait(reason: unknown) {
+    this.parentSignal.removeEventListener('abort', this.onParentAbort);
+    this.cancelAll(reason);
     await Promise.allSettled(this.running);
   }
 }

@@ -4,10 +4,10 @@ import type { Flow, FlowScope, Plugin, PluginStep, Scope } from '../src/index.ts
 import { boom, failure, sleep } from './helpers.ts';
 import { breaker, breakers, cache, limits, locks } from './standalone-plugins.ts';
 
-const twice = { attempts: 2, delay: 0 };
+const twoAttempts = { attempts: 2, delay: 0 };
 
 /** A plugin that writes down when it starts and ends around a step. */
-const noting = (log: string[], priority = 0): Plugin<string> => ({
+const loggingPlugin = (log: string[], priority = 0): Plugin<string> => ({
   priority,
   async run(value, step) {
     log.push(`${value} starts`);
@@ -50,13 +50,13 @@ describe('plugins from other packages', () => {
 
   it('a lock is held until the function has really ended, but the caller hears of a timeout at once', async () => {
     const log: string[] = [];
-    const deaf = async (name: string) => {
+    const ignoresSignal = async (name: string) => {
       log.push(`${name} starts`);
       await sleep(80);
       log.push(`${name} ends`);
     };
     const f = createFlow({ plugins: { lock: locks() } })('f', (name: string, { run }) =>
-      run(deaf, name, { lock: 'one', timeout: name === 'first' ? 60 : 1000 }),
+      run(ignoresSignal, name, { lock: 'one', timeout: name === 'first' ? 60 : 1000 }),
     );
     const first = failure(f('first')).then(() => log.push('first gave up'));
     await Promise.all([first, f('second')]);
@@ -89,12 +89,30 @@ describe('plugins from other packages', () => {
     }
   });
 
+  it('a lock leaves no timer behind, which would keep Node.js running', async () => {
+    vi.useFakeTimers();
+    try {
+      const controller = new AbortController();
+      const f = createFlow({ plugins: { lock: locks() } })('f', (_, { run }) =>
+        run(() => sleep(5), undefined, { lock: 'john' }),
+      );
+      const ended = failure(f(undefined, { signal: controller.signal }));
+      await vi.advanceTimersByTimeAsync(1);
+      controller.abort('user left');
+      await vi.advanceTimersByTimeAsync(10);
+      await ended;
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('a lock around a flow waits for every step in it', async () => {
     const log: string[] = [];
-    const deaf = () => sleep(80).then(() => log.push('ended'));
+    const ignoresSignal = () => sleep(80).then(() => log.push('ended'));
     const plugins = { lock: locks() };
     const outer = createFlow({ plugins });
-    const inner = flow('inner', (_, { run }) => run(deaf));
+    const inner = flow('inner', (_, { run }) => run(ignoresSignal));
     const f = outer('f', async (_, { run }) => {
       await run(asResult(inner), undefined, { lock: 'one', timeout: 60 });
       await run(() => log.push('next'), undefined, { lock: 'one' });
@@ -121,7 +139,7 @@ describe('plugins from other packages', () => {
   it('a limit takes a turn for each try, and waiting for it takes no time from the step', async () => {
     const limit = { take: vi.fn(() => sleep(30)) };
     const step = vi.fn(boom);
-    const f = createFlow({ plugins: { limit: limits }, timeout: 20, retry: twice })('f', (_, { run }) =>
+    const f = createFlow({ plugins: { limit: limits }, timeout: 20, retry: twoAttempts })('f', (_, { run }) =>
       run(step, undefined, { limit }),
     );
     expect((await failure(f())).cause).toMatchObject({ message: 'boom' });
@@ -131,7 +149,7 @@ describe('plugins from other packages', () => {
   it('a circuit breaker counts a timeout as a failure', async () => {
     const hang = vi.fn(() => sleep(10_000));
     const state = breaker(1);
-    const f = createFlow({ plugins: { breaker: breakers }, timeout: 5, retry: twice })('f', (_, { run }) =>
+    const f = createFlow({ plugins: { breaker: breakers }, timeout: 5, retry: twoAttempts })('f', (_, { run }) =>
       run(hang, undefined, { breaker: state }),
     );
     expect((await failure(f())).message).toBe(`f > ${hang.name}: the service is down`);
@@ -150,14 +168,14 @@ describe('a plugin', () => {
           path: ['f', 'step'],
           kind: 'step',
           input: 7,
-          options: { timeout: undefined, retry: twice },
+          options: { timeout: undefined, retry: twoAttempts },
         });
         return execute();
       },
       attempt: (value, step) => (log.push(`attempt ${value}`), step.execute()),
     };
     const f = createFlow({ plugins: { both } })('f', (n: number, { run }) =>
-      run(() => boom(), n, { both: (input) => `for ${input}`, retry: twice }),
+      run(() => boom(), n, { both: (input) => `for ${input}`, retry: twoAttempts }),
     );
     await failure(f(7));
     expect(log).toEqual(['run for 7', 'attempt for 7', 'attempt for 7']);
@@ -165,7 +183,7 @@ describe('a plugin', () => {
 
   it('is only called for a step with its option', async () => {
     const log: string[] = [];
-    const f = createFlow({ plugins: { note: noting(log) } })('f', async (_, { run }) => {
+    const f = createFlow({ plugins: { note: loggingPlugin(log) } })('f', async (_, { run }) => {
       await run(() => {});
       await run(() => {}, undefined, { note: undefined });
       await run(() => {}, undefined, { note: 'a' });
@@ -176,7 +194,7 @@ describe('a plugin', () => {
 
   it('with the highest priority goes around the others, however the object is written', async () => {
     const log: string[] = [];
-    const [high, low] = [noting(log, 2), noting(log, 1)];
+    const [high, low] = [loggingPlugin(log, 2), loggingPlugin(log, 1)];
     for (const plugins of [
       { high, low },
       { low, high },
@@ -190,13 +208,15 @@ describe('a plugin', () => {
   it('can not have the same priority as another one that it meets', () => {
     const message =
       'the plugins "a" and "b" have the same priority. Give the one that goes around the other a higher one';
-    expect(() => createFlow({ plugins: { a: noting([]), b: noting([]) } })).toThrow(new TypeError(message));
+    expect(() => createFlow({ plugins: { a: loggingPlugin([]), b: loggingPlugin([]) } })).toThrow(
+      new TypeError(message),
+    );
     expect(() => createFlow({ plugins: { a: limits, b: limits } })).toThrow(TypeError);
     expect(() => createFlow({ plugins: { lock: locks(), breaker: breakers } })).not.toThrow(); // they never meet
   });
 
   it('goes around the hooks of a step, so they are not told about one that did not run here', async () => {
-    const elsewhere: Plugin<string> = { run: async (value, step) => step.resolve(value) };
+    const elsewhere: Plugin<string> = { run: async (value, step) => step.resolveWith(value) };
     const onStart = vi.fn();
     const step = vi.fn(() => 'here');
     const f = createFlow({ plugins: { elsewhere }, hooks: { onStart } })('f', (_, { run }) =>
@@ -209,7 +229,7 @@ describe('a plugin', () => {
 
   it('counts for a flow as a whole, given with `run` or when it was made', async () => {
     const log: string[] = [];
-    const appFlow = createFlow({ plugins: { note: noting(log) } });
+    const appFlow = createFlow({ plugins: { note: loggingPlugin(log) } });
     const inner = appFlow('inner', (n: number, { run }) => run(() => log.push('inside'), n), { note: (n) => `${n}` });
     await inner(1);
     await appFlow('outer', (_, { run }) => run(inner, 2, { note: 'other' }))();
@@ -218,14 +238,16 @@ describe('a plugin', () => {
 
   it('that fails after the step ran has its work undone, and the path says where', async () => {
     const undo = vi.fn();
-    const late: Plugin<true> = { run: (_, step) => step.execute().then(boom) };
+    const failsAfterStep: Plugin<true> = { run: (_, step) => step.execute().then(boom) };
     const inner = flow('inner', (_, { run }) => run(withUndo(() => {}, undo)));
-    const f = createFlow({ plugins: { late } })('f', async (_, { run }) => {
-      const { ok } = await run(asResult(inner), undefined, { late: true });
+    const f = createFlow({ plugins: { failsAfterStep } })('f', async (_, { run }) => {
+      const { ok } = await run(asResult(inner), undefined, { failsAfterStep: true });
       return [ok, undo.mock.calls.length];
     });
     expect(await f()).toEqual([false, 1]);
-    const g = createFlow({ plugins: { late } })('g', (_, { run }) => run(() => {}, undefined, { late: true }));
+    const g = createFlow({ plugins: { failsAfterStep } })('g', (_, { run }) =>
+      run(() => {}, undefined, { failsAfterStep: true }),
+    );
     expect((await failure(g())).message).toBe('g > step: boom');
   });
 
@@ -233,7 +255,7 @@ describe('a plugin', () => {
     const aborted = vi.fn();
     const hang = (_: void, { signal }: Scope) => new Promise(() => signal.addEventListener('abort', aborted));
     const impatient: Plugin<true> = {
-      run: (_, step) => Promise.race([step.execute(), sleep(5).then(() => step.resolve('no answer'))]),
+      run: (_, step) => Promise.race([step.execute(), sleep(5).then(() => step.resolveWith('no answer'))]),
     };
     const f = createFlow({ plugins: { impatient } })('f', (_, { run }) => run(hang, undefined, { impatient: true }));
     expect(await f()).toBe('no answer');
@@ -241,11 +263,11 @@ describe('a plugin', () => {
   });
 
   it('can stop the step with a signal, which ends its tries', async () => {
-    const lost = new AbortController();
-    const step = vi.fn(() => lost.abort(new Error('lost the lock')) ?? sleep(10_000));
-    const lease: Plugin<true> = { run: (_, { execute }) => execute(lost.signal) };
+    const lockLost = new AbortController();
+    const step = vi.fn(() => lockLost.abort(new Error('lost the lock')) ?? sleep(10_000));
+    const lease: Plugin<true> = { run: (_, { execute }) => execute(lockLost.signal) };
     const f = createFlow({ plugins: { lease } })('f', (_, { run }) =>
-      run(step, undefined, { lease: true, retry: twice }),
+      run(step, undefined, { lease: true, retry: twoAttempts }),
     );
     expect((await failure(f())).cause).toMatchObject({ message: 'lost the lock' });
     expect(step).toHaveBeenCalledOnce();
@@ -253,19 +275,19 @@ describe('a plugin', () => {
 
   it('learns that the step has ended after its last try, not between two', async () => {
     const log: string[] = [];
-    const early: Plugin<true> = {
+    const logsEnd: Plugin<true> = {
       run: (_, step) => {
         const output = step.execute();
-        void step.ended().then(() => log.push('ended'));
+        void step.waitUntilEnded().then(() => log.push('ended'));
         return output;
       },
     };
-    const f = createFlow({ plugins: { early } })('f', async (_, { run }) => {
+    const f = createFlow({ plugins: { logsEnd } })('f', async (_, { run }) => {
       await run(
         asResult(() => (log.push('try'), boom())),
         undefined,
         {
-          early: true,
+          logsEnd: true,
           retry: { attempts: 2, delay: 5 },
         },
       );
@@ -294,7 +316,7 @@ describe('a plugin', () => {
 
   it('is called for the undo of a flow with the options that the flow was made with', async () => {
     const log: string[] = [];
-    const appFlow = createFlow({ plugins: { note: noting(log) } });
+    const appFlow = createFlow({ plugins: { note: loggingPlugin(log) } });
     const inner = appFlow('inner', () => {}, { note: 'inner' });
     const f = appFlow('f', async (_, { run }) => {
       await run(withUndo(asResult(inner), () => log.push('undo')));
@@ -313,12 +335,12 @@ describe('a plugin', () => {
       run(
         withUndo(boom, () => {}, { timeout: 50 }),
         n,
-        { watch: (input) => `${input}`, retry: twice },
+        { watch: (input) => `${input}`, retry: twoAttempts },
       ),
     );
     await failure(f(7));
     expect(seen).toEqual([
-      ['7', 'step', { timeout: undefined, retry: twice }],
+      ['7', 'step', { timeout: undefined, retry: twoAttempts }],
       ['7', 'undo', { timeout: 50, retry: undefined }],
     ]);
   });
@@ -383,7 +405,7 @@ it('checks the types of the options', () => {
     flow('f', (_, { run }) => run(boom, undefined, { lock: 'one' }));
     // @ts-expect-error every step already has this option
     createFlow({ plugins: { timeout: locks() } });
-    // @ts-expect-error an output from elsewhere needs `resolve`
+    // @ts-expect-error an output from elsewhere needs `resolveWith`
     const wrong: Plugin<string> = { run: async () => 'saved' };
     const used: Plugin<string> = { run: (_, step: PluginStep<never>) => step.execute() };
     return [wrong, used];
