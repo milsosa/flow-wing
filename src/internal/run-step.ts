@@ -23,7 +23,7 @@ export async function callStep<In, Out, Context>(
   step: Step<In, Out, Context>,
   input: In,
   parent: Scope<Context>,
-  call: StepCall = { label: step.name },
+  call: StepCall,
 ): Promise<Awaited<Out>> {
   if (isLayered(step)) return callThroughLayer(step, input, parent, call);
   const { label, kind = 'step', handled = false } = call;
@@ -73,9 +73,13 @@ export function createScope<Context>(
   settings: Omit<Scope<Context>, 'run'>,
   innerSteps = new InnerSteps(settings.signal),
 ): Scope<Context> {
-  const scope: Scope<Context> = {
-    ...settings,
-    run: (step, input) => innerSteps.start((signal) => callStep(step, input, { ...scope, signal })),
-  };
+  function run<Out>(step: Step<void, Out, Context>): Promise<Awaited<Out>>;
+  function run<In, Out>(step: Step<In, Out, Context>, input: In): Promise<Awaited<Out>>;
+  function run<In, Out>(step: Step<In | undefined, Out, Context>, input?: In) {
+    // `wrap` runs its own step this way, as a part of the step around it.
+    const label = step.name || (isSelfStopping(step) ? '' : 'step');
+    return innerSteps.start((signal) => callStep(step, input, { ...scope, signal }, { label }));
+  }
+  const scope: Scope<Context> = { ...settings, run };
   return scope;
 }
