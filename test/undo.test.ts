@@ -1,5 +1,5 @@
 import { describe, expect, expectTypeOf, it, vi } from 'vitest';
-import { all, asResult, each, flow, retry, withUndo } from '../src/index.ts';
+import { all, asResult, each, flow, withUndo } from '../src/index.ts';
 import type { FlowError, Step } from '../src/index.ts';
 import { boom, failure, sleep } from './helpers.ts';
 
@@ -106,12 +106,11 @@ describe('undo', () => {
     expect(log).toEqual([...undone, 'cancel order']);
   });
 
-  it('is named after its step, also inside a step that changes how it runs', async () => {
+  it('is named after its step', async () => {
     const charge = withUndo(boom, boom);
     const paths = async (step: Step<void, unknown>) =>
       (await failure(flow('f').pipe('charge', step)())).undoErrors.map(({ path }) => path.join(' > '));
     expect(await paths(charge)).toEqual(['f > undo charge']);
-    expect(await paths(retry(charge, { attempts: 1 }))).toEqual(['f > charge > undo charge']);
     expect(charge.name).toBe('boom');
   });
 

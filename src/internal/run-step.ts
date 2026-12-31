@@ -1,10 +1,14 @@
 import { isFrom, toFlowError, withUndoErrors } from '../errors.ts';
 import type { StepInfo } from '../types/hooks.ts';
+import type { StepOptions } from '../types/options.ts';
 import type { Scope, Step } from '../types/step.ts';
 import { isSelfStopping } from './self-stopping.ts';
 import { InnerSteps } from './inner-steps.ts';
 import { tellHooks } from './hooks.ts';
 import { callThroughLayer, isLayered } from './layer.ts';
+import { optionsMadeWith } from './made-with.ts';
+import { checkOptions } from './options.ts';
+import { runTries } from './run-tries.ts';
 import { handOver, rollBack, undoList } from './undo.ts';
 import type { UndoList } from './undo.ts';
 import { untilAborted } from './until-aborted.ts';
@@ -14,6 +18,7 @@ export interface StepCall {
   /** Its name in paths. Without one it runs as a part of its parent, not as a step of its own. */
   readonly label: string;
   readonly kind?: StepInfo['kind'];
+  readonly options?: StepOptions | undefined;
   /** Whether `asResult` turns its failure into a value. */
   readonly handled?: boolean;
 }
@@ -26,12 +31,15 @@ export async function callStep<In, Out, Context>(
   call: StepCall,
 ): Promise<Awaited<Out>> {
   if (isLayered(step)) return callThroughLayer(step, input, parent, call);
-  const { label, kind = 'step', handled = false } = call;
+  const { label, kind = 'step', handled = false, options } = call;
   if (!label) return execute(step, input, parent);
 
   const path = [...parent.path, label];
   const info: StepInfo = { name: label, path, kind, input, signal: parent.signal };
-  return tellHooks(info, parent.hooks, handled, () => execute(step, input, { ...parent, path }));
+  const scope = { ...parent, path };
+  return tellHooks(info, parent.hooks, handled, () =>
+    runTries({ ...optionsMadeWith(step), ...options }, scope, (signal) => execute(step, input, { ...scope, signal })),
+  );
 }
 
 /**
@@ -74,11 +82,11 @@ export function createScope<Context>(
   innerSteps = new InnerSteps(settings.signal),
 ): Scope<Context> {
   function run<Out>(step: Step<void, Out, Context>): Promise<Awaited<Out>>;
-  function run<In, Out>(step: Step<In, Out, Context>, input: In): Promise<Awaited<Out>>;
-  function run<In, Out>(step: Step<In | undefined, Out, Context>, input?: In) {
-    // `wrap` runs its own step this way, as a part of the step around it.
-    const label = step.name || (isSelfStopping(step) ? '' : 'step');
-    return innerSteps.start((signal) => callStep(step, input, { ...scope, signal }, { label }));
+  function run<In, Out>(step: Step<In, Out, Context>, input: In, options?: StepOptions): Promise<Awaited<Out>>;
+  function run<In, Out>(step: Step<In | undefined, Out, Context>, input?: In, options?: StepOptions) {
+    checkOptions(options);
+    const label = step.name || 'step';
+    return innerSteps.start((signal) => callStep(step, input, { ...scope, signal }, { label, options }));
   }
   const scope: Scope<Context> = { ...settings, run };
   return scope;

@@ -1,13 +1,18 @@
+import { keepOptions } from './internal/made-with.ts';
+import { checkOptions } from './internal/options.ts';
 import { selfStopping } from './internal/self-stopping.ts';
 import { callStep, createScope } from './internal/run-step.ts';
 import { handOver, rollBack, undoList } from './internal/undo.ts';
 import type { UndoList } from './internal/undo.ts';
 import type { Chain, Flow } from './types/flow.ts';
+import type { StepOptions } from './types/options.ts';
 import type { FlowScope, Scope, Step } from './types/step.ts';
 
 /**
  * Makes a flow from an async function, which calls its steps with `run`. A flow is an async function too: call it with its
  * input. Everything else in it is ordinary code, and a flow can be a step of another flow.
+ *
+ * Options such as `timeout` count for the flow as a whole, wherever it is called.
  *
  * Only what is called with `run` shows in errors and hooks, is cancelled, and is undone. So put the work into steps.
  * @example
@@ -21,20 +26,24 @@ import type { FlowScope, Scope, Step } from './types/step.ts';
 export function flow<Out, In = void, Context = unknown>(
   name: string,
   fn: (input: In, scope: FlowScope<Context>) => Out,
+  options?: StepOptions,
 ): Flow<In, Awaited<Out>, Context>;
 /** Starts an empty flow, to extend with `.pipe()` and `.also()`. */
 export function flow<In = void, Context = unknown>(name?: string): Chain<In, In, Context>;
 export function flow<In, Out, Context>(
   name = 'flow',
   fn?: (input: In, scope: FlowScope<Context>) => Out,
+  options?: StepOptions,
 ): Flow<In, Awaited<Out>, Context> | Chain<In, In, Context> {
-  return fn ? fromFunction(name, fn) : build<In, In, Context>(name, 0, async (input) => ({ value: input }));
+  return fn ? fromFunction(name, fn, options) : build<In, In, Context>(name, 0, async (input) => ({ value: input }));
 }
 
 function fromFunction<In, Out, Context>(
   name: string,
   fn: (input: In, scope: FlowScope<Context>) => Out,
+  stepOptions: StepOptions | undefined,
 ): Flow<In, Awaited<Out>, Context> {
+  checkOptions(stepOptions);
   const run = async (input: In, options: Partial<Scope<Context>> = {}): Promise<Awaited<Out>> => {
     // Called by another flow, which has already made it a step.
     if (isScope(options)) return await fn(input, options);
@@ -44,6 +53,7 @@ function fromFunction<In, Out, Context>(
     const context = options.context as Context;
     return callStep(run, input, createScope({ context, signal, path, hooks }), { label: name });
   };
+  keepOptions(run, stepOptions);
   return Object.defineProperty(run, 'name', { value: name });
 }
 

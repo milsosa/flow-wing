@@ -4,12 +4,12 @@
 <text x="0" y="88" fill="#374151" font-size="12" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" xml:space="preserve">await holdTrip(city, { signal: page.signal })</text>
 <text x="0" y="116" fill="#374151" font-size="12" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" xml:space="preserve">const [flight, hotel] = await Promise.all([</text>
 <text x="640" y="116" fill="#6b7280" font-size="12" text-anchor="end">at once</text>
-<text x="16" y="138" fill="#6b7280" font-size="12" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" xml:space="preserve">findFlight: each(asResult(timeout(askAirline, 200)))</text>
+<text x="16" y="138" fill="#6b7280" font-size="12" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" xml:space="preserve">findFlight: each(asResult(askAirline), { timeout: 200 })</text>
 <text x="640" y="138" fill="#6b7280" font-size="12" text-anchor="end">at once</text>
 <path d="M130 164H600" stroke="#e5e7eb"/><text x="32" y="168" fill="#374151" font-size="13">Air One</text>
 <path d="M130 196H600" stroke="#e5e7eb"/><text x="32" y="200" fill="#374151" font-size="13">Fly Two</text>
 <path d="M130 228H600" stroke="#e5e7eb"/><text x="32" y="232" fill="#374151" font-size="13">Sky Three</text>
-<text x="16" y="266" fill="#6b7280" font-size="12" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" xml:space="preserve">findHotel: retry(timeout(askHotels, 200), { attempts: 2 })</text>
+<text x="16" y="266" fill="#6b7280" font-size="12" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" xml:space="preserve">run(askHotels, city, { timeout: 200, retry: { attempts: 2 } })</text>
 <path d="M130 292H600" stroke="#e5e7eb"/><text x="32" y="296" fill="#374151" font-size="13">hotels</text>
 <text x="0" y="326" fill="#374151" font-size="12" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" xml:space="preserve">await run(each(holdOffer), [flight, hotel])</text>
 <text x="640" y="326" fill="#6b7280" font-size="12" text-anchor="end">then</text>

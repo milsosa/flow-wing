@@ -9,7 +9,7 @@ import {
   PeriodicExportingMetricReader,
 } from '@opentelemetry/sdk-metrics';
 import { afterEach, expect, it } from 'vitest';
-import { all, asResult, each, flow, retry, withUndo } from '../src/index.ts';
+import { all, asResult, each, flow, withUndo } from '../src/index.ts';
 import type { StepInfo } from '../src/index.ts';
 import { openTelemetry } from '../src/otel.ts';
 import { sleep } from './helpers.ts';
@@ -45,9 +45,11 @@ it('nests spans like the steps, and what a step calls inside its span', async ()
     await query();
     if (++calls === 1) throw new Error('try again');
   };
-  const f = flow('f')
-    .also(retry(load, { attempts: 2, delay: 5 }))
-    .pipe('both', all({ a: query, b: query }));
+  const both = all({ a: query, b: query });
+  const f = flow('f', async (_, { run }) => {
+    await run(load, undefined, { retry: { attempts: 2, delay: 5 } });
+    return run(both, undefined);
+  });
   await tracer.startActiveSpan('GET /', async (span) => {
     await f(undefined, { hooks: openTelemetry() });
     span.end();
@@ -60,7 +62,7 @@ it('nests spans like the steps, and what a step calls inside its span', async ()
       '    load',
       '      SELECT',
       '      SELECT',
-      '    both',
+      '    all',
       '      a',
       '        SELECT',
       '      b',
