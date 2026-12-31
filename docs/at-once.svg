@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-20 -16 680 268" width="680" height="268" role="img" aria-label="Three steps at once, and then a fourth" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14">
+<style>@keyframes f0s0{0%,0.01%{transform:scaleX(0)}19.61%,100%{transform:scaleX(1)}}.f0s0{animation:f0s0 6.07s linear infinite;transform-origin:145px 0}@keyframes f0s1{0%,19.61%{opacity:0}21.11%,100%{opacity:1}}.f0s1{animation:f0s1 6.07s linear infinite;transform-origin:0 0}@keyframes f0s2{0%,0.01%{transform:scaleX(0)}43.14%,100%{transform:scaleX(1)}}.f0s2{animation:f0s2 6.07s linear infinite;transform-origin:145px 0}@keyframes f0s3{0%,43.14%{opacity:0}44.64%,100%{opacity:1}}.f0s3{animation:f0s3 6.07s linear infinite;transform-origin:0 0}@keyframes f0s4{0%,0.01%{transform:scaleX(0)}11.76%,100%{transform:scaleX(1)}}.f0s4{animation:f0s4 6.07s linear infinite;transform-origin:145px 0}@keyframes f0s5{0%,11.76%{opacity:0}13.26%,100%{opacity:1}}.f0s5{animation:f0s5 6.07s linear infinite;transform-origin:0 0}@keyframes f0s6{0%,43.14%{transform:scaleX(0)}58.82%,100%{transform:scaleX(1)}}.f0s6{animation:f0s6 6.07s linear infinite;transform-origin:478.67px 0}@keyframes f0s7{0%,58.82%{opacity:0}60.32%,100%{opacity:1}}.f0s7{animation:f0s7 6.07s linear infinite;transform-origin:0 0}@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style>
+<rect x="-20" y="-16" width="680" height="268" rx="12" fill="#fff"/>
+<g transform="translate(0 0)">
+<text x="0" y="15" fill="#111827" font-weight="600">Three steps at once, and the next one waits for all</text>
+<text x="0" y="44" fill="#6b7280" font-size="12">steps of <tspan font-weight="600">createReport</tspan></text>
+<text x="632" y="44" fill="#6b7280" font-size="12" text-anchor="end">time</text>
+<path d="M145 52H632m-5 -4l5 4l-5 4" stroke="#6b7280" fill="none"/>
+<path d="M145 48V52" stroke="#6b7280" fill="none"/>
+<text x="145" y="44" fill="#6b7280" font-size="12" text-anchor="middle">0</text>
+<path d="M296.67 48V52" stroke="#6b7280" fill="none"/>
+<text x="296.67" y="44" fill="#6b7280" font-size="12" text-anchor="middle">0.5 s</text>
+<path d="M448.33 48V52" stroke="#6b7280" fill="none"/>
+<text x="448.33" y="44" fill="#6b7280" font-size="12" text-anchor="middle">1 s</text>
+<path d="M600 48V52" stroke="#6b7280" fill="none"/>
+<path d="M145 82H600" stroke="#e5e7eb" fill="none"/>
+<text x="0" y="87" fill="#374151">user</text>
+<path d="M145 126H600" stroke="#e5e7eb" fill="none"/>
+<text x="0" y="131" fill="#374151">orders</text>
+<path d="M145 170H600" stroke="#e5e7eb" fill="none"/>
+<text x="0" y="175" fill="#374151">plan</text>
+<path d="M145 214H600" stroke="#e5e7eb" fill="none"/>
+<text x="0" y="219" fill="#374151">write</text>
+<g class="f0s0"><rect x="145" y="81" width="151.67" height="2" fill="#1d4ed8"/></g>
+<g class="f0s1"><circle cx="296.67" cy="82" r="5" fill="#1d4ed8" stroke="#1d4ed8" stroke-width="2"/></g>
+<g class="f0s2"><rect x="145" y="125" width="333.67" height="2" fill="#1d4ed8"/></g>
+<g class="f0s3"><circle cx="478.67" cy="126" r="5" fill="#1d4ed8" stroke="#1d4ed8" stroke-width="2"/></g>
+<g class="f0s4"><rect x="145" y="169" width="91" height="2" fill="#1d4ed8"/></g>
+<g class="f0s5"><circle cx="236" cy="170" r="5" fill="#1d4ed8" stroke="#1d4ed8" stroke-width="2"/></g>
+<g class="f0s6"><rect x="478.67" y="213" width="121.33" height="2" fill="#1d4ed8"/></g>
+<g class="f0s7"><circle cx="600" cy="214" r="5" fill="#1d4ed8" stroke="#1d4ed8" stroke-width="2"/></g>
+</g>
+</svg>

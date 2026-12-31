@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-20 -16 680 224" width="680" height="224" role="img" aria-label="Three steps, one after the other" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14">
+<style>@keyframes f0s0{0%,0.01%{transform:scaleX(0)}17.78%,100%{transform:scaleX(1)}}.f0s0{animation:f0s0 5.36s linear infinite;transform-origin:145px 0}@keyframes f0s1{0%,17.78%{opacity:0}19.28%,100%{opacity:1}}.f0s1{animation:f0s1 5.36s linear infinite;transform-origin:0 0}@keyframes f0s2{0%,17.78%{opacity:0}19.28%,100%{opacity:1}}.f0s2{animation:f0s2 5.36s linear infinite;transform-origin:0 0}@keyframes f0s3{0%,17.78%{transform:scaleX(0)}35.56%,100%{transform:scaleX(1)}}.f0s3{animation:f0s3 5.36s linear infinite;transform-origin:296.67px 0}@keyframes f0s4{0%,35.56%{opacity:0}37.06%,100%{opacity:1}}.f0s4{animation:f0s4 5.36s linear infinite;transform-origin:0 0}@keyframes f0s5{0%,35.56%{opacity:0}37.06%,100%{opacity:1}}.f0s5{animation:f0s5 5.36s linear infinite;transform-origin:0 0}@keyframes f0s6{0%,35.56%{transform:scaleX(0)}53.33%,100%{transform:scaleX(1)}}.f0s6{animation:f0s6 5.36s linear infinite;transform-origin:448.33px 0}@keyframes f0s7{0%,53.33%{opacity:0}54.83%,100%{opacity:1}}.f0s7{animation:f0s7 5.36s linear infinite;transform-origin:0 0}@keyframes f0s8{0%,53.33%{opacity:0}54.83%,100%{opacity:1}}.f0s8{animation:f0s8 5.36s linear infinite;transform-origin:0 0}@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style>
+<rect x="-20" y="-16" width="680" height="224" rx="12" fill="#fff"/>
+<g transform="translate(0 0)">
+<text x="0" y="15" fill="#111827" font-weight="600">Each step gets the answer of the one before</text>
+<text x="0" y="44" fill="#6b7280" font-size="12">steps of <tspan font-weight="600">convert</tspan></text>
+<text x="632" y="44" fill="#6b7280" font-size="12" text-anchor="end">time</text>
+<path d="M145 52H632m-5 -4l5 4l-5 4" stroke="#6b7280" fill="none"/>
+<path d="M145 48V52" stroke="#6b7280" fill="none"/>
+<text x="145" y="44" fill="#6b7280" font-size="12" text-anchor="middle">0</text>
+<path d="M220.83 48V52" stroke="#6b7280" fill="none"/>
+<text x="220.83" y="44" fill="#6b7280" font-size="12" text-anchor="middle">0.2 s</text>
+<path d="M296.67 48V52" stroke="#6b7280" fill="none"/>
+<text x="296.67" y="44" fill="#6b7280" font-size="12" text-anchor="middle">0.4 s</text>
+<path d="M372.5 48V52" stroke="#6b7280" fill="none"/>
+<text x="372.5" y="44" fill="#6b7280" font-size="12" text-anchor="middle">0.6 s</text>
+<path d="M448.33 48V52" stroke="#6b7280" fill="none"/>
+<text x="448.33" y="44" fill="#6b7280" font-size="12" text-anchor="middle">0.8 s</text>
+<path d="M524.17 48V52" stroke="#6b7280" fill="none"/>
+<text x="524.17" y="44" fill="#6b7280" font-size="12" text-anchor="middle">1 s</text>
+<path d="M600 48V52" stroke="#6b7280" fill="none"/>
+<path d="M145 82H600" stroke="#e5e7eb" fill="none"/>
+<text x="0" y="87" fill="#374151">double</text>
+<path d="M145 126H600" stroke="#e5e7eb" fill="none"/>
+<text x="0" y="131" fill="#374151">add one</text>
+<path d="M145 170H600" stroke="#e5e7eb" fill="none"/>
+<text x="0" y="175" fill="#374151">to text</text>
+<g class="f0s0"><rect x="145" y="81" width="151.67" height="2" fill="#1d4ed8"/></g>
+<g class="f0s1"><circle cx="296.67" cy="82" r="5" fill="#1d4ed8" stroke="#1d4ed8" stroke-width="2"/></g>
+<g class="f0s2"><text x="296.67" y="72" fill="#1d4ed8" font-size="12" text-anchor="middle">6</text></g>
+<g class="f0s3"><rect x="296.67" y="125" width="151.66" height="2" fill="#1d4ed8"/></g>
+<g class="f0s4"><circle cx="448.33" cy="126" r="5" fill="#1d4ed8" stroke="#1d4ed8" stroke-width="2"/></g>
+<g class="f0s5"><text x="448.33" y="116" fill="#1d4ed8" font-size="12" text-anchor="middle">7</text></g>
+<g class="f0s6"><rect x="448.33" y="169" width="151.67" height="2" fill="#1d4ed8"/></g>
+<g class="f0s7"><circle cx="600" cy="170" r="5" fill="#1d4ed8" stroke="#1d4ed8" stroke-width="2"/></g>
+<g class="f0s8"><text x="600" y="160" fill="#1d4ed8" font-size="12" text-anchor="middle">"7"</text></g>
+</g>
+</svg>

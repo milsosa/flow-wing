@@ -12,5 +12,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src", "test", "examples", "benchmarks"]
+  "include": ["src", "test", "examples", "benchmarks", "scripts"]
 }

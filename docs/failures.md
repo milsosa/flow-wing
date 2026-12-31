@@ -1,0 +1,197 @@
+# Failures
+
+What to do when a step fails, takes too long, or isn't needed any more.
+
+A flow rejects with a `FlowError`:
+
+- `path` names the step that failed, such as `['holdTrip', 'findFlight', 'listAirlines']`. The message has it too, so you still
+  see it where a stack trace gets cut off.
+- `cause` is the original error, with its stack.
+- `undoErrors` lists the [undos](#undoing) that failed too.
+
+## Carrying on
+
+In a flow, `try` and `catch` work as in any function. This one asks a second service when the first has given up:
+
+```ts
+const findRate = flow('findRate', async (currency: string, { run }) => {
+  try {
+    return await run(loadRate, currency);
+  } catch {
+    return run(loadRateElsewhere, currency);
+  }
+});
+```
+
+For steps that run at once, use `asResult`. It turns a failure into a value, as `Promise.allSettled` does, so that one failure
+doesn't end the others:
+
+```ts
+const results = await run(each(asResult(sendInvite)), guests);
+const invited = results.filter(({ ok }) => ok); // each one is { ok: true, value } or { ok: false, error }
+```
+
+The options that you give to `run` reach the step inside: `run(asResult(loadTips), id, { timeout: 100 })`. Cancelling the flow still
+stops it.
+
+## Limiting the time
+
+```ts
+await run(callBank, payment, { timeout: 2000 }); // milliseconds
+```
+
+After that the step fails, and its `signal` tells it to stop. An answer that comes later is ignored.
+
+## Trying again
+
+```ts
+await run(callBank, payment, { timeout: 2000, retry: { attempts: 3 } }); // 3 tries, of 2 seconds each
+```
+
+![One try takes too long, one fails, and the third works](retry.svg)
+
+| Option        | It says                                                                                                    |
+| ------------- | ---------------------------------------------------------------------------------------------------------- |
+| `attempts`    | how many tries, counting the first                                                                         |
+| `delay`       | milliseconds before the second try, 200 by default                                                         |
+| `backoff`     | `'exponential'`, the default, doubles the wait each time, up to 30 seconds. `'constant'` keeps it the same |
+| `shouldRetry` | whether a failure is worth another try. It gets the `FlowError`. Without it, every failure is              |
+
+`delay` can also be a function of how many tries have failed. Half of an exponential wait is random, so that many clients don't all
+come back at the same moment.
+
+A declined card stays declined, so it can fail at once, while a timeout gets three tries:
+
+```ts
+await run(callBank, payment, {
+  retry: { attempts: 3, shouldRetry: ({ cause }) => !(cause instanceof CardDeclined) }, // an error of your own
+});
+```
+
+For rules of your own, `retry` can be a function. It gets the error and how many tries have failed, and returns the milliseconds to
+wait, or `false` to give up:
+
+```ts
+// Your own error, thrown by loadCustomer when the server answers "too many requests" and how long to wait
+class RateLimited extends Error {
+  retryAfterMs = 1000;
+}
+
+const whenServerSays = (error: FlowError, failures: number) =>
+  error.cause instanceof RateLimited && failures < 10 && error.cause.retryAfterMs;
+
+await run(loadCustomer, id, { retry: whenServerSays });
+```
+
+A step that is tried again must be safe to repeat. Many services take an id for this, such as the id of the order, and then do the
+work only once.
+
+## Set it once
+
+`createFlow` gives you a `flow` with defaults for all of its steps. An app can have several, such as one for web requests with short
+times and one for nightly jobs with more tries:
+
+```ts
+export const flow = createFlow({ timeout: 1000, retry: { attempts: 3 }, hooks: logTo(console) });
+
+const placeOrder = flow('placeOrder', async (order: Order, { run }) => {
+  await run(chargeCard, order, { timeout: 5000 }); // 3 tries, of 5 seconds each
+  return run(shipParcel, order, { retry: false }); // one try, of 1 second
+});
+```
+
+- An option on a step **replaces** the default as a whole. `retry: { attempts: 5 }` doesn't keep the default `delay`.
+- `false` turns a default off.
+- Defaults count for every function that you call with `run`, for each item of `each`, and for undos. They don't count for a flow as
+  a whole, so tries don't multiply, and a long flow isn't cut off.
+- A flow inside another one keeps the defaults of its own `createFlow`. One made with plain `flow` uses those of the flow around it.
+
+Options that you give to a flow count for all of it. This gives each try 1 second, and all of them together 10:
+
+```ts
+const charge = flow('charge', (order: Order, { run }) =>
+  run(chargeCard, order, { timeout: 1000, retry: { attempts: 5 } }),
+);
+
+await run(charge, order, { timeout: 10_000 });
+```
+
+## Cancelling
+
+```ts
+await signup(email, { signal: AbortSignal.timeout(5000) });
+```
+
+The flow rejects at once, or as soon as it has [undone](#undoing) what was finished, and the error names the step that was running.
+JavaScript can't stop a function from outside, so that step carries on in the background unless it uses `signal`. Pass it on
+wherever you can:
+
+```ts
+const loadUser = async (id: string, { signal }: Scope) => {
+  const answer = await fetch(`https://users.example.com/${id}`, { signal });
+  return answer.text();
+};
+```
+
+## Undoing
+
+Most flows don't need this. If a step only reads, there is nothing to undo, and if all the writes go to one database, a
+transaction is safer. If the steps belong to different services, each of them should undo its own work when it hears that
+something failed, which is a saga over your event bus.
+
+`withUndo` is for what is left: one process that changes things in several places, and would leave a mess behind if it stopped
+halfway. Here, files without a record:
+
+```ts
+const savePhoto = withUndo(uploadPhoto, deletePhoto);
+const savePreview = withUndo(uploadPreview, deletePreview, { timeout: 5000, retry: { attempts: 10 } });
+
+const publishPhoto = flow('publishPhoto', async (photo: Photo, { run }) => {
+  await run(savePhoto, photo);
+  await run(savePreview, photo);
+  return run(saveRecord, photo);
+});
+```
+
+![Saving the record fails, so the preview is deleted, and then the photo](undo.svg)
+
+If saving fails, or the run is cancelled, the flow deletes the preview, then the photo, and only then rejects.
+
+What to know when you write an undo:
+
+- **It is a best effort.** The undos are kept in memory, so if the process dies, nothing is undone, unless the run
+  [saves its steps](saving.md). Clean up leftovers with a regular job if they matter.
+- **It also runs for the step that failed**, because an upload that timed out may still have arrived. So it must be safe to run
+  when there is nothing to undo.
+- It gets the step's input, and a scope with the step's `output`, which is `undefined` if the step failed.
+- Its options are the third argument of `withUndo`. An undo often deserves more tries than its step. Without options it gets the
+  defaults, but not the `timeout` and `retry` of its step.
+- The flow waits for it, even when it's cancelled. Give it a `timeout`, or one that never answers holds the flow forever.
+- If it fails, the others still run. The error lists it in `undoErrors`: that work is still there, so tell someone.
+
+What is undone when:
+
+- A flow inside another one is undone too if the outer one fails later. If you give that flow an undo with `withUndo`, only this one
+  runs.
+- If a flow inside fails and you catch that, what had finished in it is undone before you carry on. The same goes for a failure that
+  `asResult` turned into a value.
+- No new try starts after an undo has failed, because it could do the same work twice.
+
+### Cleaning up in any case
+
+An undo is for failures. To clean up in any case, such as closing a file, use JavaScript's own `await using` in the flow:
+
+```ts
+const importFile = flow('importFile', async (path: string, { run }) => {
+  await using file = await run(openFile, path); // closed when the flow ends, whether it worked or not
+  return run(importRows, file);
+});
+```
+
+TypeScript compiles this for older versions of Node. Without TypeScript, it needs Node 24.
+
+### If the process can crash
+
+If your process can crash and start again, use one undo for the whole flow, because a new run doesn't know which steps the
+old one finished. [The order example](../examples/README.md#orders) shows how, and is tested against thousands of
+combinations of failures. Or run the flow on a platform that [saves its steps](saving.md).

@@ -25,6 +25,6 @@ it('is drawn with the code it has now', () => {
   const lines = [...picture.matchAll(/monospace"[^>]*>([^<]+)</g)].map(([, line = '']) =>
     line.replace(/^\w+: /, '').replace('&gt;', '>'),
   );
-  expect(lines).toHaveLength(7);
+  expect(lines).toHaveLength(6);
   for (const line of lines) expect(example).toContain(line);
 });
