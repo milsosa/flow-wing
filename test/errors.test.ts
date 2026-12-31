@@ -48,6 +48,17 @@ describe('errors', () => {
     expect(error.undoErrors).toHaveLength(2);
   });
 
+  it('are passed on as they are, so that the app gets the one that the flow threw', async () => {
+    let thrown: unknown;
+    const f = flow('f', async (_, { run }) => {
+      await run(boom).catch((error: unknown) => {
+        thrown = error;
+        throw error;
+      });
+    });
+    expect(await failure(f())).toBe(thrown);
+  });
+
   it('wrap thrown values that are not errors', async () => {
     const refuse = () => Promise.reject('nope');
     const error = await failure(flow('f', (_, { run }) => run(refuse))());

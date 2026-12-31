@@ -30,7 +30,7 @@ export function withUndo<In, Out, Context, UndoContext = Context>(
         withScope(undo, (undoScope: Scope<UndoContext>) => ({ ...undoScope, output })),
         input,
         // Undoing has to work after the run was cancelled, so it gets a signal of its own.
-        { ...scope, signal: new AbortController().signal, [undoList]: [] },
+        { ...scope, signal: new AbortController().signal, [undoList]: undefined },
         {
           label,
           savedAs,
@@ -46,7 +46,7 @@ export function withUndo<In, Out, Context, UndoContext = Context>(
     let output: Awaited<Out>;
     try {
       // This undo covers the whole step, so the undos of the steps inside it are not needed once it's done.
-      output = await callStep(step, input, { ...scope, [undoList]: [] }, call);
+      output = await callStep(step, input, { ...scope, [undoList]: undefined }, call);
     } catch (cause) {
       // At once, and not when the flow fails, because the flow may carry on.
       throw await rollBack([undoWith()], cause, scope.path);

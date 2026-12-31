@@ -9,11 +9,11 @@ import {
   MeterProvider,
   PeriodicExportingMetricReader,
 } from '@opentelemetry/sdk-metrics';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { asResult, each, flow, withUndo } from '../src/index.ts';
 import type { StepInfo } from '../src/index.ts';
 import { openTelemetry } from '../src/otel.ts';
-import { sleep } from './helpers.ts';
+import { boom, failure, sleep } from './helpers.ts';
 
 class Refused extends Error {}
 
@@ -218,4 +218,15 @@ it('measures every step: how often it runs, fails or is cancelled, and how long 
     [{ ...step('f'), 'error.type': 'TypeError' }, 1],
     [{ ...step('f'), 'flow.cancelled': true }, 1],
   ]);
+});
+
+it('reports only the one error if `spanName` throws, and the step works as before', async () => {
+  const reported = vi.spyOn(globalThis, 'queueMicrotask').mockImplementation(() => {});
+  const hooks = openTelemetry({ spanName: boom });
+  expect(await flow('named', () => 1)(undefined, { hooks })).toBe(1);
+  expect(reported).toHaveBeenCalledTimes(1);
+  await failure(flow('named', () => Promise.reject('sold out'))(undefined, { hooks }));
+  expect(reported).toHaveBeenCalledTimes(2);
+  expect(() => reported.mock.calls[0]?.[0]()).toThrow('boom');
+  reported.mockRestore();
 });

@@ -19,7 +19,6 @@ export function trackWork(around: Track | undefined, longest = 30_000) {
   };
   const ended = async () => {
     await allEnded(executing);
-    if (functions.size === 0) return;
     // A function that never ends would keep a lock forever, and with it the undo that needs the same lock.
     const stop = new AbortController();
     await Promise.race([allEnded(functions), sleep(longest, stop.signal)]);

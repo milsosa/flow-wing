@@ -89,6 +89,24 @@ describe('plugins from other packages', () => {
     }
   });
 
+  it('a lock leaves no timer behind, which would keep Node.js running', async () => {
+    vi.useFakeTimers();
+    try {
+      const controller = new AbortController();
+      const f = createFlow({ plugins: { lock: locks() } })('f', (_, { run }) =>
+        run(() => sleep(5), undefined, { lock: 'john' }),
+      );
+      const ended = failure(f(undefined, { signal: controller.signal }));
+      await vi.advanceTimersByTimeAsync(1);
+      controller.abort('user left');
+      await vi.advanceTimersByTimeAsync(10);
+      await ended;
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('a lock around a flow waits for every step in it', async () => {
     const log: string[] = [];
     const deaf = () => sleep(80).then(() => log.push('ended'));

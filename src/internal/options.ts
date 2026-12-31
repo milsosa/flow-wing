@@ -26,7 +26,7 @@ export function checkOptions({ timeout, retry }: StepOptions = {}): void {
 
 const longestWait = 30_000;
 
-function fromOptions({ attempts, delay = 200, backoff = 'exponential', shouldRetry }: RetryOptions): RetryFunction {
+function fromOptions({ attempts, delay = 200, backoff, shouldRetry }: RetryOptions): RetryFunction {
   return (error, failures) => {
     if (failures >= attempts || shouldRetry?.(error) === false) return false;
     if (typeof delay === 'function') return delay(failures);

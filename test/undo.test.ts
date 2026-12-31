@@ -166,6 +166,23 @@ describe('undo', () => {
     expect(tries).toHaveBeenCalledTimes(3);
   });
 
+  it('also runs for a step that another one calls directly, without `run`', async () => {
+    const refund = vi.fn();
+    const charge = withUndo(function charge(amount: number) {
+      if (amount > 100) boom();
+      return `paid ${amount}`;
+    }, refund);
+    const pay = (amount: number, scope: Scope) => charge(amount, scope);
+    const paid: string[] = [];
+    const f = flow('f', async (amount: number, { run }) => {
+      paid.push(await run(pay, amount));
+      await run(boom);
+    });
+    await failure(f(5));
+    expect([paid, refund.mock.calls.map(([amount]) => amount)]).toEqual([['paid 5'], [5]]);
+    expect((await failure(f(500))).path).toEqual(['f', 'pay', 'charge']);
+  });
+
   it('undoes the steps that need an open resource before closing it', async () => {
     const { log, orderThen } = setup();
     const order = orderThen(boom);

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { flow } from '../src/index.ts';
+import { flow, withUndo } from '../src/index.ts';
 import type { FlowScope, Hooks, Scope } from '../src/index.ts';
 import { boom, failure, sleep } from './helpers.ts';
 
@@ -81,6 +81,55 @@ describe('cancelling', () => {
     expect(add).toHaveBeenCalled();
     const calls = ({ mock }: typeof add | typeof remove) => mock.calls.map(([type, listener]) => [type, listener]);
     expect(calls(remove)).toEqual(expect.arrayContaining(calls(add)));
+  });
+
+  it('leaves no listener on it either when the flow has a timeout', async () => {
+    const { signal } = new AbortController();
+    const listening = new Set<unknown>();
+    vi.spyOn(signal, 'addEventListener').mockImplementation((_, listener) => void listening.add(listener));
+    vi.spyOn(signal, 'removeEventListener').mockImplementation((type, listener) => {
+      if (type === 'abort') listening.delete(listener);
+    });
+    const during = await flow('f', () => listening.size, { timeout: 100 })(undefined, { signal });
+    expect([during > 0, listening.size]).toEqual([true, 0]);
+  });
+
+  it('fails the run with the reason, whatever the flow does while a step is still being undone', async () => {
+    const slowUndo = withUndo(deaf, () => sleep(5));
+    for (const end of [() => 'done', boom]) {
+      const controller = new AbortController();
+      const f = flow('f', (_, { run }) => {
+        run(slowUndo).catch(() => {});
+        controller.abort('user left');
+        return end();
+      });
+      expect((await failure(f(undefined, { signal: controller.signal }))).cause).toBe('user left');
+    }
+  });
+
+  it('names the step it hit, however short before it another one has ended', async () => {
+    const quick = async () => {};
+    for (let ticks = 0; ticks < 20; ticks++) {
+      const controller = new AbortController();
+      const f = flow('f', async (_, { run }) => {
+        const both = Promise.all([run(quick), run(deaf)]);
+        for (let i = 0; i < ticks; i++) await null;
+        controller.abort('user left');
+        await both;
+      });
+      expect((await failure(f(undefined, { signal: controller.signal }))).path).toHaveLength(2);
+    }
+  });
+
+  it('does not tell a step that has already ended', async () => {
+    const aborted = vi.fn();
+    const quick = (_: void, { signal }: Scope) => signal.addEventListener('abort', aborted);
+    const f = flow('f', async (_, { run }) => {
+      await run(quick);
+      await run(() => sleep(1));
+    });
+    await f();
+    expect(aborted).not.toHaveBeenCalled();
   });
 });
 
