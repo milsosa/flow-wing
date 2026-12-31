@@ -11,9 +11,9 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v7
       - name: Use Node.js
-        uses: actions/setup-node@v3
+        uses: actions/setup-node@v7
         with:
           node-version: '22'
       - run: npm ci
@@ -31,19 +31,29 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v7
       - name: Use Node.js
-        uses: actions/setup-node@v3
+        uses: actions/setup-node@v7
         with:
           node-version: '22'
       - run: npm ci
       - run: npm run test:mutations | tee mutations.txt
         shell: bash
+      # The scores come first, and below them, folded, the changes that no test noticed: each starts with its kind.
       - if: always()
         run: |
-          echo '```' >> "$GITHUB_STEP_SUMMARY"
-          grep -v '^Mutation testing ' mutations.txt >> "$GITHUB_STEP_SUMMARY"
-          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo '## Mutation tests: how many small changes to the code the tests notice'
+            echo '```'
+            sed -n '/^-.*|$/,/^[0-9]/{/|$/p}' mutations.txt
+            echo '```'
+            echo "<details><summary>$(grep -cE '^\[(Survived|NoCoverage)\]' mutations.txt) changes to the code that no test noticed</summary>"
+            echo
+            echo '```diff'
+            sed -nE '/^\[(Survived|NoCoverage)\]/,/^-.*\|$/{/\|$/!p}' mutations.txt
+            echo '```'
+            echo '</details>'
+          } >> "$GITHUB_STEP_SUMMARY"
 
   # Compares with the code before the pull request, on the same computer, because times differ from one to the next.
   benchmarks:
@@ -51,11 +61,11 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 2
       - name: Use Node.js
-        uses: actions/setup-node@v3
+        uses: actions/setup-node@v7
         with:
           node-version: '22'
       - run: npm ci
@@ -65,6 +75,7 @@ jobs:
         shell: bash
       - if: always()
         run: |
+          echo '## Benchmarks: the time of one step, before this pull request and now' >> "$GITHUB_STEP_SUMMARY"
           echo '```' >> "$GITHUB_STEP_SUMMARY"
           cat benchmarks.txt >> "$GITHUB_STEP_SUMMARY"
           echo '```' >> "$GITHUB_STEP_SUMMARY"
