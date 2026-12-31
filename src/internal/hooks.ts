@@ -5,7 +5,7 @@ type GivenHooks = Hooks | readonly Hooks[] | undefined;
 
 /** Hooks of the app, of a flow and of a run add up. The same ones are told once. */
 export const combineHooks = (...given: GivenHooks[]): readonly Hooks[] => [
-  ...new Set(given.flatMap((hooks) => hooks ?? [])),
+  ...new Set(given.flat().filter((hooks) => hooks !== undefined)),
 ];
 
 /** Runs a step, and tells the hooks when it starts and how it ends. */

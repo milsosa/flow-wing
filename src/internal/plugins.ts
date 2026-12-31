@@ -34,9 +34,9 @@ export function sortPlugins(given: Plugins = {}): PluginList {
 }
 
 /** Whether a flow can be a step in a run: if it was made with plugins, their options only work with the same ones. */
-export const canRunInside = (flowPlugins: PluginList, runPlugins: PluginList = []) =>
+export const canRunInside = (flowPlugins: PluginList, runPlugins: PluginList | undefined) =>
   flowPlugins.length === 0 ||
-  (flowPlugins.length === runPlugins.length &&
+  (flowPlugins.length === runPlugins?.length &&
     flowPlugins.every(([name, plugin], i) => runPlugins[i]![0] === name && runPlugins[i]![1] === plugin));
 
 /** Which step a plugin is called for, and where. */
@@ -52,13 +52,14 @@ export function runInsidePlugins<Out, Context>(
   scope: Scope<Context>,
   execute: (scope: Scope<Context>) => Promise<Out>,
 ): Promise<Out> {
-  let run = execute;
-  for (const [name, plugin] of scope[plugins]?.toReversed() ?? []) {
+  const addPlugin = (runInner: typeof execute, [name, plugin]: NamedPlugin): typeof execute => {
     const optionValue: unknown = Reflect.get(call.options, name);
-    if (optionValue === undefined || !plugin[call.method] || (call.info.kind === 'undo' && plugin.skipUndo)) continue;
-    const runInner = run;
-    run = (outerScope) => runInsidePlugin(plugin, optionValue, call, outerScope, runInner);
-  }
+    if (optionValue === undefined || !plugin[call.method] || (call.info.kind === 'undo' && plugin.skipUndo)) {
+      return runInner;
+    }
+    return (outerScope) => runInsidePlugin(plugin, optionValue, call, outerScope, runInner);
+  };
+  const run = scope[plugins]?.reduceRight(addPlugin, execute) ?? execute;
   return run(scope);
 }
 
