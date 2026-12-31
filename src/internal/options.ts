@@ -4,10 +4,10 @@ import type { RetryFunction, RetryOptions, StepOptions } from '../types/options.
 import { assertPositiveInteger, assertTimerCanWait } from './assert.ts';
 
 /** Where a scope keeps the options that count for the steps inside a flow. */
-export const defaults = Symbol('defaults');
+export const stepDefaults = Symbol('stepDefaults');
 
 /** What a step was given replaces the rest. `false` turns it off, and an option that is undefined was not given. */
-export const merged = (base: StepOptions = {}, given: StepOptions = {}): StepOptions => ({
+export const mergeOptions = (base: StepOptions = {}, given: StepOptions = {}): StepOptions => ({
   ...base,
   ...Object.fromEntries(Object.entries(given).filter(([, value]) => value !== undefined)),
 });
@@ -24,32 +24,32 @@ export function checkOptions({ timeout, retry }: StepOptions = {}): void {
   }
 }
 
-const longestWait = 30_000;
+const longestDoubledDelay = 30_000;
 
-function fromOptions({ attempts, delay = 200, backoff, shouldRetry }: RetryOptions): RetryFunction {
+function retryFunctionFrom({ attempts, delay = 200, backoff, shouldRetry }: RetryOptions): RetryFunction {
   return (error, failures) => {
     if (failures >= attempts || shouldRetry?.(error) === false) return false;
     if (typeof delay === 'function') return delay(failures);
     if (backoff === 'constant') return delay;
-    const wait = Math.min(delay * 2 ** (failures - 1), Math.max(delay, longestWait));
+    const wait = Math.min(delay * 2 ** (failures - 1), Math.max(delay, longestDoubledDelay));
     return wait * (0.5 + Math.random() / 2);
   };
 }
 
 /** Asks how long to wait before another try. If that goes wrong, the step fails, and still tells why it was failing. */
-export function waitBeforeRetry(
+export function delayBeforeRetry(
   retry: RetryOptions | RetryFunction,
   error: FlowError,
   failures: number,
   path: readonly string[],
 ): number | false {
-  const decide = typeof retry === 'function' ? retry : fromOptions(retry);
+  const retryFunction = typeof retry === 'function' ? retry : retryFunctionFrom(retry);
   try {
-    const ms = decide(error, failures);
+    const ms = retryFunction(error, failures);
     if (ms !== false) assertTimerCanWait('the wait before another try', ms);
     return ms;
   } catch (cause) {
-    const why = `could not decide whether to try again: ${messageOf(cause)}`;
-    throw toFlowError(new Error(why, { cause: error }), path);
+    const message = `could not decide whether to try again: ${messageOf(cause)}`;
+    throw toFlowError(new Error(message, { cause: error }), path);
   }
 }

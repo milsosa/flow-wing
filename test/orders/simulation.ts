@@ -65,13 +65,13 @@ export const faults: readonly Fault[] = allFaults;
 
 /** Undos only run when the order fails, so to test them the courier refuses the parcel first. */
 const undos: readonly Call[] = ['cancel order', 'cancel parcel', 'refund card', 'release stock'];
-const courierRefuses: Fault = { call: 'ship parcel', failure: 'refused', times: 'always' };
-const makeThemHappen = (...chosen: Fault[]) =>
-  chosen.every(({ call }) => undos.includes(call)) ? [courierRefuses, ...chosen] : chosen;
+const courierRefusal: Fault = { call: 'ship parcel', failure: 'refused', times: 'always' };
+const withReasonToUndo = (...chosen: Fault[]) =>
+  chosen.every(({ call }) => undos.includes(call)) ? [courierRefusal, ...chosen] : chosen;
 
-export const singles = faults.map((fault) => ({ fault, faults: makeThemHappen(fault) }));
-export const pairs = faults.flatMap((a, i) =>
-  faults.slice(i + 1).map((b) => ({ pair: [a, b] as const, faults: makeThemHappen(a, b) })),
+export const singleFaults = faults.map((fault) => ({ fault, faults: withReasonToUndo(fault) }));
+export const faultPairs = faults.flatMap((a, i) =>
+  faults.slice(i + 1).map((b) => ({ pair: [a, b] as const, faults: withReasonToUndo(a, b) })),
 );
 
 /** Time is simulated, so an hour of waiting for a dead service takes no time at all. */
@@ -91,11 +91,11 @@ export async function simulateAll<S extends Scenario>(scenarios: readonly S[]) {
 /** Resolves to how the order ended, or throws if the world is left in a state that nobody was told about. */
 async function simulate({ faults, duplicate = false, lateBy = 15_000 }: Scenario): Promise<Result> {
   const world = new InMemory();
-  const used = new Set<Fault>();
-  const counts = new Map<Call, number>();
+  const usedFaults = new Set<Fault>();
+  const callCounts = new Map<Call, number>();
   const start = Date.now();
   const isDown: Record<Fault['times'], (fault: Fault, count: number) => boolean> = {
-    once: (fault) => !used.has(fault),
+    once: (fault) => !usedFaults.has(fault),
     outage: () => Date.now() - start < 60_000,
     later: (_, count) => count > 1,
     always: () => true,
@@ -105,15 +105,15 @@ async function simulate({ faults, duplicate = false, lateBy = 15_000 }: Scenario
   /** The services as one process sees them. */
   const connect = (crash: () => void): Services => {
     let dead = false;
-    const wrap =
+    const withFaults =
       <Args extends unknown[], Out>(call: Call, work: (...args: Args) => Promise<Out>) =>
       async (...args: Args): Promise<Out> => {
         if (dead) return never();
-        const count = (counts.get(call) ?? 0) + 1;
-        counts.set(call, count);
+        const count = (callCounts.get(call) ?? 0) + 1;
+        callCounts.set(call, count);
         const fault = faults.find((f) => f.call === call && isDown[f.times](f, count));
         if (!fault) return work(...args);
-        used.add(fault);
+        usedFaults.add(fault);
         const die = () => {
           dead = true;
           crash();
@@ -144,18 +144,24 @@ async function simulate({ faults, duplicate = false, lateBy = 15_000 }: Scenario
       };
     return {
       orders: {
-        claim: wrap('claim order', world.orders.claim),
-        start: wrap('start order', world.orders.start),
-        cancel: wrap('cancel order', world.orders.cancel),
-        save: wrap('save outcome', world.orders.save),
+        claim: withFaults('claim order', world.orders.claim),
+        start: withFaults('start order', world.orders.start),
+        cancel: withFaults('cancel order', world.orders.cancel),
+        save: withFaults('save outcome', world.orders.save),
       },
       stock: {
-        reserve: wrap('reserve stock', world.stock.reserve),
-        release: wrap('release stock', world.stock.release),
+        reserve: withFaults('reserve stock', world.stock.reserve),
+        release: withFaults('release stock', world.stock.release),
       },
-      bank: { charge: wrap('charge card', world.bank.charge), refund: wrap('refund card', world.bank.refund) },
-      courier: { ship: wrap('ship parcel', world.courier.ship), cancel: wrap('cancel parcel', world.courier.cancel) },
-      events: { publish: wrap('publish event', world.events.publish) },
+      bank: {
+        charge: withFaults('charge card', world.bank.charge),
+        refund: withFaults('refund card', world.bank.refund),
+      },
+      courier: {
+        ship: withFaults('ship parcel', world.courier.ship),
+        cancel: withFaults('cancel parcel', world.courier.cancel),
+      },
+      events: { publish: withFaults('publish event', world.events.publish) },
     };
   };
 
@@ -181,28 +187,30 @@ async function simulate({ faults, duplicate = false, lateBy = 15_000 }: Scenario
   await vi.runAllTimersAsync();
   await done;
 
-  const is = (ledger: InMemory['reserved']) => ledger.entries.get('42') === 'done';
-  const state = { reserved: is(world.reserved), charged: is(world.charged), shipped: is(world.shipped) };
-  const told = new Set(world.published.map(({ type }) => type));
+  const isDone = (ledger: InMemory['reserved']) => ledger.entries.get('42') === 'done';
+  const state = { reserved: isDone(world.reserved), charged: isDone(world.charged), shipped: isDone(world.shipped) };
+  const publishedTypes = new Set(world.published.map(({ type }) => type));
   const problem = (text: string) =>
-    new Error(`${text}: ${JSON.stringify({ faults, duplicate, lateBy, state, told: [...told], deadLetters })}`);
+    new Error(
+      `${text}: ${JSON.stringify({ faults, duplicate, lateBy, state, told: [...publishedTypes], deadLetters })}`,
+    );
 
   // Whatever was published has to be true.
-  if (told.size > 1) throw problem('Published contradicting events');
-  if (told.has('OrderShipped') && !(state.reserved && state.charged && state.shipped)) {
+  if (publishedTypes.size > 1) throw problem('Published contradicting events');
+  if (publishedTypes.has('OrderShipped') && !(state.reserved && state.charged && state.shipped)) {
     throw problem('Said shipped, but it is not');
   }
-  if (told.has('OrderRejected') && (state.reserved || state.charged || state.shipped)) {
+  if (publishedTypes.has('OrderRejected') && (state.reserved || state.charged || state.shipped)) {
     throw problem('Said rejected, but something is left');
   }
 
-  if (deadLetters > 0 || told.has('OrderNeedsAttention')) {
+  if (deadLetters > 0 || publishedTypes.has('OrderNeedsAttention')) {
     // Asking a person for help is only fine when something stays broken.
     if (faults.every(({ times }) => times === 'once' || times === 'outage'))
       throw problem('Gave up on a temporary failure');
     return 'needs attention';
   }
-  if (told.has('OrderShipped')) return 'shipped';
-  if (told.has('OrderRejected')) return 'rejected';
+  if (publishedTypes.has('OrderShipped')) return 'shipped';
+  if (publishedTypes.has('OrderRejected')) return 'rejected';
   throw problem('Nobody was told how the order ended');
 }

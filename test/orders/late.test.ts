@@ -1,5 +1,5 @@
 import { it } from 'vitest';
-import { faults, pairs, simulateAll } from './simulation.ts';
+import { faults, faultPairs, simulateAll } from './simulation.ts';
 
 // `simulateAll` throws when an order is left half done, or when anyone is told something that isn't true.
 
@@ -7,7 +7,7 @@ it(
   'survives calls that take effect minutes later, when another worker has the order',
   { timeout: 120_000 },
   async () => {
-    const late = pairs.filter(({ pair }) => pair.some(({ failure }) => failure === 'done too late'));
+    const late = faultPairs.filter(({ pair }) => pair.some(({ failure }) => failure === 'done too late'));
     await simulateAll(late.map((scenario) => ({ ...scenario, lateBy: 100_000 })));
   },
 );

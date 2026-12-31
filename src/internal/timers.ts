@@ -19,14 +19,14 @@ export async function withTimeLimit<Out>(
   work: (signal: AbortSignal) => Promise<Out>,
 ): Promise<Out> {
   if (!ms) return work(signal);
-  const clock = new AbortController();
+  const controller = new AbortController();
   // Like `AbortSignal.any`, but faster.
-  const cancel = () => clock.abort(signal.reason);
+  const cancel = () => controller.abort(signal.reason);
   if (signal.aborted) cancel();
   signal.addEventListener('abort', cancel);
-  const timer = setTimeout(() => clock.abort(new DOMException(`took longer than ${ms} ms`, 'TimeoutError')), ms);
+  const timer = setTimeout(() => controller.abort(new DOMException(`took longer than ${ms} ms`, 'TimeoutError')), ms);
   try {
-    return await work(clock.signal);
+    return await work(controller.signal);
   } finally {
     clearTimeout(timer);
     signal.removeEventListener('abort', cancel);

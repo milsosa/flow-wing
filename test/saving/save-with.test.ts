@@ -4,7 +4,7 @@ import type { Hooks, Plugin, SaveWith, Scope } from '../../src/index.ts';
 import { boom, failure, sleep } from '../helpers.ts';
 
 /** Saves outputs and errors by name, as a platform does. */
-const memory = () => {
+const memoryStore = () => {
   const saved = new Map<string, () => unknown>();
   const saveWith: SaveWith = async (name, work) => {
     if (!saved.has(name)) {
@@ -24,7 +24,7 @@ const charge = (n: number) => `paid ${n}`;
 
 describe('saveWith', () => {
   it('saves each function called with run once, with all its tries, and undos, but no flow', async () => {
-    const { saveWith, names } = memory();
+    const { saveWith, names } = memoryStore();
     let tries = 0;
     const flaky = () => ++tries === 1 && boom();
     const inner = flow('inner', async (_, { run }) => {
@@ -53,7 +53,7 @@ describe('saveWith', () => {
   });
 
   it('numbers the calls of one step, from the start in each run', async () => {
-    const { saveWith, names } = memory();
+    const { saveWith, names } = memoryStore();
     const f = flow('f', async (_, { run }) => {
       let last = '';
       for (let i = 1; i <= 3; i++) last = await run(charge, i);
@@ -64,7 +64,7 @@ describe('saveWith', () => {
   });
 
   it('names a step by who calls it, so that outputs stay apart however fast the steps are', async () => {
-    const { saveWith } = memory();
+    const { saveWith } = memoryStore();
     const times: Record<string, number> = { A: 20, B: 0 };
     const load = async (name: string) => (await sleep(times[name]!), name);
     const pay = flow('pay', async (name: string, { run }) =>
@@ -79,7 +79,7 @@ describe('saveWith', () => {
   });
 
   it('names an undo by its step, so that each runs once however the steps ended', async () => {
-    const { saveWith } = memory();
+    const { saveWith } = memoryStore();
     const refunds: string[] = [];
     let alive = true;
     const crashing: SaveWith = async (name, work) => {
@@ -103,7 +103,7 @@ describe('saveWith', () => {
   });
 
   it('saves an undo once, with all its tries', async () => {
-    const { saveWith, names } = memory();
+    const { saveWith, names } = memoryStore();
     const refund = vi
       .fn(boom)
       .mockImplementationOnce(boom)
@@ -146,7 +146,7 @@ describe('saveWith', () => {
   });
 
   it('uses what was saved, without calling the step, its plugins or its hooks', async () => {
-    const { saveWith } = memory();
+    const { saveWith } = memoryStore();
     const calls: string[] = [];
     const note: Plugin<true> = { run: (_, step) => (calls.push('plugin'), step.execute()) };
     const hooks: Hooks = { onStart: ({ name }) => calls.push(`start ${name}`) };
@@ -159,7 +159,7 @@ describe('saveWith', () => {
   });
 
   it('gets the error of the step itself, and a saved one fails the step again, with its path', async () => {
-    const { saveWith } = memory();
+    const { saveWith } = memoryStore();
     const original = new RangeError('declined');
     const thrown = vi.fn();
     const watch: SaveWith = (name, work) =>

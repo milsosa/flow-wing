@@ -4,18 +4,18 @@ import type { FlowError, FlowScope, Scope, Step } from '../src/index.ts';
 import { boom, failure, sleep } from './helpers.ts';
 
 const hang = () => sleep(10_000);
-const refuse = (message: string) => () => Promise.reject(new Error(message));
+const rejectWith = (message: string) => () => Promise.reject(new Error(message));
 const undoMessages = (error: FlowError) => error.undoErrors.map(({ message }) => message.split(': ').at(-1));
 
 /** Steps that log what they do, and an order with two of them that can be undone. */
 const setup = () => {
   const log: string[] = [];
-  const act = (text: string) => async () => {
+  const logStep = (text: string) => async () => {
     await sleep(1);
     log.push(text);
   };
-  const reserve = withUndo(act('reserve'), act('release'));
-  const charge = withUndo(act('charge'), act('refund'));
+  const reserve = withUndo(logStep('reserve'), logStep('release'));
+  const charge = withUndo(logStep('charge'), logStep('refund'));
   /** Reserves, charges, and then does `next`. */
   const orderThen = (next: Step<void, unknown> = () => {}) =>
     flow('order', async (_, { run }) => {
@@ -23,9 +23,9 @@ const setup = () => {
       await run(charge);
       await run(next);
     });
-  return { log, act, reserve, orderThen };
+  return { log, logStep, reserve, orderThen };
 };
-const undone = ['reserve', 'charge', 'refund', 'release'];
+const orderAndItsUndo = ['reserve', 'charge', 'refund', 'release'];
 
 describe('undo', () => {
   it('does nothing when the flow works', async () => {
@@ -37,7 +37,7 @@ describe('undo', () => {
   it('undoes in reverse before rejecting', async () => {
     const { log, orderThen } = setup();
     expect((await failure(orderThen(boom)())).message).toBe('order > boom: boom');
-    expect(log).toEqual(undone);
+    expect(log).toEqual(orderAndItsUndo);
   });
 
   it('undoes before rejecting when the run is cancelled, wherever the flow sits', async () => {
@@ -48,7 +48,7 @@ describe('undo', () => {
       expect((await failure(f(undefined, { signal: AbortSignal.timeout(30) }))).cause).toMatchObject({
         name: 'TimeoutError',
       });
-      expect(log.splice(0)).toEqual(undone);
+      expect(log.splice(0)).toEqual(orderAndItsUndo);
     }
   });
 
@@ -60,7 +60,7 @@ describe('undo', () => {
       boom();
     });
     await failure(f());
-    expect(log).toEqual(undone);
+    expect(log).toEqual(orderAndItsUndo);
   });
 
   it('waits for the others to undo when one of several fails', async () => {
@@ -69,21 +69,21 @@ describe('undo', () => {
     const late = () => sleep(20).then(boom);
     const f = flow('f', (_, { run }) => Promise.all([run(order), run(late)]));
     expect((await failure(f())).path).toEqual(['f', 'late']);
-    expect(log).toEqual(undone);
+    expect(log).toEqual(orderAndItsUndo);
   });
 
   it('uses the undo of a flow instead of the ones inside it', async () => {
-    const { log, act, orderThen } = setup();
-    const order = withUndo(orderThen(), act('cancel order'));
+    const { log, logStep, orderThen } = setup();
+    const order = withUndo(orderThen(), logStep('cancel order'));
     await failure(flow('f', (_, { run }) => run(order).then(boom))());
     expect(log).toEqual(['reserve', 'charge', 'cancel order']);
   });
 
   it('runs the undos inside a flow that failed halfway, and then the one around it', async () => {
-    const { log, act, orderThen } = setup();
-    const order = withUndo(orderThen(boom), act('cancel order'));
+    const { log, logStep, orderThen } = setup();
+    const order = withUndo(orderThen(boom), logStep('cancel order'));
     await failure(flow('f', (_, { run }) => run(order))());
-    expect(log).toEqual([...undone, 'cancel order']);
+    expect(log).toEqual([...orderAndItsUndo, 'cancel order']);
   });
 
   it('also undoes a step that failed, because it may have done its work', async () => {
@@ -94,9 +94,9 @@ describe('undo', () => {
   });
 
   it('undoes a step that failed at once, when the flow carries on', async () => {
-    const { log, act } = setup();
-    const charge = withUndo(boom, act('refund'));
-    const note = act('note');
+    const { log, logStep } = setup();
+    const charge = withUndo(boom, logStep('refund'));
+    const note = logStep('note');
     const carryOn = [
       (_: void, { run }: FlowScope) => run(asResult(charge)),
       (_: void, { run }: FlowScope) => run(charge).catch(() => 'not charged'),
@@ -147,8 +147,8 @@ describe('undo', () => {
   });
 
   it('can be a flow, which is waited for when it takes too long', async () => {
-    const { log, act } = setup();
-    const lock = withUndo(act('lock'), act('unlock'));
+    const { log, logStep } = setup();
+    const lock = withUndo(logStep('lock'), logStep('unlock'));
     const cancel = flow('cancel', async (_, { run }) => {
       await run(lock);
       await run(hang);
@@ -192,17 +192,17 @@ describe('undo', () => {
       return await run(order);
     });
     await failure(f());
-    expect(log).toEqual(['lock', ...undone, 'unlock']);
+    expect(log).toEqual(['lock', ...orderAndItsUndo, 'unlock']);
   });
 
   it('carries on when an undo fails, and reports both errors', async () => {
-    const { log, act, reserve } = setup();
+    const { log, logStep, reserve } = setup();
     const charge = withUndo(function charge() {}, boom);
-    const ship = refuse('no courier');
+    const ship = rejectWith('no courier');
     const f = flow('order', async (_, { run }) => {
       await run(reserve);
       await run(charge);
-      await run(act('pack'));
+      await run(logStep('pack'));
       await run(ship);
     });
     const error = await failure(f());
@@ -214,7 +214,7 @@ describe('undo', () => {
 
 /** Charges, then does `next`. The refund always fails, so the money is still gone. */
 const payThen = (next: Step<void, unknown>) => {
-  const charge = withUndo(() => {}, refuse('refund failed'));
+  const charge = withUndo(() => {}, rejectWith('refund failed'));
   return flow('pay', async (_, { run }) => {
     await run(charge);
     await run(next);
@@ -237,9 +237,9 @@ describe('a failed undo is always reported', () => {
   });
 
   it('when several steps are cancelled', async () => {
-    const fine = flow('fine', (_, { run }) => run(hang));
+    const succeedsToUndo = flow('succeedsToUndo', (_, { run }) => run(hang));
     const pay = payThen(hang);
-    const f = flow('f', (_, { run }) => Promise.all([run(fine), run(pay)]));
+    const f = flow('f', (_, { run }) => Promise.all([run(succeedsToUndo), run(pay)]));
     expect(undoMessages(await failure(f(undefined, { signal: AbortSignal.timeout(20) })))).toEqual(['refund failed']);
   });
 
@@ -261,7 +261,7 @@ describe('what a failed step had finished is undone, also when the flow carries 
   const setupOffers = () => {
     const log: string[] = [];
     const hold = async (offer: string) => {
-      if (offer === 'hotel') await sleep(5).then(refuse('full'));
+      if (offer === 'hotel') await sleep(5).then(rejectWith('full'));
       log.push(`hold ${offer}`);
     };
     const holdOffer = withUndo(hold, (offer: string) => log.push(`release ${offer}`));

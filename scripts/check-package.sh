@@ -3,14 +3,14 @@
 # The unit tests run the source, so they cannot notice a package that does not load.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
-dir=$(mktemp -d)
-trap 'rm -rf "$dir"' EXIT
+project=$(mktemp -d)
+trap 'rm -rf "$project"' EXIT
 
 cd "$root"
 npm run build --silent
-tarball=$(npm pack --silent --ignore-scripts --pack-destination "$dir")
+tarball=$(npm pack --silent --ignore-scripts --pack-destination "$project")
 
-cd "$dir"
+cd "$project"
 echo '{"private":true,"type":"module"}' > package.json
 npm install --silent --no-audit --no-fund "./$tarball"
 cat > index.ts <<'TS'

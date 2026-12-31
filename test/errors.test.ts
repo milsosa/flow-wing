@@ -16,16 +16,16 @@ describe('errors', () => {
 
   it('keep the outer path when a step calls another flow by hand', async () => {
     const inner = flow('inner', (_, { run }) => run(boom));
-    const callIt = () => inner();
-    const error = await failure(flow('outer', (_, { run }) => run(callIt))());
-    expect(error.path).toEqual(['outer', 'callIt']);
+    const callInner = () => inner();
+    const error = await failure(flow('outer', (_, { run }) => run(callInner))());
+    expect(error.path).toEqual(['outer', 'callInner']);
     expect((error.cause as FlowError).path).toEqual(['inner', 'boom']);
   });
 
   it('are not taken for one from inside the step, only because the other flow has the same name', async () => {
-    const callIt = () => flow('outer', (_, { run }) => run(boom))();
-    const error = await failure(flow('outer', (_, { run }) => run(callIt))());
-    expect(error.path).toEqual(['outer', 'callIt']);
+    const callInner = () => flow('outer', (_, { run }) => run(boom))();
+    const error = await failure(flow('outer', (_, { run }) => run(callInner))());
+    expect(error.path).toEqual(['outer', 'callInner']);
     expect(error.name).toBe('FlowError');
   });
 
@@ -40,10 +40,10 @@ describe('errors', () => {
       await run(failing('b'));
       await run(boom);
     });
-    const callIt = () => inner();
-    const error = await failure(flow('outer', (_, { run }) => run(callIt))());
+    const callInner = () => inner();
+    const error = await failure(flow('outer', (_, { run }) => run(callInner))());
     expect(error.message).toBe(
-      'outer > callIt: inner > boom: boom; could not undo: inner > undo b: no b; could not undo: inner > undo a: no a',
+      'outer > callInner: inner > boom: boom; could not undo: inner > undo b: no b; could not undo: inner > undo a: no a',
     );
     expect(error.undoErrors).toHaveLength(2);
   });

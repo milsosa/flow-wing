@@ -10,18 +10,18 @@ interface Step<Out> {
 
 /** Locks in this process: steps with the same name run one at a time. */
 export function locks() {
-  const lines = new Map<string, Promise<void>>();
+  const lastInLine = new Map<string, Promise<void>>();
   return {
     priority: 200,
     async run<Out>(name: string, step: Step<Out>) {
-      const before = lines.get(name) ?? Promise.resolve();
-      let free = () => {};
-      lines.set(name, new Promise((resolve) => (free = resolve)));
+      const previous = lastInLine.get(name) ?? Promise.resolve();
+      let release = () => {};
+      lastInLine.set(name, new Promise((resolve) => (release = resolve)));
       try {
-        await before;
+        await previous;
         return await step.execute();
       } finally {
-        void Promise.all([before, step.ended()]).then(() => free());
+        void Promise.all([previous, step.ended()]).then(() => release());
       }
     },
   };
@@ -52,12 +52,12 @@ export const limits = {
   },
 };
 
-/** Lets no more calls through after `most` failures. */
-export const breaker = (most: number) => ({ failures: 0, most });
+/** Lets no more calls through after `maxFailures`. */
+export const breaker = (maxFailures: number) => ({ failures: 0, maxFailures });
 export const breakers = {
   priority: 200,
   async attempt<Out>(state: ReturnType<typeof breaker>, step: Step<Out>) {
-    if (state.failures >= state.most) throw new Error('the service is down');
+    if (state.failures >= state.maxFailures) throw new Error('the service is down');
     try {
       return await step.execute();
     } catch (error) {
