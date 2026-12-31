@@ -1,8 +1,6 @@
-# Coming from version 1 or 2
+# Coming from version 1
 
-Version 3 is a rewrite, and no API of the earlier versions stays the same. It needs Node.js 22.12 or
-later. This guide starts from version 1.0.4. If your code was written for version 2, read
-[Coming from version 2](#coming-from-version-2) as well.
+Version 3 is a rewrite, and nothing of the old API stays the same. It needs Node.js 22.12 or later.
 
 This is one flow in both. It loads a user and their orders at once, and then makes a summary.
 
@@ -77,12 +75,3 @@ In the right column, `a` and `b` are steps, and `run` comes from the flow around
 | `TaskError` (VError) with `err.cause()`                   | `FlowError` with `error.cause`, which is not a function                |
 | `VError.info(err)`, with the task and the flow            | `error.path`, such as `['summary', 'loadUser']`                        |
 | `DEBUG=flow-wing*`                                        | `createFlow({ hooks: logTo(console) })`                                |
-
-## Coming from version 2
-
-Version 2.0.0 does not load in Node.js, because its package is broken. It has nearly the same API as
-version 1, so everything above counts for it too, with two differences:
-
-- `flow([a, b])` does not exist. Only `flow.series([a, b])` does.
-- Tasks given as an object, such as `{ user, orders }`, give their results as a list, unless
-  `resultsAsArray` is `false`. In version 1 they give an object with the same names.
