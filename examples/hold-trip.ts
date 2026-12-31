@@ -7,7 +7,7 @@ import { once } from 'node:events';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { all, asResult, each, flow, retry, timeout, withUndo } from '../src/index.ts';
+import { asResult, each, flow, retry, timeout, withUndo } from '../src/index.ts';
 import type { Scope } from '../src/index.ts';
 
 interface Offer {
@@ -41,28 +41,22 @@ const release = async ({ from }: Offer) => {
 };
 
 // An airline that fails or takes too long is left out.
-const findFlight = flow<string>('findFlight')
-  .pipe('list airlines', () => Object.keys(airlines))
-  .pipe(each(asResult(timeout(askAirline, 200))))
-  .pipe('cheapest', (answers) => {
-    const offers = answers.flatMap((answer) => (answer.ok ? [answer.value] : []));
-    if (offers.length === 0) throw new Error('no airline answered');
-    return offers.reduce((best, offer) => (offer.price < best.price ? offer : best));
-  });
+const findFlight = flow('findFlight', async (_city: string, { run }) => {
+  const answers = await run(each(asResult(timeout(askAirline, 200))), Object.keys(airlines));
+  const offers = answers.flatMap((answer) => (answer.ok ? [answer.value] : []));
+  if (offers.length === 0) throw new Error('no airline answered');
+  return offers.reduce((best, offer) => (offer.price < best.price ? offer : best));
+});
 
 const findHotel = retry(timeout(askHotels, 200), { attempts: 2 });
 
-// Both are held at once. If one can't be, the other is released.
-const holdOffer = flow<Offer>('holdOffer').also(withUndo(hold, release));
+const holdOffer = withUndo(hold, release);
 
-const holdTrip = flow<string>('holdTrip')
-  .pipe('find', all({ flight: findFlight, hotel: findHotel }))
-  .pipe('choose', ({ flight, hotel }) => [flight, hotel])
-  .also('hold', each(holdOffer))
-  .pipe('add up', (offers) => ({
-    offers: offers.map(({ from }) => from),
-    total: offers.reduce((total, { price }) => total + price, 0),
-  }));
+const holdTrip = flow('holdTrip', async (city: string, { run }) => {
+  const [flight, hotel] = await Promise.all([run(findFlight, city), run(findHotel, city)]);
+  await run(each(holdOffer), [flight, hotel]); // both at once. If one can't be held, the other is released
+  return { offers: [flight.from, hotel.from], total: flight.price + hotel.price };
+});
 
 // How it runs: one call in a web server. When the customer closes the page, `page.signal` cancels the whole flow.
 const server = createServer(async (request, response) => {

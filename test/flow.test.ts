@@ -1,87 +1,142 @@
 import { describe, expect, expectTypeOf, it, vi } from 'vitest';
-import { flow } from '../src/index.ts';
-import type { Flow } from '../src/index.ts';
-import { sleep } from './helpers.ts';
+import { flow, withUndo } from '../src/index.ts';
+import type { Flow, FlowScope, Scope } from '../src/index.ts';
+import { boom, failure, sleep } from './helpers.ts';
+
+const double = async (n: number) => n * 2;
+const now = () => 7;
 
 describe('flow', () => {
-  it('passes each output to the next step, sync or async, and infers the types', async () => {
-    const f = flow<string>('length')
-      .pipe((s) => s.trim())
-      .pipe(async (s) => s.length)
-      .pipe((n) => ({ n }));
-    expectTypeOf(f).toEqualTypeOf<Flow<string, { n: number }>>();
-    expect(await f('  abc ')).toEqual({ n: 3 });
+  it('is an async function that calls its steps, and infers the types', async () => {
+    const f = flow('label', async (n: number, { run }) => {
+      const doubled = await run(double, n);
+      return { label: `${doubled}` };
+    });
+    expectTypeOf(f).toEqualTypeOf<Flow<number, { label: string }>>();
+    expect(f.name).toBe('label');
+    expect(await f(2)).toEqual({ label: '4' });
   });
 
-  it('returns its input when empty and needs no input by default', async () => {
-    expect(await flow<number>()(1)).toBe(1);
-    expect(await flow().pipe(() => 2)()).toBe(2);
+  it('needs no input if its function takes none, and neither do its steps', async () => {
+    const load = flow('load', async (_, { run }) => (await run(now)) + 1);
+    expectTypeOf(load).toEqualTypeOf<Flow<void, number>>();
+    const outer = flow('outer', (_, { run }) => run(load));
+    expect([await load(), await load(undefined, { signal: AbortSignal.timeout(1000) }), await outer()]).toEqual([
+      8, 8, 8,
+    ]);
   });
 
-  it('accepts steps that return nothing', async () => {
-    const f = flow<number>().pipe(() => {});
-    expectTypeOf(f).returns.resolves.toEqualTypeOf<void>();
-    expect(await f(1)).toBeUndefined();
+  it('can be a step of another flow, and is named in the path', async () => {
+    const inner = flow('inner', (_: number, { run }) => run(boom));
+    const outer = flow('outer', (n: number, { run }) => run(inner, n));
+    expect((await failure(outer(1))).path).toEqual(['outer', 'inner', 'boom']);
   });
 
-  it('does not change a flow when piping from it', async () => {
-    const base = flow<number>().pipe((n) => n + 1);
-    const double = base.pipe((n) => n * 2);
-    const text = base.pipe((n) => `${n}`);
-    expect([await base(1), await double(1), await text(1)]).toEqual([2, 4, '2']);
+  it('calls a step without a name "step"', async () => {
+    expect((await failure(flow('f', (_, { run }) => run(() => boom()))())).path).toEqual(['f', 'step']);
+  });
+
+  it('names itself for an error in its own code', async () => {
+    expect((await failure(flow('f', boom)())).message).toBe('f: boom');
+  });
+
+  it('takes ordinary code: conditions, loops and try', async () => {
+    const f = flow('f', async (numbers: number[], { run }) => {
+      let total = 0;
+      for (const n of numbers) if (n > 1) total += await run(double, n);
+      try {
+        await run(boom);
+      } catch {
+        return total;
+      }
+      return 0;
+    });
+    expect(await f([1, 2, 3])).toBe(10);
   });
 
   it('shares one context with nested flows, and keeps concurrent runs apart', async () => {
     type Context = { log: string[] };
-    const inner = flow<number, Context>('inner').pipe((n, { context }) => {
-      context.log.push(`inner ${n}`);
-      return n;
+    const note = (text: string, { context }: Scope<Context>) => context.log.push(text);
+    const inner = flow('inner', async (n: number, { run }: FlowScope<Context>) => {
+      await run(sleep, 1);
+      await run(note, `inner ${n}`);
     });
-    const outer = flow<number, Context>('outer')
-      .pipe(() => sleep(1))
-      .pipe(() => 5)
-      .pipe(inner);
+    const outer = flow('outer', (n: number, { run }: FlowScope<Context>) => run(inner, n));
     const a: Context = { log: [] };
     const b: Context = { log: [] };
-    await Promise.all([outer(1, { context: a }), outer(1, { context: b })]);
-    expect([a.log, b.log]).toEqual([['inner 5'], ['inner 5']]);
+    await Promise.all([outer(1, { context: a }), outer(2, { context: b })]);
+    expect([a.log, b.log]).toEqual([['inner 1'], ['inner 2']]);
+  });
+
+  it('runs thousands of steps', async () => {
+    const f = flow('f', async (_, { run }) => {
+      let n = 0;
+      for (let i = 0; i < 20_000; i++) n = await run((m: number) => m + 1, n);
+      return n;
+    });
+    expect(await f()).toBe(20_000);
+  });
+
+  it('starts below the path that it is given, for a run that another step starts by hand', async () => {
+    const seen: string[] = [];
+    const hooks = { onStart: ({ path }: { path: readonly string[] }) => seen.push(path.join(' > ')) };
+    const inner = flow('inner', (_, { run }) => run(now));
+    await flow('outer', (_, { path }) => inner(undefined, { path, hooks }))();
+    expect(seen).toEqual(['outer > inner', 'outer > inner > now']);
   });
 
   // Checked by `npm run typecheck`, not at run time: each `@ts-expect-error` fails the
   // typecheck if the line below it compiles. `check` is never called, only compiled.
   it('checks types of inputs and context', () => {
-    const typed = flow<string, { id: number }>().pipe((s) => s.length);
+    const load = (id: string, { context }: Scope<{ db: Map<string, number> }>) => context.db.get(id);
+    const typed = flow('typed', (id: string, { run }: FlowScope<{ db: Map<string, number> }>) => run(load, id));
+    const db = new Map<string, number>();
     const check = () => {
       // @ts-expect-error the context is missing
       void typed('a');
-      // @ts-expect-error `id` must be a number
-      void typed('a', { context: { id: 'x' } });
+      // @ts-expect-error `db` must be a map
+      void typed('a', { context: { db: 1 } });
       // @ts-expect-error the input must be a string
-      void typed(1, { context: { id: 1 } });
-      // @ts-expect-error the flow outputs a number, but this step takes a string
-      typed.pipe((s: string) => s);
-      // @ts-expect-error the outer flow has no `id` to give the nested one
-      flow<string>().pipe(typed);
-      // This one must compile: the outer flow may have more context than the nested one needs.
-      flow<string, { id: number; more: string }>().pipe(typed);
+      void typed(1, { context: { db } });
+      // @ts-expect-error the step takes a string
+      flow('f', (n: number, { run }) => run(parseInt as (text: string) => number, n));
+      // @ts-expect-error the step needs an input
+      flow('f', (_, { run }) => run(double));
+      // @ts-expect-error this flow declares no context, so it has no `db` to give the step
+      flow('f', (id: string, { run }) => run(load, id));
+      // @ts-expect-error the same for a flow as a step
+      flow('f', (id: string, { run }) => run(typed, id));
+      // This one must compile: a flow may have more context than its steps need.
+      flow('f', (id: string, { run }: FlowScope<{ db: typeof db; more: string }>) => run(typed, id));
     };
     expect(check).toBeTypeOf('function');
   });
+});
 
-  it('runs a flow with thousands of steps', async () => {
-    let f = flow<number>();
-    for (let i = 0; i < 20_000; i++) f = f.pipe((n) => n + 1);
-    expect(await f(0)).toBe(20_000);
+describe('Promise.all in a flow', () => {
+  it('cancels the others when one fails, and undoes what had finished', async () => {
+    const log: string[] = [];
+    const aborted = vi.fn();
+    const hang = (_: void, { signal }: Scope) => new Promise(() => signal.addEventListener('abort', aborted));
+    const hold = withUndo(
+      () => log.push('hold'),
+      () => log.push('release'),
+    );
+    const late = () => sleep(10).then(boom);
+    const f = flow('f', (_, { run }) => Promise.all([run(hold), run(hang), run(late)]));
+    expect((await failure(f())).path).toEqual(['f', 'late']);
+    expect(log).toEqual(['hold', 'release']);
+    expect(aborted).toHaveBeenCalledOnce();
   });
 
-  it('hands a query builder to the first step without running the query', async () => {
-    const run = vi.fn((resolve: (rows: string[]) => void) => resolve(['ana']));
-    const query = { limit: vi.fn(() => query), then: run };
-    const f = flow<typeof query>().pipe((given) => {
-      expect(run).not.toHaveBeenCalled();
-      return given.limit();
+  it('cancels a step that the flow did not wait for', async () => {
+    const aborted = vi.fn();
+    const hang = (_: void, { signal }: Scope) => new Promise(() => signal.addEventListener('abort', aborted));
+    const f = flow('f', async (_, { run }) => {
+      void run(hang);
+      return 'done';
     });
-    expect(await f(query)).toEqual(['ana']);
-    expect(run).toHaveBeenCalledOnce();
+    expect(await f()).toBe('done');
+    expect(aborted).toHaveBeenCalledOnce();
   });
 });

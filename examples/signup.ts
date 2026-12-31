@@ -1,6 +1,7 @@
 // Runs offline: node examples/signup.ts
 import { setTimeout as sleep } from 'node:timers/promises';
-import { all, each, flow, FlowError, asResult } from '../src/index.ts';
+import { asResult, each, flow, FlowError } from '../src/index.ts';
+import type { FlowScope, Scope } from '../src/index.ts';
 
 interface Context {
   log: (line: string) => void;
@@ -14,14 +15,14 @@ const parseEmail = (raw: string) => {
 
 const createUser = async (email: string) => ({ id: 1, email });
 
+const loadPlan = async (_id: number, { signal }: Scope) => sleep(50, 'free', { signal });
+const loadFriends = async () => ['ana', 'luis', 'unknown'];
+
 // A flow is an async function, so it can be a step of another flow.
-const loadProfile = flow<{ id: number; email: string }, Context>('loadProfile').pipe(
-  all({
-    user: (user) => user,
-    plan: async (_, { signal }) => sleep(50, 'free', { signal }),
-    friends: async () => ['ana', 'luis', 'unknown'],
-  }),
-);
+const loadProfile = flow('loadProfile', async (user: { id: number; email: string }, { run }) => {
+  const [plan, friends] = await Promise.all([run(loadPlan, user.id), run(loadFriends, user.id)]);
+  return { user, plan, friends };
+});
 
 const invite = async (name: string, { context }: { context: Context }) => {
   if (name === 'unknown') throw new Error('no address');
@@ -29,14 +30,13 @@ const invite = async (name: string, { context }: { context: Context }) => {
   return name;
 };
 
-const signup = flow<string, Context>('signup')
-  .pipe(parseEmail)
-  .pipe(createUser)
-  .pipe(loadProfile)
-  .pipe('invite friends', async (profile, { run }) => {
-    const invites = await run(each(asResult(invite), { concurrency: 2 }), profile.friends);
-    return { ...profile, invited: invites.flatMap((i) => (i.ok ? [i.value] : [])) };
-  });
+const signup = flow('signup', async (text: string, { run }: FlowScope<Context>) => {
+  const email = await run(parseEmail, text);
+  const user = await run(createUser, email);
+  const profile = await run(loadProfile, user);
+  const invites = await run(each(asResult(invite), { concurrency: 2 }), profile.friends);
+  return { ...profile, invited: invites.flatMap((i) => (i.ok ? [i.value] : [])) };
+});
 
 const context: Context = { log: (line) => console.log('-', line) };
 

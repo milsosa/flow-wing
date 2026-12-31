@@ -1,7 +1,7 @@
 // Runs offline: node examples/checkout.ts
 // One checkout that combines most of flow-wing. The README has a diagram of it.
 import { isMatching, match, P } from 'ts-pattern';
-import { all, asResult, each, flow, retry, timeout } from '../src/index.ts';
+import { asResult, each, flow, retry, timeout } from '../src/index.ts';
 
 type Payment =
   | { type: 'card'; number: string }
@@ -38,16 +38,15 @@ const callBank = async ({ card, total }: { card: string; total: number }) => {
 };
 
 // Retry on a condition: a timeout is worth another try, a declined card is not.
-const chargeCard = flow<{ card: string; total: number }>('chargeCard').pipe(
-  retry(timeout(callBank, 500), {
-    attempts: 3,
-    delay: (failures) => failures * 20,
-    shouldRetry: isMatching({ cause: P.instanceOf(BankTimeout) }),
-  }),
-);
+const askBank = retry(timeout(callBank, 500), {
+  attempts: 3,
+  delay: (failures) => failures * 20,
+  shouldRetry: isMatching({ cause: P.instanceOf(BankTimeout) }),
+});
+const chargeCard = flow('chargeCard', (payment: { card: string; total: number }, { run }) => run(askBank, payment));
 
 // Branch on a condition: the first pattern that fits decides which step runs.
-const pay = flow<Bill>('pay').pipe('route', (bill, { run }) =>
+const pay = flow('pay', (bill: Bill, { run }) =>
   match(bill)
     .with({ payment: { type: 'card' } }, ({ payment, total }) => run(chargeCard, { card: payment.number, total }))
     .with({ payment: { type: 'transfer' }, total: P.number.gt(1000) }, (large) => run(review, large))
@@ -57,34 +56,25 @@ const pay = flow<Bill>('pay').pipe('route', (bill, { run }) =>
 );
 
 // Compose: small flows and functions become steps of a bigger flow.
-const placeOrder = flow<Order>('placeOrder')
-  .pipe(
-    'prepare',
-    all({
-      items: flow<Order>('stock')
-        .pipe((order) => order.items)
-        .pipe(each(checkStock)),
-      total: addUp,
-      payment: (order) => order.payment,
-    }),
-  )
-  .pipe(pay);
+const placeOrder = flow('placeOrder', async (order: Order, { run }) => {
+  const [total] = await Promise.all([run(addUp, order), run(each(checkStock), order.items)]);
+  return run(pay, { payment: order.payment, total });
+});
 
 // Handle errors: a failure becomes a value, and matching decides what the customer reads. An error that we don't expect
 // says where it happened, which is for our log and not for the customer.
-const checkout = flow<Order>('checkout')
-  .pipe(asResult(placeOrder))
-  .pipe('answer', (result) =>
-    match(result)
-      .with({ ok: true }, ({ value }) => `OK: ${value}`)
-      .with({ error: { cause: P.instanceOf(CardDeclined) } }, () => 'Sorry: try another card')
-      .with({ error: { cause: P.instanceOf(SoldOut) } }, ({ error }) => `Sorry: ${error.cause.message}`)
-      .with({ ok: false }, ({ error }) => {
-        console.error(`[log] ${error.message}`);
-        return 'Sorry: something went wrong, and we are looking into it';
-      })
-      .exhaustive(),
-  );
+const checkout = flow('checkout', async (order: Order, { run }) => {
+  const result = await run(asResult(placeOrder), order);
+  return match(result)
+    .with({ ok: true }, ({ value }) => `OK: ${value}`)
+    .with({ error: { cause: P.instanceOf(CardDeclined) } }, () => 'Sorry: try another card')
+    .with({ error: { cause: P.instanceOf(SoldOut) } }, ({ error }) => `Sorry: ${error.cause.message}`)
+    .with({ ok: false }, ({ error }) => {
+      console.error(`[log] ${error.message}`);
+      return 'Sorry: something went wrong, and we are looking into it';
+    })
+    .exhaustive();
+});
 
 const orders: Order[] = [
   { items: ['lamp'], payment: { type: 'card', number: '4111' } },

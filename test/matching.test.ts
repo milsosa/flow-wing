@@ -1,7 +1,7 @@
 import { match, P } from 'ts-pattern';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import { asResult, flow, FlowError } from '../src/index.ts';
-import type { Flow } from '../src/index.ts';
+import type { Chain } from '../src/index.ts';
 
 type Payment =
   | { type: 'card'; number: string; amount: number }
@@ -37,7 +37,7 @@ const start = (payment: Payment, log: string[] = []) => pay(payment, { context: 
 describe('ts-pattern with run()', () => {
   it('routes to steps and flows, sharing the context, and infers the union of outputs', async () => {
     expectTypeOf(pay).toEqualTypeOf<
-      Flow<Payment, 'in review' | 'refused' | number | { charged: number } | null, Context>
+      Chain<Payment, 'in review' | 'refused' | number | { charged: number } | null, Context>
     >();
     const log: string[] = [];
     expect(await start({ type: 'card', number: '1', amount: 5 }, log)).toEqual({ charged: 5 });

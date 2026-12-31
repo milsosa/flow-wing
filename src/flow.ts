@@ -2,22 +2,53 @@ import { selfStopping } from './internal/self-stopping.ts';
 import { callStep, createScope } from './internal/run-step.ts';
 import { handOver, rollBack, undoList } from './internal/undo.ts';
 import type { UndoList } from './internal/undo.ts';
-import type { Flow } from './types/flow.ts';
-import type { Scope, Step } from './types/step.ts';
+import type { Chain, Flow } from './types/flow.ts';
+import type { FlowScope, Scope, Step } from './types/step.ts';
 
 /**
- * Starts an empty flow. Declare its input, and the context its steps share if there is one.
- * A flow is an async function: call it with its input.
- * @example
- * const signup = flow<string, { db: Db }>('signup')
- *   .pipe(parseEmail)
- *   .pipe('create user', (email, { context }) => context.db.createUser(email));
+ * Makes a flow from an async function, which calls its steps with `run`. A flow is an async function too: call it with its
+ * input. Everything else in it is ordinary code, and a flow can be a step of another flow.
  *
- * const user = await signup('ana@example.com', { context: { db } });
+ * Only what is called with `run` shows in errors and hooks, is cancelled, and is undone. So put the work into steps.
+ * @example
+ * const signup = flow('signup', async (text: string, { run }: FlowScope<{ db: Db }>) => {
+ *   const email = await run(parseEmail, text);
+ *   return run(createUser, email);
+ * });
+ *
+ * const user = await signup('jane@example.com', { context: { db } });
  */
-export function flow<In = void, Context = unknown>(name = 'flow'): Flow<In, In, Context> {
-  return build<In, In, Context>(name, 0, async (input) => ({ value: input }));
+export function flow<Out, In = void, Context = unknown>(
+  name: string,
+  fn: (input: In, scope: FlowScope<Context>) => Out,
+): Flow<In, Awaited<Out>, Context>;
+/** Starts an empty flow, to extend with `.pipe()` and `.also()`. */
+export function flow<In = void, Context = unknown>(name?: string): Chain<In, In, Context>;
+export function flow<In, Out, Context>(
+  name = 'flow',
+  fn?: (input: In, scope: FlowScope<Context>) => Out,
+): Flow<In, Awaited<Out>, Context> | Chain<In, In, Context> {
+  return fn ? fromFunction(name, fn) : build<In, In, Context>(name, 0, async (input) => ({ value: input }));
 }
+
+function fromFunction<In, Out, Context>(
+  name: string,
+  fn: (input: In, scope: FlowScope<Context>) => Out,
+): Flow<In, Awaited<Out>, Context> {
+  const run = async (input: In, options: Partial<Scope<Context>> = {}): Promise<Awaited<Out>> => {
+    // Called by another flow, which has already made it a step.
+    if (isScope(options)) return await fn(input, options);
+
+    const { signal = new AbortController().signal, path = [], hooks } = options;
+    // Left out only when the flow declares no context: `Flow` requires it otherwise.
+    const context = options.context as Context;
+    return callStep(run, input, createScope({ context, signal, path, hooks }), { label: name });
+  };
+  return Object.defineProperty(run, 'name', { value: name });
+}
+
+/** Tells what a step receives from the options that a caller passes to a flow. */
+const isScope = <Context>(options: Partial<Scope<Context>>): options is Scope<Context> => options.run !== undefined;
 
 /**
  * Runs the steps of a flow. The output is in an object, because a promise can't hold a value that is like a promise itself,
@@ -25,12 +56,12 @@ export function flow<In = void, Context = unknown>(name = 'flow'): Flow<In, In, 
  */
 type RunSteps<In, Out, Context> = (input: In, scope: Scope<Context>) => Promise<{ readonly value: Out }>;
 
-/** Makes a flow. Adding a step to it makes a new one, that runs these steps and then the new step. */
+/** Makes a flow with `.pipe()` and `.also()`. Adding a step to it makes a new one, that runs these steps and then the new step. */
 function build<In, Out, Context>(
   name: string,
   length: number,
   runSteps: RunSteps<In, Out, Context>,
-): Flow<In, Out, Context> {
+): Chain<In, Out, Context> {
   const run = selfStopping(name, async (input: In, options: Partial<Scope<Context>> = {}): Promise<Awaited<Out>> => {
     const { signal = new AbortController().signal, path, hooks } = options;
     // Left out only when the flow declares no context: `Flow` requires it otherwise.
@@ -39,7 +70,7 @@ function build<In, Out, Context>(
     const scope = createScope({ context, signal, path: path ?? [], hooks, [undoList]: undos });
     try {
       // Started by a caller, not by another flow: run as a step, so that the hooks see the whole flow.
-      if (!path) return await callStep(run, input, scope);
+      if (!path) return await callStep(run, input, scope, { label: name });
 
       const output = await (await runSteps(input, scope)).value;
       handOver(undos, options[undoList]);
@@ -53,7 +84,7 @@ function build<In, Out, Context>(
   const add = <StepOut, Next>(
     args: AddArgs<Out, StepOut, Context>,
     choose: (output: Awaited<StepOut>, input: Out) => Next,
-  ): Flow<In, Next, Context> => {
+  ): Chain<In, Next, Context> => {
     const { label, step } = readArgs(args, length + 1);
     return build(name, length + 1, async (input, scope) => {
       await undefined; // Each step waits for the ones before it. This keeps thousands of them from filling the stack.

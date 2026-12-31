@@ -4,6 +4,15 @@ import type { Hooks } from './hooks.ts';
 /** Any function, sync or async, that takes an input. Flows are steps too. */
 export type Step<In, Out, Context = unknown> = (input: In, scope: Scope<Context>) => Out;
 
+/** What the function of a flow receives next to its input. Declare the context here, if the flow has one. */
+export type FlowScope<Context = unknown> = Scope<Context>;
+
+/** Calls a step. The input can be left out for a step that needs none. */
+export interface Run<Context> {
+  <Out>(step: Step<void, Out, Context>): Promise<Awaited<Out>>;
+  <In, Out>(step: Step<In, Out, Context>, input: In): Promise<Awaited<Out>>;
+}
+
 /** Undoes a step. It gets the step's input, and its output as `scope.output`, which is undefined if the step failed. */
 export type Undo<In, Out, Context = unknown> = (
   input: In,
@@ -27,7 +36,7 @@ export interface Scope<Context = unknown> {
    * Calls another step from inside this one, keeping the context, signal and path.
    * @example flow<User>().pipe((user, { run }) => run(user.isPro ? proSetup : freeSetup, user))
    */
-  readonly run: <In, Out>(step: Step<In, Out, Context>, input: In) => Promise<Awaited<Out>>;
+  readonly run: Run<Context>;
   /** Collects how to undo the steps that ran, for the step around them. Internal. */
   readonly [undoList]?: UndoList;
 }
