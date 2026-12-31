@@ -57,6 +57,15 @@ describe('cancelling', () => {
     expect((await failure(f(undefined, { signal: AbortSignal.timeout(5) }))).path).toEqual(['f', 'deaf']);
   });
 
+  it('has the reason as cause, not what the flow throws because of it', async () => {
+    const f = flow('f', async (_, { run }) => {
+      await run(() => sleep(10_000)).catch(() => {});
+      throw new Error('gave up');
+    });
+    const { cause } = await failure(f(undefined, { signal: AbortSignal.timeout(5) }));
+    expect(cause).toMatchObject({ name: 'TimeoutError' });
+  });
+
   it('cancels thenables, such as Knex and Drizzle queries, like promises', async () => {
     const query = () => ({ then: () => {} });
     const f = flow('f', (_, { run }) => run(query));
@@ -70,9 +79,8 @@ describe('cancelling', () => {
     const f = flow('f', (_, { run }) => run(() => sleep(1), undefined, { timeout: 100 }));
     await f(undefined, { signal });
     expect(add).toHaveBeenCalled();
-    expect(remove.mock.calls.map(([, listener]) => listener)).toEqual(
-      expect.arrayContaining(add.mock.calls.map(([, listener]) => listener)),
-    );
+    const calls = ({ mock }: typeof add | typeof remove) => mock.calls.map(([type, listener]) => [type, listener]);
+    expect(calls(remove)).toEqual(expect.arrayContaining(calls(add)));
   });
 });
 
@@ -82,6 +90,14 @@ describe('steps end with the flow that started them', () => {
     const slow = (_: void, { signal }: Scope) => new Promise<never>(() => signal.addEventListener('abort', aborted));
     await flow('f', (_, { run }) => Promise.race([sleep(5), run(slow)]))();
     expect(aborted).toHaveBeenCalledOnce();
+  });
+
+  it('tells them why', async () => {
+    let reason: unknown;
+    const waiting = (_: void, { signal }: Scope) =>
+      new Promise((resolve) => signal.addEventListener('abort', () => resolve((reason = signal.reason))));
+    await flow('f', (_, { run }) => void run(waiting))();
+    expect(reason).toMatchObject({ name: 'AbortError', message: 'what started it has ended' });
   });
 
   it('starts nothing new afterwards, and hooks are not told about it', async () => {

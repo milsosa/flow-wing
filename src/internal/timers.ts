@@ -23,7 +23,7 @@ export async function withTimeLimit<Out>(
   // Like `AbortSignal.any`, but faster.
   const cancel = () => clock.abort(signal.reason);
   if (signal.aborted) cancel();
-  signal.addEventListener('abort', cancel, { once: true });
+  signal.addEventListener('abort', cancel);
   const timer = setTimeout(() => clock.abort(new DOMException(`took longer than ${ms} ms`, 'TimeoutError')), ms);
   try {
     return await work(clock.signal);

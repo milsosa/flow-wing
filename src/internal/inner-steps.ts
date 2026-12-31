@@ -38,7 +38,7 @@ class InnerSteps {
 
   constructor(parent: AbortSignal) {
     this.parent = parent;
-    parent.addEventListener('abort', this.cancel, { once: true });
+    parent.addEventListener('abort', this.cancel);
   }
 
   start<Out>(call: (signal: AbortSignal) => Promise<Out>): Promise<Out> {

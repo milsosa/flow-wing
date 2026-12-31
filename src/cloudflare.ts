@@ -1,4 +1,5 @@
 import { NonRetryableError } from 'cloudflare:workflows';
+import { messageOf } from './errors.ts';
 import type { SaveWith } from './types/flow.ts';
 
 /** The part of a `WorkflowStep` that is used here. */
@@ -21,6 +22,6 @@ export const cloudflare =
       name,
       () =>
         work().catch((error: unknown) => {
-          throw new NonRetryableError(error instanceof Error ? error.message : String(error));
+          throw new NonRetryableError(messageOf(error));
         }) as Promise<never>,
     );

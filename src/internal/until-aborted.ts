@@ -7,7 +7,7 @@ export function untilAborted<Out>(
   return new Promise((resolve, reject) => {
     const cancel = async () => reject(await reasonOf());
     if (signal.aborted) void cancel(); // the step itself cancelled the run
-    signal.addEventListener('abort', cancel, { once: true });
+    signal.addEventListener('abort', cancel);
     output.finally(() => signal.removeEventListener('abort', cancel)).then(resolve, reject);
   });
 }

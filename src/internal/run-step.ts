@@ -72,7 +72,5 @@ const execute = <In, Out, Context>(
     // Async, so that it never throws, and a query builder that is only like a promise becomes a real one.
     const running = (async () => bodyOf(step)(input, inner))();
     track?.(running);
-    const output = await (isGroup(step) ? running : untilAborted(running, signal));
-    signal.throwIfAborted();
-    return output;
+    return await (isGroup(step) ? running : untilAborted(running, signal));
   });

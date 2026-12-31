@@ -1,3 +1,4 @@
+import { messageOf } from './errors.ts';
 import type { FlowError } from './errors.ts';
 import type { Hooks } from './types/hooks.ts';
 
@@ -23,17 +24,15 @@ export function logTo(logger: Logger): Hooks {
       if (signal.aborted) return logger.info(line('cancelled'));
 
       const { error, handled } = result;
-      if (handled) return logger.info(`${line('handled')}: ${reason(error)}`);
+      if (handled) return logger.info(`${line('handled')}: ${messageOf(error.cause)}`);
       const inside = error.path.length > path.length;
       if (inside && logged.has(whatFailed(error))) return logger.info(line('failed'));
       logged.add(whatFailed(error));
       // Not logged yet when it failed around a step, such as while it waited for a lock.
-      logger.error(`${line('failed')}: ${inside ? error.message : reason(error)}`);
+      logger.error(`${line('failed')}: ${inside ? error.message : messageOf(error.cause)}`);
     },
   };
 }
 
 /** What stays the same when the error is wrapped again. */
 const whatFailed = (error: FlowError) => (error.cause instanceof Error ? error.cause : error);
-
-const reason = ({ cause }: FlowError) => (cause instanceof Error ? cause.message : String(cause));
