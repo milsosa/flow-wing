@@ -1,5 +1,6 @@
 import type { defaults } from '../internal/options.ts';
 import type { PluginList, plugins } from '../internal/plugins.ts';
+import type { Saving, saving } from '../internal/saving.ts';
 import type { undoList, UndoList } from '../internal/undo.ts';
 import type { Track, work } from '../internal/work.ts';
 import type { Hooks } from './hooks.ts';
@@ -44,10 +45,14 @@ export interface Scope<Context = unknown> {
   readonly signal: AbortSignal;
   /** Where this step sits, from the outermost flow inwards. */
   readonly path: readonly string[];
+  /** The id of this run, if the caller gave one. */
+  readonly id?: string | undefined;
   /** Told about every step, given by the caller. One, or several. */
   readonly hooks?: Hooks | readonly Hooks[] | undefined;
   /** Options of the steps that don't set their own. Internal. */
   readonly [defaults]?: StepOptions | undefined;
+  /** How the steps are saved. Internal. */
+  readonly [saving]?: Saving | undefined;
   /** The plugins of the app. Internal. */
   readonly [plugins]?: PluginList | undefined;
   /** Told about the work inside a step that a plugin is around. Internal. */

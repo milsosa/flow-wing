@@ -2,6 +2,7 @@ import { madeWithOf, withScope } from '../internal/group.ts';
 import { layered } from '../internal/layer.ts';
 import { checkOptions, merged } from '../internal/options.ts';
 import { callStep } from '../internal/run-step.ts';
+import { savingOf } from '../internal/saving.ts';
 import { handOver, rollBack, undoList } from '../internal/undo.ts';
 import type { StepOptions } from '../types/options.ts';
 import type { Scope, Step, Undo } from '../types/step.ts';
@@ -22,6 +23,8 @@ export function withUndo<In, Out, Context, UndoContext = Context>(
 ): Step<In, Promise<Awaited<Out>>, Context & UndoContext> {
   checkOptions(options);
   return layered<In, Out, Context & UndoContext>(step, async (input, scope, call): Promise<Awaited<Out>> => {
+    const label = `undo ${call.label}`;
+    const savedAs = savingOf(scope, label);
     const undoWith = (output?: Awaited<Out>) => () =>
       callStep(
         withScope(undo, (undoScope: Scope<UndoContext>) => ({ ...undoScope, output })),
@@ -29,7 +32,8 @@ export function withUndo<In, Out, Context, UndoContext = Context>(
         // Undoing has to work after the run was cancelled, so it gets a signal of its own.
         { ...scope, signal: new AbortController().signal, [undoList]: [] },
         {
-          label: `undo ${call.label}`,
+          label,
+          savedAs,
           kind: 'undo',
           // It takes the same lock as its step, but has a timeout and tries of its own.
           options: {

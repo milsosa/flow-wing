@@ -7,6 +7,7 @@ import { inOrder, plugins } from './internal/plugins.ts';
 import type { PluginList } from './internal/plugins.ts';
 import { callStep } from './internal/run-step.ts';
 import type { Hooks } from './types/hooks.ts';
+import { saving, startSaving } from './internal/saving.ts';
 import type { Flow, MakeFlow, RunOptions } from './types/flow.ts';
 import type { FlowDefaults, StepOptions } from './types/options.ts';
 import type { NoPlugins, Plugins } from './types/plugin.ts';
@@ -66,11 +67,12 @@ function makeFlow<In, Out, Context, Given extends Plugins>(
 ): Flow<In, Awaited<Out>, Context> {
   checkOptions(options);
   const start = (input: In, given: Partial<RunOptions<Context>> = {}): Promise<Awaited<Out>> => {
-    const { signal = new AbortController().signal, path = [] } = given;
+    const { signal = new AbortController().signal, path = [], id, saveWith } = given;
     // Left out only when the flow declares no context: `Flow` requires it otherwise.
     const context = given.context as Context;
     const hooks = together(given.hooks, setup?.hooks);
-    return callStep(start, input, { context, signal, path, hooks, [plugins]: setup?.plugins }, { label: name });
+    const scope = { context, id, signal, path, hooks, [plugins]: setup?.plugins };
+    return callStep(start, input, { ...scope, [saving]: saveWith && startSaving(saveWith, path) }, { label: name });
   };
   const run = (input: In, around: Scope<Context>) => {
     const scope = { ...around, hooks: together(around.hooks, setup?.hooks), [defaults]: setup ?? around[defaults] };
