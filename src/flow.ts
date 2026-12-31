@@ -1,9 +1,8 @@
 import { selfStopping } from './internal/self-stopping.ts';
 import { callStep, createScope } from './internal/run-step.ts';
-import { callWithUndo } from './internal/call-with-undo.ts';
 import { handOver, rollBack, undoList } from './internal/undo.ts';
 import type { UndoList } from './internal/undo.ts';
-import type { Flow, StepOptions } from './types/flow.ts';
+import type { Flow } from './types/flow.ts';
 import type { Scope, Step } from './types/step.ts';
 
 /**
@@ -55,11 +54,11 @@ function build<In, Out, Context>(
     args: AddArgs<Out, StepOut, Context>,
     choose: (output: Awaited<StepOut>, input: Out) => Next,
   ): Flow<In, Next, Context> => {
-    const { label, step, undo } = readArgs(args, length + 1);
+    const { label, step } = readArgs(args, length + 1);
     return build(name, length + 1, async (input, scope) => {
       await undefined; // Each step waits for the ones before it. This keeps thousands of them from filling the stack.
       const { value } = await runSteps(input, scope);
-      return { value: choose(await callWithUndo(step, value, scope, label, undo), value) };
+      return { value: choose(await callStep(step, value, scope, { label }), value) };
     });
   };
 
@@ -71,16 +70,16 @@ function build<In, Out, Context>(
 
 /** What `.pipe()` and `.also()` accept: the name is optional. */
 type AddArgs<In, Out, Context> = Unnamed<In, Out, Context> | Named<In, Out, Context>;
-type Unnamed<In, Out, Context> = [step: Step<In, Out, Context>, options?: StepOptions<In, Awaited<Out>, Context>];
+type Unnamed<In, Out, Context> = [step: Step<In, Out, Context>];
 type Named<In, Out, Context> = [name: string, ...Unnamed<In, Out, Context>];
 
 function readArgs<In, Out, Context>(args: AddArgs<In, Out, Context>, position: number) {
   if (hasName(args)) {
-    const [label, step, options] = args;
-    return { label, step, undo: options?.undo };
+    const [label, step] = args;
+    return { label, step };
   }
-  const [step, options] = args;
-  return { label: step.name || `step ${position}`, step, undo: options?.undo };
+  const [step] = args;
+  return { label: step.name || `step ${position}`, step };
 }
 
 const hasName = <In, Out, Context>(args: AddArgs<In, Out, Context>): args is Named<In, Out, Context> =>

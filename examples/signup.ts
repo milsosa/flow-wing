@@ -1,6 +1,6 @@
 // Runs offline: node examples/signup.ts
 import { setTimeout as sleep } from 'node:timers/promises';
-import { all, each, flow, FlowError, settle } from '../src/index.ts';
+import { all, each, flow, FlowError, asResult } from '../src/index.ts';
 
 interface Context {
   log: (line: string) => void;
@@ -34,7 +34,7 @@ const signup = flow<string, Context>('signup')
   .pipe(createUser)
   .pipe(loadProfile)
   .pipe('invite friends', async (profile, { run }) => {
-    const invites = await run(each(settle(invite), { concurrency: 2 }), profile.friends);
+    const invites = await run(each(asResult(invite), { concurrency: 2 }), profile.friends);
     return { ...profile, invited: invites.flatMap((i) => (i.ok ? [i.value] : [])) };
   });
 

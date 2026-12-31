@@ -1,6 +1,6 @@
 // A production-style order: every call can fail, hang, answer too late, or be cut off by a crash.
 // test/orders runs it through every one of those failures, alone and in pairs.
-import { flow, retry, timeout } from '../../src/index.ts';
+import { flow, retry, timeout, withUndo } from '../../src/index.ts';
 import type { FlowError, Scope, Step } from '../../src/index.ts';
 import { Refused } from './services.ts';
 import type { Order, Outcome, Services } from './services.ts';
@@ -45,7 +45,7 @@ const cancel = flow<Order, Services>('cancel')
  * One undo for all the steps, instead of one beside each step. Undos beside the steps only cover this run, but an
  * earlier run may have charged the card and crashed. Cancelling what never happened is harmless.
  */
-const placeOrder = flow<Order, Services>('placeOrder').pipe(place, { undo: cancel });
+const placeOrder = flow<Order, Services>('placeOrder').pipe(withUndo(place, cancel));
 
 /**
  * Turns success or failure into the one outcome of this order. It starts a run of its own, so an order that is placed

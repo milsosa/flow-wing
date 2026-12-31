@@ -6,8 +6,8 @@ export interface ConcurrencyOptions {
   readonly concurrency?: number;
 }
 
-/** What `settle` turns the outcome of a step into. */
-export type Settled<Out> =
+/** What `asResult` turns the outcome of a step into. */
+export type Result<Out> =
   | { readonly ok: true; readonly value: Out }
   | { readonly ok: false; readonly error: FlowError };
 

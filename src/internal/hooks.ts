@@ -5,23 +5,32 @@ import type { Hooks, StepInfo, StepResult } from '../types/hooks.ts';
 export async function tellHooks<Out>(
   step: StepInfo,
   given: Hooks | readonly Hooks[] = [],
+  handled: boolean,
   execute: () => Promise<Out>,
 ): Promise<Out> {
   const hooks = [given].flat().filter((hook) => report(() => hook.when?.(step) ?? true));
   const start = performance.now();
-  const end = (result: StepResult) => {
-    for (const hook of hooks) report(() => hook.onEnd?.(step, result));
-  };
-
-  for (const hook of hooks) report(() => hook.onStart?.(step));
+  tell(hooks, (hook) => hook.onStart?.(step));
   try {
     const value = await runInsideAll(hooks, step, execute);
-    end({ ok: true, value, ms: performance.now() - start });
+    const result = { ok: true, value, ms: performance.now() - start } as const;
+    tell(hooks, (hook) => hook.onEnd?.(step, result));
     return value;
   } catch (error) {
-    end({ ok: false, error: toFlowError(error, step.path), ms: performance.now() - start });
+    tellFailure(hooks, step, error, handled, performance.now() - start);
     throw error;
   }
+}
+
+/** A cancelled step isn't handled: `asResult` lets the run end. */
+function tellFailure(hooks: readonly Hooks[], step: StepInfo, cause: unknown, handled: boolean, ms: number) {
+  const error = toFlowError(cause, step.path);
+  const result: StepResult = { ok: false, error, handled: handled && !step.signal.aborted, ms };
+  tell(hooks, (hook) => hook.onEnd?.(step, result));
+}
+
+function tell(hooks: readonly Hooks[], call: (hook: Hooks) => void) {
+  for (const hook of hooks) report(() => call(hook));
 }
 
 /** Runs the step inside the `runInside` of every hook. The first hook is the closest to the step. */

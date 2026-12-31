@@ -1,7 +1,7 @@
 // Runs offline: node examples/checkout.ts
 // One checkout that combines most of flow-wing. The README has a diagram of it.
 import { isMatching, match, P } from 'ts-pattern';
-import { all, each, flow, retry, settle, timeout } from '../src/index.ts';
+import { all, asResult, each, flow, retry, timeout } from '../src/index.ts';
 
 type Payment =
   | { type: 'card'; number: string }
@@ -73,7 +73,7 @@ const placeOrder = flow<Order>('placeOrder')
 // Handle errors: a failure becomes a value, and matching decides what the customer reads. An error that we don't expect
 // says where it happened, which is for our log and not for the customer.
 const checkout = flow<Order>('checkout')
-  .pipe(settle(placeOrder))
+  .pipe(asResult(placeOrder))
   .pipe('answer', (result) =>
     match(result)
       .with({ ok: true }, ({ value }) => `OK: ${value}`)

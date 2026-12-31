@@ -9,7 +9,7 @@ import {
   PeriodicExportingMetricReader,
 } from '@opentelemetry/sdk-metrics';
 import { afterEach, expect, it } from 'vitest';
-import { all, each, flow, retry, settle } from '../src/index.ts';
+import { all, asResult, each, flow, retry, withUndo } from '../src/index.ts';
 import type { StepInfo } from '../src/index.ts';
 import { openTelemetry } from '../src/otel.ts';
 import { sleep } from './helpers.ts';
@@ -72,8 +72,17 @@ it('nests spans like the steps, and what a step calls inside its span', async ()
 it('traces the undos of a failed flow, and why it failed', async () => {
   const charge = () => Promise.reject(new Refused('card declined'));
   const f = flow('order')
-    .also('reserve', () => {}, { undo: () => {} })
-    .also('charge', charge, { undo: () => {} });
+    .also(
+      'reserve',
+      withUndo(
+        () => {},
+        () => {},
+      ),
+    )
+    .also(
+      'charge',
+      withUndo(charge, () => {}),
+    );
   await f(undefined, { hooks: openTelemetry() }).catch(() => {});
   expect(traces().lines).toEqual([
     'order (failed)',
@@ -101,9 +110,9 @@ it('keeps runs apart that happen at the same time, with the same hooks', async (
   expect(lines.join('\n')).toBe(Array(20).fill('f\n  wait\n  inner\n    last').join('\n'));
 });
 
-it('marks a step as failed when `settle` handled its failure', async () => {
+it('marks a step as failed when `asResult` handled its failure', async () => {
   const boom = () => Promise.reject(new Refused('no answer'));
-  const f = flow('f').also('news', settle(boom)).pipe('ads', settle(boom));
+  const f = flow('f').also('news', asResult(boom)).pipe('ads', asResult(boom));
   await f(undefined, { hooks: openTelemetry() });
   expect(traces().lines).toEqual(['f', '  news (failed)', '  ads (failed)']);
   const news = exporter.getFinishedSpans().find(({ name }) => name === 'news');

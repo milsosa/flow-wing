@@ -35,5 +35,10 @@ export interface StepInfo {
 /** How a step ended, and how long it took in milliseconds. */
 export type StepResult = { readonly ms: number } & (
   | { readonly ok: true; readonly value: unknown }
-  | { readonly ok: false; readonly error: FlowError }
+  | {
+      readonly ok: false;
+      readonly error: FlowError;
+      /** `asResult` turned this failure into a value, so the flow carries on. */
+      readonly handled: boolean;
+    }
 );

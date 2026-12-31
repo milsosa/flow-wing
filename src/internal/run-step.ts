@@ -4,26 +4,34 @@ import type { Scope, Step } from '../types/step.ts';
 import { isSelfStopping } from './self-stopping.ts';
 import { InnerSteps } from './inner-steps.ts';
 import { tellHooks } from './hooks.ts';
+import { callThroughLayer, isLayered } from './layer.ts';
 import { handOver, rollBack, undoList } from './undo.ts';
 import type { UndoList } from './undo.ts';
 import { untilAborted } from './until-aborted.ts';
 
-/**
- * Runs one step as a child of `parent`, and records where it failed if it throws.
- * Without a label it runs as a part of its parent, not as a step of its own.
- */
+/** How a step is called, next to its input. */
+export interface StepCall {
+  /** Its name in paths. Without one it runs as a part of its parent, not as a step of its own. */
+  readonly label: string;
+  readonly kind?: StepInfo['kind'];
+  /** Whether `asResult` turns its failure into a value. */
+  readonly handled?: boolean;
+}
+
+/** Runs one step as a child of `parent`, and records where it failed if it throws. */
 export async function callStep<In, Out, Context>(
   step: Step<In, Out, Context>,
   input: In,
   parent: Scope<Context>,
-  label = step.name,
-  kind: StepInfo['kind'] = 'step',
+  call: StepCall = { label: step.name },
 ): Promise<Awaited<Out>> {
+  if (isLayered(step)) return callThroughLayer(step, input, parent, call);
+  const { label, kind = 'step', handled = false } = call;
   if (!label) return execute(step, input, parent);
 
   const path = [...parent.path, label];
   const info: StepInfo = { name: label, path, kind, input, signal: parent.signal };
-  return tellHooks(info, parent.hooks, () => execute(step, input, { ...parent, path }));
+  return tellHooks(info, parent.hooks, handled, () => execute(step, input, { ...parent, path }));
 }
 
 /**

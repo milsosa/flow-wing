@@ -4,6 +4,12 @@ import type { Hooks } from './hooks.ts';
 /** Any function, sync or async, that takes an input. Flows are steps too. */
 export type Step<In, Out, Context = unknown> = (input: In, scope: Scope<Context>) => Out;
 
+/** Undoes a step. It gets the step's input, and its output as `scope.output`, which is undefined if the step failed. */
+export type Undo<In, Out, Context = unknown> = (
+  input: In,
+  scope: Scope<Context> & { readonly output: Out | undefined },
+) => unknown;
+
 /** What every step receives next to its input. */
 export interface Scope<Context = unknown> {
   /** The value given as `context` when the flow was started, shared by every step. */

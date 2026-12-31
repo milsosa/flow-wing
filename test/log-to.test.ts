@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { each, flow, logTo, settle } from '../src/index.ts';
+import { asResult, each, flow, logTo, withUndo } from '../src/index.ts';
 
 /** Runs a flow and returns what it logged, without the times. */
 async function logOf(run: (hooks: ReturnType<typeof logTo>) => Promise<unknown>) {
@@ -14,7 +14,13 @@ const soldOut = () => {
 
 it('logs a failure once as an error, and then the undos', async () => {
   const order = flow('order')
-    .also('reserve', () => {}, { undo: () => {} })
+    .also(
+      'reserve',
+      withUndo(
+        () => {},
+        () => {},
+      ),
+    )
     .pipe('charge', soldOut);
   expect(await logOf((hooks) => order(undefined, { hooks }))).toEqual([
     'info ok        order > reserve',
@@ -25,7 +31,7 @@ it('logs a failure once as an error, and then the undos', async () => {
 });
 
 it('says which failures were handled', async () => {
-  const f = flow<number[]>('f').pipe(each(settle((n: number) => (n === 2 ? soldOut() : n))));
+  const f = flow<number[]>('f').pipe(each(asResult((n: number) => (n === 2 ? soldOut() : n))));
   expect(await logOf((hooks) => f([1, 2], { hooks }))).toEqual([
     'info ok        f > each > [0]',
     'info handled   f > each > [1]: sold out',
@@ -36,7 +42,7 @@ it('says which failures were handled', async () => {
 
 it('blames only the step that failed, also when the flow returns its result', async () => {
   const load = flow('load').pipe('ask', soldOut);
-  const f = flow('f').pipe('load', settle(load));
+  const f = flow('f').pipe('load', asResult(load));
   expect(await logOf((hooks) => f(undefined, { hooks }))).toEqual([
     'error failed    f > load > ask: sold out',
     'info handled   f > load: sold out',

@@ -18,7 +18,7 @@ export function all<In, Out extends Record<string, unknown>, Context>(
   return selfStopping('all', async (input, scope) => {
     const results = await mapConcurrently(entries, limit, scope, async ([key, step], itemScope) => [
       key,
-      await callStep(step, input, itemScope, key),
+      await callStep(step, input, itemScope, { label: key }),
     ]);
     return Object.fromEntries(results);
   });

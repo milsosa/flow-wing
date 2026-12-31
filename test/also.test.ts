@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { flow } from '../src/index.ts';
+import { flow, withUndo } from '../src/index.ts';
 import { boom, failure } from './helpers.ts';
 
 describe('also', () => {
@@ -16,7 +16,13 @@ describe('also', () => {
   it('fails and undoes like any other step', async () => {
     const undo = vi.fn();
     const f = flow<number>('f')
-      .also('a', () => 'output', { undo: (input, { output }) => undo(input, output) })
+      .also(
+        'a',
+        withUndo(
+          () => 'output',
+          (input, { output }) => undo(input, output),
+        ),
+      )
       .also('b', boom);
     expect((await failure(f(1))).message).toBe('f > b: boom');
     expect(undo).toHaveBeenCalledWith(1, 'output');

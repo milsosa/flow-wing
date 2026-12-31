@@ -15,6 +15,8 @@ export function each<Item, Out, Context>(
   const limit = checkedLimit(options);
 
   return selfStopping('each', (items, scope) =>
-    mapConcurrently(items, limit, scope, (item, itemScope, index) => callStep(step, item, itemScope, `[${index}]`)),
+    mapConcurrently(items, limit, scope, (item, itemScope, index) =>
+      callStep(step, item, itemScope, { label: `[${index}]` }),
+    ),
   );
 }

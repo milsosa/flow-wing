@@ -1,5 +1,5 @@
 import { describe, expect, expectTypeOf, it, vi } from 'vitest';
-import { all, each, flow, retry, settle, timeout, wrap } from '../src/index.ts';
+import { all, asResult, each, flow, retry, timeout, withUndo, wrap } from '../src/index.ts';
 import type { FlowError, Step } from '../src/index.ts';
 import { boom, failure, sleep } from './helpers.ts';
 
@@ -9,7 +9,10 @@ const undoMessages = (error: FlowError) => error.undoErrors.map(({ message }) =>
 /** Charges, then does `next`. The refund always fails, so the money is still gone. */
 const pay = <Out>(next: () => Out) =>
   flow('pay')
-    .also('charge', () => {}, { undo: fail('refund failed') })
+    .also(
+      'charge',
+      withUndo(() => {}, fail('refund failed')),
+    )
     .pipe('next', next);
 
 describe('wrap', () => {
@@ -38,7 +41,13 @@ describe('wrap', () => {
   it('waits for the step inside to undo its work before it rejects', async () => {
     const log: string[] = [];
     const inner = flow('inner')
-      .also('a', () => void log.push('a'), { undo: () => sleep(5).then(() => log.push('undo a')) })
+      .also(
+        'a',
+        withUndo(
+          () => void log.push('a'),
+          () => sleep(5).then(() => log.push('undo a')),
+        ),
+      )
       .pipe('slow', () => sleep(10_000));
     await failure(flow().pipe(wrap(inner, (_, __, call) => call()))(undefined, { signal: AbortSignal.timeout(5) }));
     expect(log).toEqual(['a', 'undo a']);
@@ -55,9 +64,9 @@ describe('wrap', () => {
   });
 });
 
-describe('settle', () => {
+describe('asResult', () => {
   it('turns failures into values', async () => {
-    const f = flow<number[]>('f').pipe(each(settle((n) => (n === 2 ? boom() : n))));
+    const f = flow<number[]>('f').pipe(each(asResult((n) => (n === 2 ? boom() : n))));
     const [one, two] = await f([1, 2]);
     expect(one).toEqual({ ok: true, value: 1 });
     expect(two).toMatchObject({ ok: false, error: { path: ['f', 'each', '[1]'] } });
@@ -67,7 +76,7 @@ describe('settle', () => {
     const controller = new AbortController();
     const after = vi.fn();
     const f = flow()
-      .pipe(settle(() => controller.abort(new Error('stop')) ?? boom()))
+      .pipe(asResult(() => controller.abort(new Error('stop')) ?? boom()))
       .pipe(after);
     expect((await failure(f(undefined, { signal: controller.signal }))).cause).toMatchObject({ message: 'stop' });
     expect(after).not.toHaveBeenCalled();
@@ -75,7 +84,7 @@ describe('settle', () => {
 
   it('keeps the failed undos of an error that is thrown again', async () => {
     const f = flow('f')
-      .pipe(settle(pay(fail('no courier'))))
+      .pipe(asResult(pay(fail('no courier'))))
       .pipe('answer', (result) => {
         if (!result.ok) throw result.error;
       });
@@ -147,7 +156,13 @@ describe('retry', () => {
 
   it('undoes each failed try of a retried flow', async () => {
     const log: string[] = [];
-    const order = flow<number>('order').also('charge', () => log.push('charge'), { undo: () => log.push('refund') });
+    const order = flow<number>('order').also(
+      'charge',
+      withUndo(
+        () => log.push('charge'),
+        () => log.push('refund'),
+      ),
+    );
     let calls = 0;
     const f = order.pipe('ship', (n) => (++calls === 1 ? boom() : n));
     await flow<number>().pipe(retry(f, { attempts: 2 }))(1);
@@ -202,7 +217,7 @@ describe('timeout', () => {
   it('undoes the step that took too long, because it may have done its work', async () => {
     const undo = vi.fn();
     const charge = timeout(() => sleep(10_000), 5);
-    await failure(flow<number>().pipe('charge', charge, { undo })(7));
+    await failure(flow<number>().pipe('charge', withUndo(charge, undo))(7));
     expect(undo).toHaveBeenCalledExactlyOnceWith(7, expect.objectContaining({ output: undefined }));
   });
 
@@ -227,7 +242,7 @@ describe('combined', () => {
       .pipe('second', () => sleep(10_000));
     const f = flow('f').pipe('route', async (_, { run }) => {
       await sleep(1);
-      await run(all({ a: retry(settle(timeout(deaf, 9_000)), { attempts: 2 }) }), undefined);
+      await run(all({ a: retry(asResult(timeout(deaf, 9_000)), { attempts: 2 }) }), undefined);
     });
     const error = await failure(f(undefined, { signal: AbortSignal.timeout(30) }));
     expect(error.path).toEqual(['f', 'route', 'all', 'a', 'second']);
@@ -249,12 +264,12 @@ describe('what a failed step had finished is undone', () => {
       log.push(`hold ${offer}`);
     };
     const release = (offer: string) => log.push(`release ${offer}`);
-    return { log, holdOffer: flow<string>('holdOffer').also(hold, { undo: release }) };
+    return { log, holdOffer: flow<string>('holdOffer').also(withUndo(hold, release)) };
   };
 
-  it('before `settle` carries on', async () => {
+  it('before `asResult` carries on', async () => {
     const { log, holdOffer } = setup();
-    await flow<string[]>().pipe(settle(each(holdOffer)))(['flight', 'hotel']);
+    await flow<string[]>().pipe(asResult(each(holdOffer)))(['flight', 'hotel']);
     expect(log).toEqual(['hold flight', 'release hotel', 'release flight']);
   });
 
@@ -270,7 +285,7 @@ describe('what a failed step had finished is undone', () => {
       await run(holdOffer, offer);
       await sleep(10_000);
     };
-    await flow<string>().pipe(settle(timeout(slow, 20)))('flight');
+    await flow<string>().pipe(asResult(timeout(slow, 20)))('flight');
     expect(log).toEqual(['hold flight', 'release flight']);
   });
 });

@@ -4,7 +4,7 @@
 <text x="0" y="88" fill="#374151" font-size="12" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" xml:space="preserve">await holdTrip(city, { signal: page.signal })</text>
 <text x="0" y="116" fill="#374151" font-size="12" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" xml:space="preserve">.pipe('find', all({ flight: findFlight, hotel: findHotel }))</text>
 <text x="640" y="116" fill="#6b7280" font-size="12" text-anchor="end">at once</text>
-<text x="16" y="138" fill="#6b7280" font-size="12" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" xml:space="preserve">findFlight: each(settle(timeout(askAirline, 200)))</text>
+<text x="16" y="138" fill="#6b7280" font-size="12" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" xml:space="preserve">findFlight: each(asResult(timeout(askAirline, 200)))</text>
 <text x="640" y="138" fill="#6b7280" font-size="12" text-anchor="end">at once</text>
 <path d="M130 164H600" stroke="#e5e7eb"/><text x="32" y="168" fill="#374151" font-size="13">Air One</text>
 <path d="M130 196H600" stroke="#e5e7eb"/><text x="32" y="200" fill="#374151" font-size="13">Fly Two</text>
@@ -15,7 +15,7 @@
 <text x="640" y="326" fill="#6b7280" font-size="12" text-anchor="end">then</text>
 <text x="0" y="354" fill="#374151" font-size="12" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" xml:space="preserve">.also('hold', each(holdOffer))</text>
 <text x="640" y="354" fill="#6b7280" font-size="12" text-anchor="end">then, at once</text>
-<text x="16" y="376" fill="#6b7280" font-size="12" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" xml:space="preserve">holdOffer: .also(hold, { undo: release })</text>
+<text x="16" y="376" fill="#6b7280" font-size="12" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" xml:space="preserve">holdOffer: .also(withUndo(hold, release))</text>
 <path d="M130 402H600" stroke="#e5e7eb"/><text x="32" y="406" fill="#374151" font-size="13">hold flight</text>
 <path d="M130 434H600" stroke="#e5e7eb"/><text x="32" y="438" fill="#374151" font-size="13">hold hotel</text>
 <text x="0" y="44" fill="#6b7280" font-size="12">code and calls</text>
