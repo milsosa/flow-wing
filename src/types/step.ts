@@ -1,5 +1,4 @@
 import type { undoList, UndoList } from '../internal/undo.ts';
-import type { Engine } from './engine.ts';
 import type { Hooks } from './hooks.ts';
 
 /** Any function, sync or async, that takes an input. Flows are steps too. */
@@ -18,8 +17,6 @@ export interface Scope<Context = unknown> {
   readonly path: readonly string[];
   /** Told about every step, given by the caller. One, or several. */
   readonly hooks?: Hooks | readonly Hooks[] | undefined;
-  /** Decides how steps are run, given by the caller. Steps simply run without one. */
-  readonly engine?: Engine | undefined;
   /**
    * Calls another step from inside this one, keeping the context, signal and path.
    * @example flow<User>().pipe((user, { run }) => run(user.isPro ? proSetup : freeSetup, user))
