@@ -10,7 +10,7 @@ JavaScript gives us good building blocks for this, such as `async`/`await` and `
 them. The happy path stays the code you read, and what protects it has a fixed place beside it:
 
 ```ts
-// Once per app: every step gets a time limit, retries and a log line
+// Set once: every step of the flows made with it gets a time limit, retries and a log line
 const flow = createFlow({ timeout: 2000, retry: { attempts: 3 }, hooks: logTo(console) });
 
 const sendInvoice = flow('sendInvoice', async (order: Order, { run }) => {

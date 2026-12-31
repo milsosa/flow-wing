@@ -3,7 +3,7 @@
 How to see what a flow does: in your console, in your logs, or in traces and metrics.
 
 `logTo(console)` logs a line for every step when it ends. Any logger with `info` and `error` works, such as pino. Set it once for
-the whole app, or for one run:
+all flows that you make with `createFlow`, or for one run:
 
 ```ts
 const flow = createFlow({ hooks: logTo(console) }); // every flow made with it
