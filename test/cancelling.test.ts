@@ -66,6 +66,19 @@ describe('cancelling', () => {
     expect(cause).toMatchObject({ name: 'TimeoutError' });
   });
 
+  it('tells a step with a timeout at once, and not when its time is over', async () => {
+    const controller = new AbortController();
+    const heard = vi.fn();
+    const waiting = (_: void, { signal }: Scope) =>
+      new Promise<never>(() => {
+        signal.addEventListener('abort', () => heard(signal.reason));
+        controller.abort('user left');
+      });
+    const f = flow('f', (_, { run }) => run(waiting, undefined, { timeout: 200 }));
+    await failure(f(undefined, { signal: controller.signal }));
+    expect(heard).toHaveBeenCalledExactlyOnceWith('user left');
+  });
+
   it('cancels thenables, such as Knex and Drizzle queries, like promises', async () => {
     const query = () => ({ then: () => {} });
     const f = flow('f', (_, { run }) => run(query));
