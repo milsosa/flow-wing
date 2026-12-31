@@ -20,7 +20,7 @@ export function each<Item, Out, Context>(
 
   const run: Step<readonly Item[], Promise<Awaited<Out>[]>, Context> = (items, scope) =>
     withInnerSteps(scope, async (start) => {
-      const results = new Array<Awaited<Out>>(items.length);
+      const results: Awaited<Out>[] = [];
       const queue = items.entries();
       // Workers share one queue, so each item is taken once.
       const worker = async () => {

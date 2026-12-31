@@ -8,5 +8,5 @@
   "timeoutMS": 3000,
   "reporters": ["clear-text", "progress-append-only"],
   "clearTextReporter": { "allowColor": false, "logTests": false, "reportTests": false, "reportScoreTable": true },
-  "thresholds": { "high": 95, "low": 85, "break": 85 }
+  "thresholds": { "high": 97, "low": 95, "break": 93 }
 }

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 import { asResult, each, flow, withUndo } from '../src/index.ts';
 import type { FlowError, FlowScope, Scope, Step, StepOptions } from '../src/index.ts';
+import { sleep as wait } from '../src/internal/timers.ts';
 import { boom, failure, sleep } from './helpers.ts';
 
 /** Fails with each message in turn, then returns 'done'. */
@@ -100,30 +101,48 @@ describe('retry', () => {
     ]);
   });
 
-  it.each<[string, StepOptions['retry']]>([
-    ['throws', boom],
-    ['returns no number', () => NaN],
-    ['returns less than 0', () => -1],
-    ['returns more than a timer can wait', { attempts: 2, delay: () => 2 ** 31 }],
-  ])('fails the step if your function %s, and still tells why the step failed', async (_, retry) => {
+  it.each<[string, StepOptions['retry'], string]>([
+    ['throws', boom, 'boom'],
+    ['returns no number', () => NaN, 'NaN'],
+    ['returns less than 0', () => -1, '-1'],
+    ['returns more than a timer can wait', { attempts: 2, delay: () => 2 ** 31 }, '2147483648'],
+  ])('fails the step if your function %s, and still tells why the step failed', async (_, retry, got) => {
+    const why =
+      got === 'boom'
+        ? got
+        : `the wait before another try must be from 0 to 2147483647 ms, which is 24.8 days, got ${got}`;
     const step = vi.fn(boom);
     const load = flow('load', (__: string, { run }) => run(step, undefined));
     const error = await failure(runWith(load, { retry: retry! }));
     expect(error.path).toEqual(['f', 'load']);
     expect(error.cause).toMatchObject({
-      message: expect.stringMatching(/^could not decide whether to try again: ./),
+      message: `could not decide whether to try again: ${why}`,
       cause: { path: ['f', 'load', step.name], cause: { message: 'boom' } },
     });
     expect(step).toHaveBeenCalledOnce();
   });
 
-  it('stops waiting when the run is cancelled', async () => {
+  it('stops waiting when the run is cancelled, and leaves no timer or listener behind', async () => {
+    const { signal } = new AbortController();
+    const clear = vi.spyOn(globalThis, 'clearTimeout');
+    const [add, remove] = [vi.spyOn(signal, 'addEventListener'), vi.spyOn(signal, 'removeEventListener')];
+    await wait(1, signal);
+    expect(clear).toHaveBeenCalledOnce();
+    expect(remove.mock.calls).toEqual(add.mock.calls);
+    clear.mockRestore();
+
     const step = failing('1');
     const retry = { attempts: 2, delay: 60_000 };
     const error = await failure(runWith(step, { timeout: 60_000, retry }, AbortSignal.timeout(5)));
     expect(error.path).toEqual(['f', step.name]);
     expect(error.cause).toMatchObject({ name: 'TimeoutError' });
     expect(step).toHaveBeenCalledOnce();
+  });
+
+  it('does not wait at all when your function cancels the run', async () => {
+    const stop = new AbortController();
+    const retry = () => (stop.abort('left'), 60_000);
+    expect((await failure(runWith(boom, { retry }, stop.signal))).cause).toBe('left');
   });
 
   it('is not asked after the run was cancelled', async () => {
@@ -209,6 +228,16 @@ describe('wrong values fail at once, before the step is called', () => {
     expect(() => each(step, options)).toThrow(RangeError);
     expect(() => flow('f', step, options)).toThrow(RangeError);
     expect(() => withUndo(step, step, options)).toThrow(RangeError);
+  });
+
+  it.each<[StepOptions & { concurrency?: number }, string]>([
+    [{ timeout: 1.5 }, 'timeout must be a positive integer, got 1.5'],
+    [{ timeout: tooLong }, 'timeout must be from 0 to 2147483647 ms, which is 24.8 days, got 2147483648'],
+    [{ retry: { attempts: 0 } }, 'attempts must be a positive integer, got 0'],
+    [{ retry: { attempts: 2, delay: -1 } }, 'delay must be from 0 to 2147483647 ms, which is 24.8 days, got -1'],
+    [{ concurrency: 0 }, 'concurrency must be a positive integer, got 0'],
+  ])('%o says what is wrong', (options, message) => {
+    expect(() => each(boom, options)).toThrow(new RangeError(message));
   });
 
   it('but the longest wait that a timer can take is fine', () => {

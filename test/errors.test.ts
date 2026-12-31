@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { flow } from '../src/index.ts';
+import { flow, withUndo } from '../src/index.ts';
 import type { FlowError } from '../src/index.ts';
 import { boom, failure } from './helpers.ts';
 
@@ -20,6 +20,32 @@ describe('errors', () => {
     const error = await failure(flow('outer', (_, { run }) => run(callIt))());
     expect(error.path).toEqual(['outer', 'callIt']);
     expect((error.cause as FlowError).path).toEqual(['inner', 'boom']);
+  });
+
+  it('are not taken for one from inside the step, only because the other flow has the same name', async () => {
+    const callIt = () => flow('outer', (_, { run }) => run(boom))();
+    const error = await failure(flow('outer', (_, { run }) => run(callIt))());
+    expect(error.path).toEqual(['outer', 'callIt']);
+    expect(error.name).toBe('FlowError');
+  });
+
+  it('mention each failed undo once, also when a step passes on the error of another flow', async () => {
+    const failing = (name: string) =>
+      withUndo(
+        Object.defineProperty(() => {}, 'name', { value: name }),
+        () => Promise.reject(new Error(`no ${name}`)),
+      );
+    const inner = flow('inner', async (_, { run }) => {
+      await run(failing('a'));
+      await run(failing('b'));
+      await run(boom);
+    });
+    const callIt = () => inner();
+    const error = await failure(flow('outer', (_, { run }) => run(callIt))());
+    expect(error.message).toBe(
+      'outer > callIt: inner > boom: boom; could not undo: inner > undo b: no b; could not undo: inner > undo a: no a',
+    );
+    expect(error.undoErrors).toHaveLength(2);
   });
 
   it('wrap thrown values that are not errors', async () => {

@@ -1,3 +1,6 @@
+/** What went wrong, also when something else than an error was thrown. */
+export const messageOf = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause));
+
 /** Every failure inside a flow rejects with this. `cause` is what the step threw, or why the run was cancelled. */
 export class FlowError extends Error {
   readonly path: readonly string[];
@@ -5,12 +8,14 @@ export class FlowError extends Error {
   readonly undoErrors: readonly FlowError[];
 
   constructor(path: readonly string[], cause: unknown, undoErrors: readonly FlowError[] = undoErrorsOf(cause)) {
-    const reason = cause instanceof Error ? cause.message : String(cause);
     // The message of the cause already mentions its own.
     const others = undoErrors.filter((error) => !undoErrorsOf(cause).includes(error));
-    super(`${path.join(' > ')}: ${reason}${others.map(({ message }) => `; could not undo: ${message}`).join('')}`, {
-      cause,
-    });
+    super(
+      `${path.join(' > ')}: ${messageOf(cause)}${others.map(({ message }) => `; could not undo: ${message}`).join('')}`,
+      {
+        cause,
+      },
+    );
     this.name = 'FlowError';
     this.path = path;
     this.undoErrors = undoErrors;

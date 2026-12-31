@@ -126,6 +126,14 @@ describe('saveWith', () => {
     const plain = await failure(f());
     const saved = await failure(f(undefined, { saveWith: (_, work) => work() }));
     expect([saved.message, saved.undoErrors.length]).toEqual([plain.message, 1]);
+    const deeper = flow('g', (_, { run }) =>
+      run(function byHand(_: void, scope: Scope) {
+        return flow('inner', (__, { run }) => run(boom))(undefined, scope);
+      }),
+    );
+    expect((await failure(deeper(undefined, { saveWith: (_, work) => work() }))).message).toBe(
+      `g > byHand > inner > ${boom.name}: boom`,
+    );
   });
 
   it('uses what was saved, without calling the step, its plugins or its hooks', async () => {

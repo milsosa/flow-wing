@@ -1,6 +1,7 @@
 import { context, metrics, SpanStatusCode, trace } from '@opentelemetry/api';
 import { AsyncLocalStorageContextManager } from '@opentelemetry/context-async-hooks';
 import { InMemorySpanExporter, SamplingDecision, SimpleSpanProcessor, TracerProvider } from '@opentelemetry/sdk-trace';
+import type { Histogram } from '@opentelemetry/sdk-metrics';
 import type { Sampler } from '@opentelemetry/sdk-trace';
 import {
   AggregationTemporality,
@@ -136,6 +137,22 @@ it('does not mark a cancelled step as failed', async () => {
   });
 });
 
+it('says what kind of failure it was', async () => {
+  class Coded extends Error {
+    override name = 'ECONNRESET';
+  }
+  const kinds = [new Error('a'), new Refused('b'), new Coded('c'), 'text'];
+  const fail = (error: unknown) => Promise.reject(error);
+  await flow('f', (_, { run }) => run(each(asResult(fail), { concurrency: 1 }), kinds))(undefined, {
+    hooks: openTelemetry(),
+  });
+  const types = exporter.getFinishedSpans().map(({ attributes, instrumentationScope }) => {
+    expect(instrumentationScope.name).toBe('flow-wing');
+    return attributes['error.type'];
+  });
+  expect(types).toEqual(['Error', 'Refused', 'ECONNRESET', 'string', undefined, undefined]);
+});
+
 it('can name spans differently, and leave steps out without breaking the nesting', async () => {
   const inner = () => {};
   const noise = flow('noise', (_, { run }) => run(inner));
@@ -170,20 +187,30 @@ it('measures every step: how often it runs, fails or is cancelled, and how long 
   const exporter = new InMemoryMetricExporter(AggregationTemporality.CUMULATIVE);
   const provider = new MeterProvider({ readers: [new PeriodicExportingMetricReader({ exporter })] });
   metrics.setGlobalMeterProvider(provider);
-  const check = (item: number) => {
+  const check = async (item: number) => {
+    await sleep(5);
     if (item === 3) throw new TypeError('no');
   };
   const f = flow('f', (list: number[], { run }) => run(each(check), list));
-  await f([1, 2], { hooks: openTelemetry() });
+  await f(Array(11).fill(1), { hooks: openTelemetry() });
   await f([3], { hooks: openTelemetry() }).catch(() => {});
   await f([1], { hooks: openTelemetry(), signal: AbortSignal.abort() }).catch(() => {});
   await provider.forceFlush();
 
-  const [metric] = exporter.getMetrics()[0]?.scopeMetrics[0]?.metrics ?? [];
-  expect(metric?.descriptor).toMatchObject({ name: 'flow.step.duration', unit: 's' });
+  const [{ scope, metrics: [metric] } = expect.fail()] = exporter.getMetrics()[0]?.scopeMetrics ?? [];
+  expect(scope.name).toBe('flow-wing');
+  expect(metric?.descriptor).toMatchObject({
+    name: 'flow.step.duration',
+    unit: 's',
+    description: 'How long a step of a flow took',
+  });
+  const [first] = (metric?.dataPoints ?? []).map(({ value }) => value as Histogram);
+  expect(first?.sum).toBeGreaterThan(0.005);
+  expect(first?.sum).toBeLessThan(5);
+  expect(first?.buckets.boundaries[0]).toBe(0.005);
   const step = (path: string) => ({ 'flow.step': path, 'flow.kind': 'step' });
-  expect(metric?.dataPoints.map(({ attributes, value }) => [attributes, (value as { count: number }).count])).toEqual([
-    [step('f > each > []'), 2],
+  expect(metric?.dataPoints.map(({ attributes, value }) => [attributes, (value as Histogram).count])).toEqual([
+    [step('f > each > []'), 11],
     [step('f > each'), 1],
     [step('f'), 1],
     [{ ...step('f > each > []'), 'error.type': 'TypeError' }, 1],

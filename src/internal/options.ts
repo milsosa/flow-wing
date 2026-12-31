@@ -1,4 +1,4 @@
-import { toFlowError } from '../errors.ts';
+import { messageOf, toFlowError } from '../errors.ts';
 import type { FlowError } from '../errors.ts';
 import type { RetryFunction, RetryOptions, StepOptions } from '../types/options.ts';
 import { assertPositiveInteger, assertTimerCanWait } from './assert.ts';
@@ -49,7 +49,7 @@ export function waitBeforeRetry(
     if (ms !== false) assertTimerCanWait('the wait before another try', ms);
     return ms;
   } catch (cause) {
-    const { message } = toFlowError(cause, []);
-    throw toFlowError(new Error(`could not decide whether to try again: ${message}`, { cause: error }), path);
+    const why = `could not decide whether to try again: ${messageOf(cause)}`;
+    throw toFlowError(new Error(why, { cause: error }), path);
   }
 }
