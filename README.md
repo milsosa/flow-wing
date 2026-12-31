@@ -25,6 +25,9 @@ a step of another flow. Everything else in it is ordinary code.
 
 What stays with you are the decisions that only you can make, such as how long is too long, and whether a step is safe to repeat.
 
+Other libraries can retry, time out and cancel too. [Where it fits](#where-it-fits) says why to choose this one, and when to choose
+another.
+
 ## Try it
 
 ```bash
@@ -93,6 +96,24 @@ Something else is a better fit when:
 
 If the work has to survive a crash, or waits for days, run the flow on a platform that saves its steps, such as Cloudflare Workflows
 or DBOS. The flow stays the same: see [Carrying on after a crash](docs/saving.md).
+
+### Compared to other libraries
+
+Retries, time limits and cancelling exist in other libraries too. Choose flow-wing for how they come together:
+
+- **Your code stays as it is.** Steps are the functions you already have, and errors are thrown and caught as usual.
+- **Protection is set once.** A step that differs says so where it is called.
+- **You can start with one flow.** There are no dependencies to add, and the rest of the application doesn't change.
+- **The same flow runs in more than one place:** in plain Node.js, in a test, or on a platform that saves its steps.
+
+Each of these is a good choice for something else:
+
+| Library                                              | Choose it when                                                                                      |
+| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| [awaitly](https://github.com/jagreehal/awaitly)      | You want the errors of a flow in its types. A run returns a result object instead of throwing.      |
+| [kompensa](https://github.com/sirelves/kompensa)     | You want a flow as a chain of named steps, with locks and saved runs in Postgres or Redis included. |
+| [Effect](https://effect.website)                     | You want one way to handle errors, concurrency and resources in the whole application.              |
+| [cockatiel](https://github.com/connor4312/cockatiel) | You want to protect single calls, for example with a circuit breaker.                               |
 
 ## A real use
 
@@ -185,7 +206,7 @@ It needs Node 22.12 or later, and works in the browser too. To run a `.ts` file 
 - [Steps](docs/steps.md), [failures](docs/failures.md), [watching a run](docs/watching.md),
   [plugins](docs/extending.md) and [carrying on after a crash](docs/saving.md)
 - [Examples](examples/README.md), from a signup to a message handler that is tested against crashes and repeated messages
-- [Coming from version 1 or 2](MIGRATION.md)
+- [Coming from version 1](MIGRATION.md)
 
 To work on flow-wing itself: `npm test`, `npm run typecheck` and `npm run lint` check the source, `npm run test:package` checks
 the built package, `npm run bench` measures what a step costs, and `npm run pictures` draws the pictures again.
