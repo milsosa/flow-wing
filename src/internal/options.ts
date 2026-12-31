@@ -46,6 +46,7 @@ export function delayBeforeRetry(
   const retryFunction = typeof retry === 'function' ? retry : retryFunctionFrom(retry);
   try {
     const ms = retryFunction(error, failures);
+    // Stryker disable next-line ConditionalExpression,BooleanLiteral: `false` passes the check too, the condition is for its type
     if (ms !== false) assertTimerCanWait('the wait before another try', ms);
     return ms;
   } catch (cause) {
