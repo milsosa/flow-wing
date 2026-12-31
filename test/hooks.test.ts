@@ -1,7 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { describe, expect, it, vi } from 'vitest';
-import { asResult, flow, withUndo } from '../src/index.ts';
-import type { Hooks, StepInfo } from '../src/index.ts';
+import { asResult, createFlow, flow, withUndo } from '../src/index.ts';
+import type { Flow, Hooks, StepInfo } from '../src/index.ts';
 import { boom, failure, sleep } from './helpers.ts';
 
 describe('hooks', () => {
@@ -98,11 +98,95 @@ describe('hooks', () => {
 
   it("can't break a step: what they throw is reported on its own", async () => {
     const reported = vi.spyOn(globalThis, 'queueMicrotask').mockImplementation(() => {});
-    const hooks: Hooks = { onStart: boom, runInside: boom, onEnd: boom };
+    const hooks: Hooks = { onStart: boom, runInside: boom, onEnd: boom, onFail: boom };
     expect(await flow('f', (_, { run }) => run(() => 1))(undefined, { hooks })).toBe(1);
     expect(reported).toHaveBeenCalledTimes(6);
+    expect((await failure(flow('f', () => Promise.reject('sold out'))(undefined, { hooks }))).message).toBe(
+      'f: sold out',
+    );
+    expect(reported).toHaveBeenCalledTimes(10);
+    await flow('f', () => {})(undefined, { hooks: { when: boom } });
+    expect(reported).toHaveBeenCalledTimes(11);
     expect(() => reported.mock.calls[0]?.[0]()).toThrow('boom');
     reported.mockRestore();
+  });
+
+  describe('from createFlow', () => {
+    /** Hooks that write down which steps they are told about. */
+    const watch = () => {
+      const seen: string[] = [];
+      const hooks: Hooks = { onEnd: (step) => seen.push(step.path.join(' > ')) };
+      return { seen, hooks };
+    };
+    const step = () => {};
+
+    it('are told about every run, together with those of the run, and once if they are the same', async () => {
+      const app = watch();
+      const run = watch();
+      const f = createFlow({ hooks: [app.hooks] })('f', (_, { run }) => run(step));
+      await f(undefined, { hooks: [run.hooks, app.hooks] });
+      expect([app.seen, run.seen]).toEqual([
+        ['f > step', 'f'],
+        ['f > step', 'f'],
+      ]);
+      await f();
+      expect(app.seen).toHaveLength(4);
+    });
+
+    it('see only the steps inside their flow when it is a step, and nothing twice', async () => {
+      const outer = watch();
+      const own = watch();
+      const inner = createFlow({ hooks: [outer.hooks, own.hooks] })('inner', (_, { run }) => run(step));
+      const f = createFlow({ hooks: outer.hooks })('f', async (_, { run }) => {
+        await run(inner);
+        await run(step);
+      });
+      await f();
+      expect(own.seen).toEqual(['f > inner > step']);
+      expect(outer.seen).toEqual(['f > inner > step', 'f > inner', 'f > step', 'f']);
+    });
+  });
+
+  describe('onFail', () => {
+    /** Runs a flow, and returns the steps that onFail was told about. */
+    const failuresOf = async (f: Flow<void, unknown>, signal = new AbortController().signal) => {
+      const seen: [string, string][] = [];
+      const hooks: Hooks = { onFail: ({ path }, error) => seen.push([path.join(' > '), error.message]) };
+      await f(undefined, { hooks, signal }).catch(() => {});
+      return seen;
+    };
+
+    it('is told once, after the last try, for the failed step and each flow around it', async () => {
+      const inner = flow('inner', (_, { run }) => run(boom, undefined, { retry: { attempts: 3, delay: 0 } }));
+      const message = 'f > inner > boom: boom';
+      expect(await failuresOf(flow('f', (_, { run }) => run(inner)))).toEqual([
+        ['f > inner > boom', message],
+        ['f > inner', message],
+        ['f', message],
+      ]);
+    });
+
+    it('is not told about a step that worked in the end, nor about a cancelled one', async () => {
+      let calls = 0;
+      const flaky = () => ++calls === 1 && boom();
+      const retried = flow('f', (_, { run }) => run(flaky, undefined, { retry: { attempts: 2, delay: 0 } }));
+      expect(await failuresOf(retried)).toEqual([]);
+      const hang = flow('f', (_, { run }) => run(() => sleep(10_000)));
+      expect(await failuresOf(hang, AbortSignal.timeout(5))).toEqual([]);
+    });
+
+    it('is not told about a failure that asResult handled, but about the steps inside it', async () => {
+      const inner = flow('inner', (_, { run }) => run(boom));
+      const seen = await failuresOf(flow('f', (_, { run }) => run(asResult(inner))));
+      expect(seen.map(([path]) => path)).toEqual(['f > inner > boom']);
+    });
+
+    it('is told about an undo that failed', async () => {
+      const seen = await failuresOf(
+        flow('f', (_, { run }) => run(asResult(withUndo(() => sleep(1).then(boom), boom)))),
+      );
+      expect(seen.map(([path]) => path)).toEqual(['f > undo step']);
+    });
   });
 
   it('runInside covers the undos of what had finished inside a failed step', async () => {
@@ -125,6 +209,11 @@ describe('hooks', () => {
       expect(await flow('f', (_, { run }) => run(step))(undefined, { hooks: { runInside } })).toBe(1);
     }
     expect(step).toHaveBeenCalledTimes(2);
+  });
+
+  it('runInside can be async without failing on its own when the step does', async () => {
+    const hooks: Hooks = { runInside: async (_, call) => call() };
+    await flow('f', (_, { run }) => run(asResult(boom)))(undefined, { hooks }); // Vitest fails on an unhandled rejection
   });
 
   it('ms is how long the step took', async () => {

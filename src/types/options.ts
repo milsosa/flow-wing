@@ -1,4 +1,5 @@
 import type { FlowError } from '../errors.ts';
+import type { Hooks } from './hooks.ts';
 
 /** How a step runs. Given with `run` for one call, with a flow for all of it, or to `createFlow` as the default of every step. */
 export interface StepOptions {
@@ -7,6 +8,11 @@ export interface StepOptions {
   /** When to run the step again after it failed or took too long. Only for steps that are safe to repeat.
    * `false` turns off what the flow was made with. */
   readonly retry?: RetryOptions | RetryFunction | false;
+}
+
+/** What `createFlow` sets for all the flows that it makes. */
+export interface FlowDefaults extends StepOptions {
+  readonly hooks?: Hooks | readonly Hooks[];
 }
 
 /** Decides after each failure: returns how many milliseconds to wait before the next try, or `false` to give up. */
