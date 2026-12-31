@@ -12,7 +12,7 @@ export interface Logger {
  * A failure is one `error` line, from the step that failed. The steps around it are `info` lines, and so is a failure that
  * `asResult` turned into a value.
  * Inputs and outputs are not logged, because they may be private.
- * @example await placeOrder(order, { hooks: logTo(console) })
+ * @example const flow = createFlow({ hooks: logTo(console) })
  */
 export function logTo(logger: Logger): Hooks {
   return {

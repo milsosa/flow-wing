@@ -2,7 +2,7 @@ import type { FlowError } from '../errors.ts';
 
 /**
  * Called when a step starts and ends, for logs, metrics and tracing. Hooks only watch: they can't change or delay a step.
- * Both get the same `step` object. A hook that throws doesn't fail the step: it's reported as an uncaught exception.
+ * Give them to `createFlow` for every run, or to one run. All of them get the same `step` object. A hook that throws doesn't fail the step: it's reported as an uncaught exception.
  * @example
  * const log: Hooks = {
  *   onEnd: ({ path }, { ok, ms }) => console.log(ok ? 'ok' : 'failed', path.join(' > '), ms),
@@ -13,6 +13,12 @@ export interface Hooks {
   readonly when?: (step: StepInfo) => boolean;
   readonly onStart?: (step: StepInfo) => void;
   readonly onEnd?: (step: StepInfo, result: StepResult) => void;
+  /**
+   * Called after `onEnd` when a step failed for good: after its last try, and not when it was cancelled or `asResult` handled
+   * it. The flows around it fail too, so `when` can pick the outermost one, to report each failed run once.
+   * @example { when: ({ path }) => path.length === 1, onFail: (_, error) => Sentry.captureException(error) }
+   */
+  readonly onFail?: (step: StepInfo, error: FlowError) => void;
   /**
    * Makes something active while the step runs, such as a trace span in an `AsyncLocalStorage`. It has to call `call`.
    * @example runInside: (step, call) => storage.run(step.name, call)

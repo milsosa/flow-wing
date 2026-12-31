@@ -1,14 +1,19 @@
 import { toFlowError } from '../errors.ts';
 import type { Hooks, StepInfo, StepResult } from '../types/hooks.ts';
 
+type SomeHooks = Hooks | readonly Hooks[] | undefined;
+
+/** Hooks of the app, of a flow and of a run add up. The same ones are told once. */
+export const together = (...hooks: SomeHooks[]): readonly Hooks[] => [...new Set(hooks.flatMap((some) => some ?? []))];
+
 /** Runs a step, and tells the hooks when it starts and how it ends. */
 export async function tellHooks<Out>(
   step: StepInfo,
-  given: Hooks | readonly Hooks[] = [],
+  given: SomeHooks,
   handled: boolean,
   execute: () => Promise<Out>,
 ): Promise<Out> {
-  const hooks = [given].flat().filter((hook) => report(() => hook.when?.(step) ?? true));
+  const hooks = together(given).filter((hook) => report(() => hook.when?.(step) ?? true));
   const start = performance.now();
   tell(hooks, (hook) => hook.onStart?.(step));
   try {
@@ -25,8 +30,10 @@ export async function tellHooks<Out>(
 /** A cancelled step isn't handled: `asResult` lets the run end. */
 function tellFailure(hooks: readonly Hooks[], step: StepInfo, cause: unknown, handled: boolean, ms: number) {
   const error = toFlowError(cause, step.path);
-  const result: StepResult = { ok: false, error, handled: handled && !step.signal.aborted, ms };
+  const cancelled = step.signal.aborted;
+  const result: StepResult = { ok: false, error, handled: handled && !cancelled, ms };
   tell(hooks, (hook) => hook.onEnd?.(step, result));
+  if (!handled && !cancelled) tell(hooks, (hook) => hook.onFail?.(step, error));
 }
 
 function tell(hooks: readonly Hooks[], call: (hook: Hooks) => void) {
@@ -41,7 +48,8 @@ const runInsideAll = <Out>(hooks: readonly Hooks[], step: StepInfo, execute: () 
 function runInsideOne<Out>(hook: Hooks, step: StepInfo, call: () => Promise<Out>): Promise<Out> {
   let result: Promise<Out> | undefined;
   const once = () => (result ??= call());
-  report(() => hook.runInside?.(step, once));
+  // The hook doesn't get the promise, or an async one would fail on its own when the step does.
+  report(() => hook.runInside?.(step, () => void once()));
   return once();
 }
 
