@@ -95,7 +95,7 @@ describe('steps end with the flow that started them', () => {
         if (fails) boom();
       });
       await f(undefined, { hooks }).catch(() => {});
-      await expect(ended).rejects.toThrow(fails ? 'boom' : 'the flow that started it has ended');
+      await expect(ended).rejects.toThrow(fails ? 'boom' : 'what started it has ended');
     }
     expect(late).not.toHaveBeenCalled();
     expect(onStart).toHaveBeenCalledTimes(2);

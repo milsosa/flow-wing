@@ -3,9 +3,13 @@ import { together } from './internal/hooks.ts';
 import { withInnerSteps } from './internal/inner-steps.ts';
 import type { Start } from './internal/inner-steps.ts';
 import { checkOptions, defaults } from './internal/options.ts';
+import { inOrder, plugins } from './internal/plugins.ts';
+import type { PluginList } from './internal/plugins.ts';
 import { callStep } from './internal/run-step.ts';
-import type { Flow, RunOptions } from './types/flow.ts';
+import type { Hooks } from './types/hooks.ts';
+import type { Flow, MakeFlow, RunOptions } from './types/flow.ts';
 import type { FlowDefaults, StepOptions } from './types/options.ts';
+import type { NoPlugins, Plugins } from './types/plugin.ts';
 import type { FlowScope, Run, Scope, Step } from './types/step.ts';
 
 /**
@@ -32,48 +36,56 @@ export function flow<Out, In = void, Context = unknown>(
 }
 
 /**
- * Makes a `flow` with options that count for every step in its flows, unless a step sets its own, and hooks that watch them. Once per app, or once for
- * each part that needs others, such as web requests and nightly jobs.
+ * Makes a `flow` for your app, with options that count for every step in its flows, unless a step sets its own. One per app,
+ * or one for each part that needs others, such as web requests and nightly jobs.
  *
  * `timeout` and `retry` count for each function called with `run`, each item of `each` and each undo, and not for a flow as a
- * whole. `hooks` are told about every run of these flows, together with the hooks that a run is given.
+ * whole.
  * @example
  * export const flow = createFlow({ timeout: 2000, retry: { attempts: 3 }, hooks: logTo(console) });
  *
  * await run(chargeCard, order, { retry: false }); // not safe to repeat
  */
-export function createFlow(app: FlowDefaults = {}): typeof flow {
+export function createFlow<Given extends Plugins = NoPlugins>(app: FlowDefaults<Given> = {}): MakeFlow<Given> {
   checkOptions(app);
-  return (name, fn, options) => makeFlow(app, name, fn, options);
+  const setup = { ...app, plugins: inOrder(app.plugins) };
+  return (name, fn, options) => makeFlow(setup, name, fn, options);
 }
 
-function makeFlow<In, Out, Context>(
-  app: FlowDefaults | undefined,
+/** What `createFlow` was given. */
+interface Setup extends StepOptions {
+  readonly hooks?: Hooks | readonly Hooks[];
+  readonly plugins: PluginList;
+}
+
+function makeFlow<In, Out, Context, Given extends Plugins>(
+  setup: Setup | undefined,
   name: string,
-  fn: (input: In, scope: FlowScope<Context>) => Out,
+  fn: (input: In, scope: FlowScope<Context, Given>) => Out,
   options: StepOptions | undefined,
 ): Flow<In, Awaited<Out>, Context> {
   checkOptions(options);
   const start = (input: In, given: Partial<RunOptions<Context>> = {}): Promise<Awaited<Out>> => {
-    const { signal = new AbortController().signal, path = [], hooks } = given;
+    const { signal = new AbortController().signal, path = [] } = given;
     // Left out only when the flow declares no context: `Flow` requires it otherwise.
     const context = given.context as Context;
-    return callStep(start, input, { context, signal, path, hooks: together(hooks, app?.hooks) }, { label: name });
+    const hooks = together(given.hooks, setup?.hooks);
+    return callStep(start, input, { context, signal, path, hooks, [plugins]: setup?.plugins }, { label: name });
   };
   const run = (input: In, around: Scope<Context>) => {
-    const scope = { ...around, hooks: together(around.hooks, app?.hooks), [defaults]: app ?? around[defaults] };
-    return withInnerSteps(scope, async (startStep) => fn(input, { ...scope, run: runWith(startStep) }));
+    const scope = { ...around, hooks: together(around.hooks, setup?.hooks), [defaults]: setup ?? around[defaults] };
+    return withInnerSteps(scope, async (startStep) => fn(input, { ...scope, run: runWith(scope, startStep) }));
   };
-  return group(name, start, run, options);
+  return group(name, start, run, { options, plugins: setup?.plugins });
 }
 
 /** Makes the `run` that the function of a flow calls its steps with. */
-function runWith<Context>(startStep: Start<Context>): Run<Context> {
+function runWith<Context, Given extends Plugins>(scope: Scope<Context>, start: Start): Run<Context, Given> {
   function run<Out>(step: Step<undefined, Out, Context>): Promise<Awaited<Out>>;
   function run<In, Out>(step: Step<In, Out, Context>, input: In, options?: StepOptions): Promise<Awaited<Out>>;
   function run<In, Out>(step: Step<In | undefined, Out, Context>, input?: In, options?: StepOptions) {
     checkOptions(options);
-    return startStep(step, input, { label: step.name || 'step', options });
+    return start((signal) => callStep(step, input, { ...scope, signal }, { label: step.name || 'step', options }));
   }
   return run;
 }

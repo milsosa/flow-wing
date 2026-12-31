@@ -1,7 +1,15 @@
 import type { StepOptions } from '../types/options.ts';
+import type { PluginList } from './plugins.ts';
 
 const body = Symbol('body');
-const madeWith = Symbol('madeWith');
+export const madeWith = Symbol('madeWith');
+
+interface MadeWith {
+  /** They count for the group as a whole, wherever it is called. */
+  readonly options?: StepOptions | undefined;
+  /** The plugins that its options are for. */
+  readonly plugins?: PluginList | undefined;
+}
 
 type Call<In, Out, Scope> = (input: In, scope: Scope) => Out;
 
@@ -12,8 +20,7 @@ type Call<In, Out, Scope> = (input: In, scope: Scope) => Out;
 interface Group<In, Out, Scope> extends Call<In, Out, Scope> {
   /** What runs when it is a step. A flow does something else when the app calls it: it starts a run. */
   readonly [body]: Call<In, Out, Scope>;
-  /** They count for the group as a whole, wherever it is called. */
-  readonly [madeWith]: StepOptions;
+  readonly [madeWith]: MadeWith;
 }
 
 export const isGroup = <In, Out, Scope>(step: Call<In, Out, Scope>): step is Group<In, Out, Scope> => body in step;
@@ -23,15 +30,17 @@ export function group<In, Out, Scope, Fn extends Call<In, Out, Scope>>(
   name: string,
   call: Fn,
   run: Call<In, Out, Scope>,
-  options: StepOptions = {},
+  given: MadeWith = {},
 ): Fn {
-  return Object.assign(Object.defineProperty(call, 'name', { value: name }), { [body]: run, [madeWith]: options });
+  return Object.assign(Object.defineProperty(call, 'name', { value: name }), { [body]: run, [madeWith]: given });
 }
 
 /** What a step does when it is called with `run`. */
 export const bodyOf = <In, Out, Scope>(step: Call<In, Out, Scope>) => (isGroup(step) ? step[body] : step);
 
-export const optionsOf = <In, Out, Scope>(step: Call<In, Out, Scope>) => (isGroup(step) ? step[madeWith] : {});
+/** Also for a layer around a group, such as `asResult(flow)`. */
+export const madeWithOf = <In, Out, Scope>(step: Call<In, Out, Scope> & { readonly [madeWith]?: MadeWith }): MadeWith =>
+  step[madeWith] ?? {};
 
 /** The same step, but it receives a changed scope. */
 export function withScope<In, Out, Before, After>(

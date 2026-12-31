@@ -1,24 +1,30 @@
 import type { defaults } from '../internal/options.ts';
+import type { PluginList, plugins } from '../internal/plugins.ts';
 import type { undoList, UndoList } from '../internal/undo.ts';
+import type { Track, work } from '../internal/work.ts';
 import type { Hooks } from './hooks.ts';
 import type { StepOptions } from './options.ts';
+import type { NoPlugins, OptionsWith, Plugins } from './plugin.ts';
 
 /** Any function, sync or async, that takes an input. Flows are steps too. */
 export type Step<In, Out, Context = unknown> = (input: In, scope: Scope<Context>) => Out;
 
-/** What the function of a flow receives next to its input. Declare the context here, if the flow has one. */
-export interface FlowScope<Context = unknown> extends Scope<Context> {
+/**
+ * What the function of a flow receives next to its input. Declare the context here, if the flow has one.
+ * With plugins, name them too, for the types of their options: `FlowScope<{ db: Db }, typeof plugins>`.
+ */
+export interface FlowScope<Context = unknown, Given extends Plugins = NoPlugins> extends Scope<Context> {
   /**
    * Calls a step, and gives it the context and the signal.
    * @example const user = await run(loadUser, id)
    */
-  readonly run: Run<Context>;
+  readonly run: Run<Context, Given>;
 }
 
 /** Calls a step. The options come after the input, which can be left out for a step that needs none. */
-export interface Run<Context> {
+export interface Run<Context, Given extends Plugins = NoPlugins> {
   <Out>(step: Step<undefined, Out, Context>): Promise<Awaited<Out>>;
-  <In, Out>(step: Step<In, Out, Context>, input: In, options?: StepOptions): Promise<Awaited<Out>>;
+  <In, Out>(step: Step<In, Out, Context>, input: In, options?: OptionsWith<Given, In>): Promise<Awaited<Out>>;
 }
 
 /** Undoes a step. It gets the step's input, and its output as `scope.output`, which is undefined if the step failed. */
@@ -42,6 +48,10 @@ export interface Scope<Context = unknown> {
   readonly hooks?: Hooks | readonly Hooks[] | undefined;
   /** Options of the steps that don't set their own. Internal. */
   readonly [defaults]?: StepOptions | undefined;
+  /** The plugins of the app. Internal. */
+  readonly [plugins]?: PluginList | undefined;
+  /** Told about the work inside a step that a plugin is around. Internal. */
+  readonly [work]?: Track | undefined;
   /** Collects how to undo the steps that ran, for the step around them. Internal. */
   readonly [undoList]?: UndoList;
 }

@@ -7,16 +7,18 @@ export function sleep(ms: number, signal: AbortSignal): Promise<void> {
       resolve();
     };
     const timer = setTimeout(wake, ms);
+    if (signal.aborted) wake();
     signal.addEventListener('abort', wake);
   });
 }
 
-/** Gives `work` a signal that aborts after `ms` milliseconds, or when `signal` does. */
+/** Gives `work` a signal that aborts after `ms` milliseconds, if there is a limit, or when `signal` does. */
 export async function withTimeLimit<Out>(
-  ms: number,
+  ms: number | false | undefined,
   signal: AbortSignal,
   work: (signal: AbortSignal) => Promise<Out>,
 ): Promise<Out> {
+  if (!ms) return work(signal);
   const clock = new AbortController();
   // Like `AbortSignal.any`, but faster.
   const cancel = () => clock.abort(signal.reason);

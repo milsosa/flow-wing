@@ -1,4 +1,5 @@
-import type { Scope } from './step.ts';
+import type { NoPlugins, OptionsWith, Plugins } from './plugin.ts';
+import type { FlowScope, Scope } from './step.ts';
 
 /** An async function. Call it with its input, or let another flow `run` it as a step. */
 export interface Flow<In, Out, Context = unknown> {
@@ -14,3 +15,10 @@ export type RunOptions<Context> = Partial<Pick<Scope, 'signal' | 'path' | 'hooks
 type RunArgs<Context> = unknown extends Context
   ? [options?: Partial<RunOptions<Context>>]
   : [options: RunOptions<Context>];
+
+/** The type of `flow`, with the options that plugins add. */
+export type MakeFlow<Given extends Plugins = NoPlugins> = <Out, In = void, Context = unknown>(
+  name: string,
+  fn: (input: In, scope: FlowScope<Context, Given>) => Out,
+  options?: OptionsWith<Given, In>,
+) => Flow<In, Awaited<Out>, Context>;

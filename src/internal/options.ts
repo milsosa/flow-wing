@@ -6,10 +6,10 @@ import { assertPositiveInteger, assertTimerCanWait } from './assert.ts';
 /** Where a scope keeps the options that count for the steps inside a flow. */
 export const defaults = Symbol('defaults');
 
-/** What a step was given replaces the rest, and `false` turns it off. */
-export const merged = (base: StepOptions, given: StepOptions = {}): StepOptions => ({
-  timeout: given.timeout ?? base.timeout ?? false,
-  retry: given.retry ?? base.retry ?? false,
+/** What a step was given replaces the rest. `false` turns it off, and an option that is undefined was not given. */
+export const merged = (base: StepOptions = {}, given: StepOptions = {}): StepOptions => ({
+  ...base,
+  ...Object.fromEntries(Object.entries(given).filter(([, value]) => value !== undefined)),
 });
 
 /** Checked when options are given, so that a mistake shows up before the step runs. */

@@ -2,17 +2,17 @@ import { toFlowError } from '../errors.ts';
 import type { StepOptions } from '../types/options.ts';
 import type { Scope } from '../types/step.ts';
 import { waitBeforeRetry } from './options.ts';
-import { sleep, withTimeLimit } from './timers.ts';
+import { sleep } from './timers.ts';
 
-/** Runs a step as often as its options allow, each time for as long as they allow. */
+/** Runs a step as often as `retry` allows. */
 export async function runTries<Out>(
-  { timeout, retry }: StepOptions,
+  retry: StepOptions['retry'],
   { signal, path }: Pick<Scope, 'signal' | 'path'>,
-  runOnce: (signal: AbortSignal) => Promise<Out>,
+  runOnce: () => Promise<Out>,
 ): Promise<Out> {
   for (let failures = 1; ; failures++) {
     try {
-      return await (timeout ? withTimeLimit(timeout, signal, runOnce) : runOnce(signal));
+      return await runOnce();
     } catch (cause) {
       const error = toFlowError(cause, path);
       // After a failed undo, another try could do the same work twice.

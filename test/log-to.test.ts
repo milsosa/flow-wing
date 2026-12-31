@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
-import { asResult, each, flow, logTo, withUndo } from '../src/index.ts';
+import { asResult, createFlow, each, flow, logTo, withUndo } from '../src/index.ts';
+import type { Plugin } from '../src/index.ts';
 
 /** Runs a flow and returns what it logged, without the times. */
 async function logOf(run: (hooks: ReturnType<typeof logTo>) => Promise<unknown>) {
@@ -46,6 +47,20 @@ it('blames only the step that failed, also when the flow returns its result', as
     'error failed    f > load > soldOut: sold out',
     'info handled   f > load: sold out',
     'info ok        f',
+  ]);
+});
+
+it('says why a step could not run, though its hooks are never told about it', async () => {
+  const locked: Plugin<true> = { run: () => Promise.reject(new Error('redis is down')) };
+  const inner = createFlow({ plugins: { locked } })('inner', (_, { run }) =>
+    run(() => {}, undefined, { locked: true }),
+  );
+  const f = flow('f', (_, { run }) => run(flow('inner', (_, scope) => inner(undefined, scope))));
+  const reason = 'f > inner > inner > step: redis is down';
+  expect(await logOf((hooks) => f(undefined, { hooks }))).toEqual([
+    `error failed    f > inner > inner: ${reason}`,
+    'info failed    f > inner',
+    'info failed    f',
   ]);
 });
 

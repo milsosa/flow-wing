@@ -13,7 +13,7 @@ import type { Step } from '../types/step.ts';
 export function asResult<In, Out, Context>(
   step: Step<In, Out, Context>,
 ): Step<In, Promise<Result<Awaited<Out>>>, Context> {
-  return layered(step.name, async (input, scope, call) => {
+  return layered(step, async (input, scope, call) => {
     try {
       return { ok: true, value: await callStep(step, input, scope, { ...call, handled: true }) };
     } catch (error) {
