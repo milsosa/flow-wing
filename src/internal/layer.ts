@@ -17,7 +17,7 @@ export function layered<In, Out, Context>(
   name: string,
   layer: CallLayer<In, Out, Context>,
 ): Step<In, Promise<Awaited<Out>>, Context> {
-  const step: Step<In, Promise<Awaited<Out>>, Context> = (input, scope) => layer(input, scope, { label: '' });
+  const step: Step<In, Promise<Awaited<Out>>, Context> = (input, scope) => layer(input, scope, { label: name });
   return Object.assign(Object.defineProperty(step, 'name', { value: name }), { [callLayer]: layer });
 }
 

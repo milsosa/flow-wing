@@ -1,90 +1,120 @@
 import { describe, expect, it, vi } from 'vitest';
 import { flow } from '../src/index.ts';
-import type { Scope } from '../src/index.ts';
+import type { FlowScope, Hooks, Scope } from '../src/index.ts';
 import { boom, failure, sleep } from './helpers.ts';
+
+const deaf = () => sleep(10_000);
 
 describe('cancelling', () => {
   it('starts no further step, and rejects with the reason as cause', async () => {
     const controller = new AbortController();
+    const leave = () => controller.abort('user left');
     const second = vi.fn();
-    const f = flow('f')
-      .pipe('first', () => controller.abort('user left'))
-      .pipe('second', second);
+    const f = flow('f', async (_, { run }) => {
+      await run(leave);
+      await run(second);
+    });
     const error = await failure(f(undefined, { signal: controller.signal }));
-    expect([error.path, error.cause]).toEqual([['f', 'first'], 'user left']);
+    expect([error.path, error.cause]).toEqual([['f', 'leave'], 'user left']);
     expect(second).not.toHaveBeenCalled();
   });
 
+  it('calls nothing if the run was cancelled before it started', async () => {
+    const fn = vi.fn();
+    const error = await failure(flow('f', fn)(undefined, { signal: AbortSignal.abort('too late') }));
+    expect(error.message).toBe('f: too late');
+    expect(fn).not.toHaveBeenCalled();
+  });
+
   it('rejects at once when a step ignores the signal', async () => {
-    const f = flow('f').pipe('deaf', () => sleep(10_000));
+    const f = flow('f', (_, { run }) => run(deaf));
     const error = await failure(f(undefined, { signal: AbortSignal.timeout(5) }));
     expect(error.path).toEqual(['f', 'deaf']);
     expect(error.cause).toMatchObject({ name: 'TimeoutError' });
   });
 
-  it('names the innermost step, also through run()', async () => {
-    const deaf = flow('deaf')
-      .pipe('first', () => sleep(1))
-      .pipe('second', () => sleep(10_000));
-    const f = flow('f').pipe('route', (_, { run }) => run(deaf, undefined));
+  it('names the innermost step', async () => {
+    const inner = flow('inner', async (_, { run }) => {
+      await run(() => sleep(1));
+      await run(deaf);
+    });
+    const f = flow('f', (_, { run }) => run(inner));
     const error = await failure(f(undefined, { signal: AbortSignal.timeout(30) }));
-    expect(error.path).toEqual(['f', 'route', 'deaf', 'second']);
-    expect(error.cause).toMatchObject({ name: 'TimeoutError' });
+    expect(error.path).toEqual(['f', 'inner', 'deaf']);
   });
 
-  it('does not report an earlier failure that the step already handled', async () => {
-    const f = flow('f').pipe('step', async (_, { run }) => {
-      await run(boom, undefined).catch(() => {});
-      await sleep(10_000);
+  it('does not report an earlier failure that the flow already handled', async () => {
+    const f = flow('f', async (_, { run }) => {
+      await run(boom).catch(() => {});
+      await deaf();
     });
     const error = await failure(f(undefined, { signal: AbortSignal.timeout(5) }));
-    expect([error.path, (error.cause as Error).name]).toEqual([['f', 'step'], 'TimeoutError']);
+    expect([error.path, (error.cause as Error).name]).toEqual([['f'], 'TimeoutError']);
+  });
+
+  it('cancels a flow that catches the error of a cancelled step and carries on', async () => {
+    const f = flow('f', (_, { run }) => run(deaf).catch(() => 'done'));
+    expect((await failure(f(undefined, { signal: AbortSignal.timeout(5) }))).path).toEqual(['f', 'deaf']);
   });
 
   it('cancels thenables, such as Knex and Drizzle queries, like promises', async () => {
-    const query = () => ({ then: (resolve: (row: string) => void) => void setTimeout(resolve, 10_000, 'row') });
-    const error = await failure(flow('f').pipe(query)(undefined, { signal: AbortSignal.timeout(5) }));
-    expect(error.path).toEqual(['f', 'query']);
+    const query = () => ({ then: () => {} });
+    const f = flow('f', (_, { run }) => run(query));
+    expect((await failure(f(undefined, { signal: AbortSignal.timeout(5) }))).path).toEqual(['f', 'query']);
+  });
+
+  it('leaves no listener on the signal of the caller', async () => {
+    const { signal } = new AbortController();
+    const add = vi.spyOn(signal, 'addEventListener');
+    const remove = vi.spyOn(signal, 'removeEventListener');
+    const f = flow('f', (_, { run }) => run(() => sleep(1), undefined, { timeout: 100 }));
+    await f(undefined, { signal });
+    expect(add).toHaveBeenCalled();
+    expect(remove.mock.calls.map(([, listener]) => listener)).toEqual(
+      expect.arrayContaining(add.mock.calls.map(([, listener]) => listener)),
+    );
   });
 });
 
-describe('steps started with run() end with the step that started them', () => {
-  it('aborts the ones that nobody waits for any more', async () => {
+describe('steps end with the flow that started them', () => {
+  it('cancels the ones that nobody waits for any more', async () => {
     const aborted = vi.fn();
     const slow = (_: void, { signal }: Scope) => new Promise<never>(() => signal.addEventListener('abort', aborted));
-    await flow('f').pipe('race', (_, { run }) => Promise.race([sleep(5), run(slow, undefined)]))();
+    await flow('f', (_, { run }) => Promise.race([sleep(5), run(slow)]))();
     expect(aborted).toHaveBeenCalledOnce();
   });
 
-  it('starts nothing new afterwards, whether or not the step used run() before', async () => {
-    for (const usedBefore of [true, false]) {
-      const late = vi.fn();
+  it('starts nothing new afterwards, and hooks are not told about it', async () => {
+    const late = vi.fn();
+    const onStart = vi.fn();
+    const hooks: Hooks = { onStart };
+    for (const fails of [false, true]) {
       let ended: Promise<unknown> | undefined;
-      await flow('f').pipe('step', (_, { run }) => {
-        if (usedBefore) void run(() => {}, undefined);
-        ended = sleep(5).then(() => run(late, undefined));
-      })();
-      await expect(ended).rejects.toThrow('the step that started it has ended');
-      expect(late).not.toHaveBeenCalled();
+      const f = flow('f', (_, { run }: FlowScope) => {
+        ended = sleep(5).then(() => run(late));
+        if (fails) boom();
+      });
+      await f(undefined, { hooks }).catch(() => {});
+      await expect(ended).rejects.toThrow(fails ? 'boom' : 'the flow that started it has ended');
     }
+    expect(late).not.toHaveBeenCalled();
+    expect(onStart).toHaveBeenCalledTimes(2);
   });
 
-  it('starts nothing new after the step failed', async () => {
-    const charge = vi.fn();
-    let paid: Promise<unknown> | undefined;
-    const f = flow('f').pipe('both', (_, { run }) => {
-      paid = sleep(5).then(() => run(charge, undefined));
-      return Promise.all([boom(), paid]);
+  it('fails the ones that the flow calls too late, also if it does not wait for them', async () => {
+    const late: Promise<unknown>[] = [];
+    const f = flow('f', async (_, { run }) => {
+      await sleep(10);
+      late.push(run(boom), run(boom)); // nobody looks at these, and Vitest fails if one is reported as unhandled
+      await late[0];
     });
-    await failure(f());
-    await expect(paid).rejects.toThrow('boom');
-    expect(charge).not.toHaveBeenCalled();
+    await failure(f(undefined, { signal: AbortSignal.timeout(2) }));
+    await sleep(20);
+    expect(await Promise.allSettled(late)).toMatchObject(Array(2).fill({ reason: { name: 'TimeoutError' } }));
   });
 
   it('does not wait for one that never ends when another fails', async () => {
-    const f = flow('f').pipe('both', (_, { run }) =>
-      Promise.all([run(boom, undefined), run(() => new Promise<never>(() => {}), undefined)]),
-    );
-    expect((await failure(f())).path).toEqual(['f', 'both', 'boom']);
+    const f = flow('f', (_, { run }) => Promise.all([run(boom), run(() => new Promise<never>(() => {}))]));
+    expect((await failure(f())).path).toEqual(['f', 'boom']);
   });
 });

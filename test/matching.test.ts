@@ -1,7 +1,7 @@
 import { match, P } from 'ts-pattern';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import { asResult, flow, FlowError } from '../src/index.ts';
-import type { Chain } from '../src/index.ts';
+import type { Flow, FlowScope } from '../src/index.ts';
 
 type Payment =
   | { type: 'card'; number: string; amount: number }
@@ -11,19 +11,19 @@ type Context = { log: string[] };
 
 class Declined extends Error {}
 
-const chargeCard = flow<Extract<Payment, { type: 'card' }>, Context>('chargeCard')
-  .pipe('check', (card) => {
-    if (card.number === 'bad') throw new Declined('card declined');
-    return card;
-  })
-  .pipe('charge', (card, { context }) => {
-    context.log.push(`card ${card.amount}`);
-    return { charged: card.amount };
-  });
+type Card = Extract<Payment, { type: 'card' }>;
+const check = (card: Card) => {
+  if (card.number === 'bad') throw new Declined('card declined');
+};
+const chargeCard = flow('chargeCard', async (card: Card, { run, context }: FlowScope<Context>) => {
+  await run(check, card);
+  context.log.push(`card ${card.amount}`);
+  return { charged: card.amount };
+});
 
 const review = async (payment: { amount: number }) => (payment.amount > 0 ? ('in review' as const) : 'refused');
 
-const pay = flow<Payment, Context>('pay').pipe('route', (payment, { run }) =>
+const pay = flow('pay', (payment: Payment, { run }: FlowScope<Context>) =>
   match(payment)
     .with({ type: 'iban', amount: P.number.gt(1000) }, (payment) => run(review, payment))
     .with({ type: 'iban', iban: P.select() }, async (iban) => iban.length)
@@ -37,7 +37,7 @@ const start = (payment: Payment, log: string[] = []) => pay(payment, { context: 
 describe('ts-pattern with run()', () => {
   it('routes to steps and flows, sharing the context, and infers the union of outputs', async () => {
     expectTypeOf(pay).toEqualTypeOf<
-      Chain<Payment, 'in review' | 'refused' | number | { charged: number } | null, Context>
+      Flow<Payment, 'in review' | 'refused' | number | { charged: number } | null, Context>
     >();
     const log: string[] = [];
     expect(await start({ type: 'card', number: '1', amount: 5 }, log)).toEqual({ charged: 5 });
@@ -49,27 +49,25 @@ describe('ts-pattern with run()', () => {
 
   it('shows the branch taken in the error path', async () => {
     const error = await start({ type: 'card', number: 'bad', amount: 5 }).catch((e: unknown) => e);
-    expect((error as FlowError).path).toEqual(['pay', 'route', 'chargeCard', 'check']);
+    expect((error as FlowError).path).toEqual(['pay', 'chargeCard', 'check']);
   });
 
   it('reports an unhandled value from outside as a FlowError', async () => {
     const error = await start({ type: 'crypto' } as never).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(FlowError);
-    expect((error as FlowError).path).toEqual(['pay', 'route']);
+    expect((error as FlowError).path).toEqual(['pay']);
   });
 
   it('matches on failures through asResult()', async () => {
-    const safePay = flow<Payment, Context>('safePay')
-      .pipe(asResult(pay))
-      .pipe((result) =>
-        match(result)
-          .with({ ok: true }, () => 'paid')
-          .with({ error: { cause: P.instanceOf(Declined) } }, () => 'try another card')
-          .with({ ok: false }, ({ error }) => {
-            throw error;
-          })
-          .exhaustive(),
-      );
+    const safePay = flow('safePay', async (payment: Payment, { run }: FlowScope<Context>) =>
+      match(await run(asResult(pay), payment))
+        .with({ ok: true }, () => 'paid')
+        .with({ error: { cause: P.instanceOf(Declined) } }, () => 'try another card')
+        .with({ ok: false }, ({ error }) => {
+          throw error;
+        })
+        .exhaustive(),
+    );
     const context = { log: [] };
     expect(await safePay({ type: 'free' }, { context })).toBe('paid');
     expect(await safePay({ type: 'card', number: 'bad', amount: 1 }, { context })).toBe('try another card');
@@ -78,19 +76,19 @@ describe('ts-pattern with run()', () => {
   // Checked by `npm run typecheck`, not at run time: each `@ts-expect-error` fails the
   // typecheck if the line below it compiles. The flows are built but never run.
   it('checks branches at compile time', () => {
-    flow<Payment, Context>().pipe((payment, { run }) =>
+    flow('f', (payment: Payment, { run }: FlowScope<Context>) =>
       match(payment)
         .with({ type: 'card' }, (payment) => run(chargeCard, payment))
         // @ts-expect-error iban and free are not handled
         .exhaustive(),
     );
-    flow<Payment, Context>().pipe((payment, { run }) =>
+    flow('f', (payment: Payment, { run }: FlowScope<Context>) =>
       match(payment)
         // @ts-expect-error chargeCard does not accept an iban payment
         .with({ type: 'iban' }, (payment) => run(chargeCard, payment))
         .otherwise(() => null),
     );
-    flow<Payment>().pipe((payment, { run }) =>
+    flow('f', (payment: Payment, { run }) =>
       match(payment)
         // @ts-expect-error chargeCard needs a context this flow does not have
         .with({ type: 'card' }, (payment) => run(chargeCard, payment))
@@ -101,7 +99,7 @@ describe('ts-pattern with run()', () => {
 
 describe('run()', () => {
   it('infers the parameter of a function written on the spot', async () => {
-    const f = flow<Payment, Context>('f').pipe('pick', (payment, { run }) =>
+    const f = flow('f', (payment: Payment, { run }: FlowScope<Context>) =>
       match(payment)
         .with({ type: 'iban' }, (transfer) => run(({ iban }) => iban.length, transfer))
         .otherwise(() => null),
@@ -115,9 +113,9 @@ describe('run()', () => {
     const fail = (n: number) => {
       throw new Error(`${n} is below zero`);
     };
-    const f = flow<number>('f').pipe('pick', (n, { run }) => (n > 0 ? run(double, n) : run(fail, n)));
+    const f = flow('f', (n: number, { run }) => (n > 0 ? run(double, n) : run(fail, n)));
     expectTypeOf(f).returns.resolves.toEqualTypeOf<number>();
     expect(await f(2)).toBe(4);
-    await expect(f(-1)).rejects.toThrow('f > pick > fail: -1 is below zero');
+    await expect(f(-1)).rejects.toThrow('f > fail: -1 is below zero');
   });
 });

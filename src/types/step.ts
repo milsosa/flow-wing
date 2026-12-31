@@ -6,11 +6,17 @@ import type { StepOptions } from './options.ts';
 export type Step<In, Out, Context = unknown> = (input: In, scope: Scope<Context>) => Out;
 
 /** What the function of a flow receives next to its input. Declare the context here, if the flow has one. */
-export type FlowScope<Context = unknown> = Scope<Context>;
+export interface FlowScope<Context = unknown> extends Scope<Context> {
+  /**
+   * Calls a step, and gives it the context and the signal.
+   * @example const user = await run(loadUser, id)
+   */
+  readonly run: Run<Context>;
+}
 
 /** Calls a step. The options come after the input, which can be left out for a step that needs none. */
 export interface Run<Context> {
-  <Out>(step: Step<void, Out, Context>): Promise<Awaited<Out>>;
+  <Out>(step: Step<undefined, Out, Context>): Promise<Awaited<Out>>;
   <In, Out>(step: Step<In, Out, Context>, input: In, options?: StepOptions): Promise<Awaited<Out>>;
 }
 
@@ -25,19 +31,14 @@ export interface Scope<Context = unknown> {
   /** The value given as `context` when the flow was started, shared by every step. */
   readonly context: Context;
   /**
-   * Aborted when the caller cancels the run, when a sibling step in `all`/`each` fails, or when the step that
-   * started this one ends.
+   * Aborted when the step takes longer than its `timeout`, when the caller cancels the run, when another item of `each` fails,
+   * or when the flow that called this step ends.
    */
   readonly signal: AbortSignal;
   /** Where this step sits, from the outermost flow inwards. */
   readonly path: readonly string[];
   /** Told about every step, given by the caller. One, or several. */
   readonly hooks?: Hooks | readonly Hooks[] | undefined;
-  /**
-   * Calls another step from inside this one, keeping the context, signal and path.
-   * @example flow<User>().pipe((user, { run }) => run(user.isPro ? proSetup : freeSetup, user))
-   */
-  readonly run: Run<Context>;
   /** Collects how to undo the steps that ran, for the step around them. Internal. */
   readonly [undoList]?: UndoList;
 }
