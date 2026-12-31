@@ -33,7 +33,7 @@ export interface PluginStep<Out> extends StepInfo {
   readonly execute: (signal?: AbortSignal) => Promise<Out>;
   /**
    * Resolves when the step has really stopped working. After a timeout or a cancel, its function may still be. That one gets the
-   * step's timeout once more, or 30 seconds if it has none.
+   * closest `timeout` around it once more, or 30 seconds without one.
    */
   readonly waitUntilEnded: () => Promise<void>;
   /** Gives an output from elsewhere, such as a saved one, instead of running the step. */
