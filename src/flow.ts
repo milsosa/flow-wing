@@ -1,6 +1,7 @@
 import { selfStopping } from './internal/self-stopping.ts';
 import { callStep, createScope } from './internal/run-step.ts';
 import { callWithUndo } from './internal/call-with-undo.ts';
+import { heldLocks, runningCalls } from './internal/locked.ts';
 import { Slot } from './internal/slot.ts';
 import { handOver, rollBack, undoList } from './internal/undo.ts';
 import type { UndoList } from './internal/undo.ts';
@@ -44,11 +45,21 @@ function build<In, Out, Context>(
   last: Slot<Out>,
 ): Flow<In, Out, Context> {
   const run = selfStopping(name, async (input: In, options: Partial<Scope<Context>> = {}): Promise<Awaited<Out>> => {
-    const { signal = new AbortController().signal, path, hooks, engine } = options;
+    const { signal = new AbortController().signal, path, hooks, engine, locks } = options;
     // Left out only when the flow declares no context: `Flow` requires it otherwise.
     const context = options.context as Context;
     const undos: UndoList = [];
-    const scope = createScope({ context, signal, path: path ?? [], hooks, engine, [undoList]: undos });
+    const scope = createScope({
+      context,
+      signal,
+      path: path ?? [],
+      hooks,
+      engine,
+      locks,
+      [undoList]: undos,
+      [runningCalls]: options[runningCalls],
+      [heldLocks]: options[heldLocks],
+    });
     try {
       // Started by a caller, not by another flow: run as a step, so that the hooks see the whole flow.
       if (!path) return await callStep(run, input, scope);
@@ -69,11 +80,11 @@ function build<In, Out, Context>(
     choose: (output: Awaited<StepOut>, input: Out) => Next,
   ): Flow<In, Next, Context> => {
     const position = (newest?.position ?? 0) + 1;
-    const { label, step, undo } = readArgs(args, position);
+    const { label, step, options } = readArgs(args, position);
     const next = new Slot<Next>();
     const runStep = async (scope: Scope<Context>) => {
       const input = last.take(scope);
-      next.put(scope, choose(await callWithUndo(step, input, scope, label, undo), input));
+      next.put(scope, choose(await callWithUndo(step, input, scope, label, options), input));
     };
     return build(name, first, { before: newest, position, run: runStep }, next);
   };
@@ -91,11 +102,11 @@ type Named<In, Out, Context> = [name: string, ...Unnamed<In, Out, Context>];
 
 function readArgs<In, Out, Context>(args: AddArgs<In, Out, Context>, position: number) {
   if (hasName(args)) {
-    const [label, step, options] = args;
-    return { label, step, undo: options?.undo };
+    const [label, step, options = {}] = args;
+    return { label, step, options };
   }
-  const [step, options] = args;
-  return { label: step.name || `step ${position}`, step, undo: options?.undo };
+  const [step, options = {}] = args;
+  return { label: step.name || `step ${position}`, step, options };
 }
 
 const hasName = <In, Out, Context>(args: AddArgs<In, Out, Context>): args is Named<In, Out, Context> =>

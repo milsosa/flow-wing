@@ -36,7 +36,7 @@ export interface Flow<In, Out, Context = unknown> {
 }
 
 /** What the caller passes to a flow. A flow that declares a context requires it. */
-export type RunOptions<Context> = Partial<Pick<Scope, 'signal' | 'path' | 'hooks' | 'engine'>> & {
+export type RunOptions<Context> = Partial<Pick<Scope, 'signal' | 'path' | 'hooks' | 'engine' | 'locks'>> & {
   readonly context: Context;
 };
 
@@ -47,6 +47,12 @@ type RunArgs<Context> = unknown extends Context
 
 /** What `.pipe()` and `.also()` take after the step. */
 export interface StepOptions<In, Out, Context> {
+  /**
+   * Names a lock to hold while this step runs, so that no other step with that name runs at the same time.
+   * Undoing the step takes the same lock.
+   * @example { lock: (order) => `account:${order.accountId}` }
+   */
+  readonly lock?: (input: In) => string;
   /**
    * Undoes the step if the flow fails later. It gets the step's input, and its output as `scope.output`.
    * It also runs when the step itself failed or was cut short, because it may still have done its work:

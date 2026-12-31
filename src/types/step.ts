@@ -1,6 +1,8 @@
 import type { undoList, UndoList } from '../internal/undo.ts';
 import type { Engine } from './engine.ts';
+import type { heldLocks, runningCalls } from '../internal/locked.ts';
 import type { Hooks } from './hooks.ts';
+import type { Locks } from './locks.ts';
 
 /** Any function, sync or async, that takes an input. Flows are steps too. */
 export type Step<In, Out, Context = unknown> = (input: In, scope: Scope<Context>) => Out;
@@ -20,6 +22,8 @@ export interface Scope<Context = unknown> {
   readonly hooks?: Hooks | readonly Hooks[] | undefined;
   /** Decides how steps are run, given by the caller. Steps simply run without one. */
   readonly engine?: Engine | undefined;
+  /** Where the steps with a `lock` get it, given by the caller. This process, by default. */
+  readonly locks?: Locks | undefined;
   /**
    * Calls another step from inside this one, keeping the context, signal and path.
    * @example flow<User>().pipe((user, { run }) => run(user.isPro ? proSetup : freeSetup, user))
@@ -27,4 +31,6 @@ export interface Scope<Context = unknown> {
   readonly run: <In, Out>(step: Step<In, Out, Context>, input: In) => Promise<Awaited<Out>>;
   /** Collects how to undo the steps that ran, for the step around them. Internal. */
   readonly [undoList]?: UndoList;
+  readonly [runningCalls]?: Set<Promise<unknown>>;
+  readonly [heldLocks]?: readonly string[];
 }

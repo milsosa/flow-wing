@@ -11,6 +11,7 @@ export { wrap } from './steps/wrap.ts';
 export type { Flow, RunOptions, StepOptions } from './types/flow.ts';
 export type { ConcurrencyOptions, RetryOptions, Settled } from './types/options.ts';
 export type { Logger } from './log-to.ts';
+export type { HeldLock, Locks } from './types/locks.ts';
 export type { Engine } from './types/engine.ts';
 export type { Hooks, StepInfo, StepResult } from './types/hooks.ts';
 export type { Scope, Step } from './types/step.ts';

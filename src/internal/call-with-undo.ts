@@ -1,5 +1,7 @@
 import type { StepOptions } from '../types/flow.ts';
+import type { StepInfo } from '../types/hooks.ts';
 import type { Scope, Step } from '../types/step.ts';
+import { locked } from './locked.ts';
 import { callStep, createScope } from './run-step.ts';
 import { undoList } from './undo.ts';
 
@@ -9,17 +11,21 @@ export async function callWithUndo<In, Out, Context>(
   input: In,
   scope: Scope<Context>,
   label: string,
-  undo: StepOptions<In, Awaited<Out>, Context>['undo'],
+  { undo, lock }: StepOptions<In, Awaited<Out>, Context>,
 ): Promise<Awaited<Out>> {
-  if (!undo) return callStep(step, input, scope, label);
+  const call = <Result>(
+    todo: Step<In, Result, Context>,
+    ...rest: [scope: Scope<Context>, label: string, kind?: StepInfo['kind']]
+  ): Promise<Awaited<Result>> => (lock ? callStep(locked(todo, lock), input, ...rest) : callStep(todo, input, ...rest));
+  if (!undo) return call(step, scope, label);
 
   let output: Awaited<Out> | undefined = undefined; // stays so if the step fails
   scope[undoList]?.push(() => {
     // Undoing has to work after the run was cancelled, so it gets a signal of its own.
     const undoScope = createScope({ ...scope, signal: new AbortController().signal, [undoList]: [] });
-    return callStep((_, stepScope) => undo(input, { ...stepScope, output }), input, undoScope, `undo ${label}`, 'undo');
+    return call((_, stepScope) => undo(input, { ...stepScope, output }), undoScope, `undo ${label}`, 'undo');
   });
   // This undo covers the whole step, so the undos of the steps inside it are not needed once it's done.
-  output = await callStep(step, input, createScope({ ...scope, [undoList]: [] }), label);
+  output = await call(step, createScope({ ...scope, [undoList]: [] }), label);
   return output;
 }

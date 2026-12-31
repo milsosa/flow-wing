@@ -6,6 +6,7 @@ import { InnerSteps } from './inner-steps.ts';
 import { tellHooks } from './hooks.ts';
 import { handOver, rollBack, undoList } from './undo.ts';
 import type { UndoList } from './undo.ts';
+import { runningCalls } from './locked.ts';
 import { untilAborted } from './until-aborted.ts';
 
 /**
@@ -59,7 +60,9 @@ async function execute<In, Out, Context>(
     if (isSelfStopping(step)) {
       output = await call();
     } else {
-      output = await untilAborted(call(), signal, innerSteps);
+      const running = call();
+      settings[runningCalls]?.add(running);
+      output = await untilAborted(running, signal, innerSteps);
       signal.throwIfAborted();
       await innerSteps.endUnneeded();
     }
