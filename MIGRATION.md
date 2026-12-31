@@ -1,7 +1,8 @@
-# Coming from version 1 or 2
+# Coming from version 1
 
-Versions 1 and 2 have the same API. Version 3 is a rewrite and shares nothing with it. This is one
-flow in both. It loads a user and their orders at once, and then makes a summary.
+Version 3 is a rewrite, and nothing of the old API stays the same. It needs Node.js 22.12 or later.
+
+This is one flow in both. It loads a user and their orders at once, and then makes a summary.
 
 Before:
 
@@ -49,20 +50,28 @@ What changed:
 - You call a flow like any function, and it gives the result itself, not `{ results, errors, context }`.
 - A step gets its input first. The context comes second, with the `signal` and more.
 - The input no longer travels in the context, so TypeScript can check it from step to step.
+- When a step fails, the steps that run beside it are told to stop through their `signal`. Before, they
+  kept running.
+- `require` still works, but gives an object: `const { flow } = require('flow-wing')`.
 
 ## Everything that has a counterpart
 
 In the right column, `a` and `b` are steps, and `run` comes from the flow around them.
 
-| Before                                            | Now                                                 |
-| ------------------------------------------------- | --------------------------------------------------- |
-| `flow.waterfall([a, b])`                          | `await run(b, await run(a, input))`                 |
-| `flow.parallel({ a, b })`                         | `await Promise.all([run(a, input), run(b, input)])` |
-| `flow.series([a, b])`                             | `await run(a, input)`, then `await run(b, input)`   |
-| `{ concurrency }`                                 | `each(step, { concurrency })`, for a list of items  |
-| `(ctx, input) => ...`                             | `(input, { context }) => ...`                       |
-| `.run(ctx)` giving `{ results, errors, context }` | `summary(input, { context })` giving the result     |
-| `abortOnError: false`                             | `asResult(step)`                                    |
-| `.asTask()`, `Task.create()`                      | not needed, flows and functions are steps           |
-| callback tasks                                    | `util.promisify`                                    |
-| `TaskError` (VError)                              | `FlowError`, with `path` and `cause`                |
+| Before                                                    | Now                                                                    |
+| --------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `flow([a, b])`, `flow.series([a, b])`                     | `await run(a, input)`, then `await run(b, input)`                      |
+| `flow.waterfall([a, b])`                                  | `await run(b, await run(a, input))`                                    |
+| `flow.parallel({ a, b })`                                 | `await Promise.all([run(a, input), run(b, input)])`                    |
+| `first.pipe(second)`, for flows and tasks                 | `await run(second, await run(first, input))`                           |
+| `{ concurrency }`                                         | `each(step, { concurrency })`, for a list of items                     |
+| `{ name: 'summary' }`                                     | `flow('summary', ...)`                                                 |
+| `(ctx, input) => ...`                                     | `(input, { context }) => ...`                                          |
+| `.run(ctx)` giving `{ results, errors, context }`         | `summary(input, { context })` giving the result                        |
+| `abortOnError: false`, then `data.errors`                 | `asResult(step)`, which gives `{ ok, value }` or `{ ok, error }`       |
+| `.asTask()`, `Task.create('load', load)`                  | not needed, flows and functions are steps                              |
+| `Task.create('load', load, 'nl')`, with an extra argument | `run(load, { id, language: 'nl' })`, as part of the input              |
+| callback tasks                                            | `(input) => promisify(load)(input)`, with `promisify` from `node:util` |
+| `TaskError` (VError) with `err.cause()`                   | `FlowError` with `error.cause`, which is not a function                |
+| `VError.info(err)`, with the task and the flow            | `error.path`, such as `['summary', 'loadUser']`                        |
+| `DEBUG=flow-wing*`                                        | `createFlow({ hooks: logTo(console) })`                                |

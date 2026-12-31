@@ -206,7 +206,7 @@ It needs Node 22.12 or later, and works in the browser too. To run a `.ts` file 
 - [Steps](docs/steps.md), [failures](docs/failures.md), [watching a run](docs/watching.md),
   [plugins](docs/extending.md) and [carrying on after a crash](docs/saving.md)
 - [Examples](examples/README.md), from a signup to a message handler that is tested against crashes and repeated messages
-- [Coming from version 1 or 2](MIGRATION.md)
+- [Coming from version 1](MIGRATION.md)
 
 To work on flow-wing itself: `npm test`, `npm run typecheck` and `npm run lint` check the source, `npm run test:package` checks
 the built package, `npm run bench` measures what a step costs, and `npm run pictures` draws the pictures again.
