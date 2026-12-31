@@ -19,7 +19,7 @@ jobs:
       - run: npm run check:complexity
       - run: npm run check:repeats
       - run: npm run test:package
-      - run: node examples/signup.ts && node examples/checkout.ts && node examples/orders/demo.ts && node examples/durable/demo.ts
+      - run: node examples/signup.ts && node examples/checkout.ts && node examples/orders/demo.ts
 
   # Makes small changes to the code, one at a time. A change that no test notices is listed in the summary of the run.
   mutations:

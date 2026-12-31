@@ -194,7 +194,7 @@ known as a saga.
 - An undo that fails doesn't stop the others. The error lists it in `undoErrors`: that work is still there, so tell someone.
 - A flow inside another one is undone too if the outer one fails later, unless you give it an `undo` of its own.
 - If a step fails and you catch that, so the flow carries on, what had finished inside the step is still undone.
-- The list of undos is in memory. It doesn't survive a crash of the process, unless the run is [durable](#engines-decide-how-steps-run).
+- The list of undos is in memory. It doesn't survive a crash of the process.
 
 `undo` is for failures. To clean up in any case, such as closing a file or releasing a lock, use JavaScript's own
 `await using` in a step, and `run` the steps that need it:
@@ -361,13 +361,12 @@ More examples are in [examples](examples/README.md).
 
 ## Extending it
 
-There are three ways to add something from outside, and each has one job:
+There are two ways to add something from outside, and each has one job:
 
-| To                         | Use         | Given to    | It can                                                  |
-| -------------------------- | ----------- | ----------- | ------------------------------------------------------- |
-| see what happens           | `hooks`     | a run       | only watch. See [Watching a run](#watching-a-run)       |
-| change how one step runs   | `wrap`      | one step    | run it later, again or not at all, or change its answer |
-| change how every step runs | an `engine` | a whole run | answer from somewhere else, such as a database          |
+| To                       | Use     | Given to | It can                                                  |
+| ------------------------ | ------- | -------- | ------------------------------------------------------- |
+| see what happens         | `hooks` | a run    | only watch. See [Watching a run](#watching-a-run)       |
+| change how one step runs | `wrap`  | one step | run it later, again or not at all, or change its answer |
 
 They keep flow-wing small: caching, rate limits and circuit breakers belong in your code or in other libraries.
 
@@ -388,26 +387,6 @@ flow<string>().pipe(cached(loadUser, users)); // still called "loadUser" in erro
 ```
 
 `call()` runs the step with its input. Cancelling, undoing and nested steps keep working through it.
-
-### Engines decide how steps run
-
-An engine is one function that gets every step of a run, with nested steps and undos included:
-
-```ts
-const engine: Engine = {
-  run: (step, execute) => execute(), // or return an answer without running the step
-};
-
-await placeOrder(order, { engine });
-```
-
-A run has one engine at most, so you never have to work out in which order several of them apply.
-
-A cancelled run waits for its engine, which may still have to save what a step did, or say that it was done before. An
-engine that can stop earlier can listen to `step.signal`.
-
-This is enough to build **durable flows**, which carry on after a crash. [examples/durable](examples/README.md#durable-flows)
-is a prototype that saves every answer, with adapters for memory and SQLite. It isn't part of the package.
 
 ## Development
 
