@@ -39,3 +39,26 @@ jobs:
           echo '```' >> "$GITHUB_STEP_SUMMARY"
           grep -v '^Mutation testing ' mutations.txt >> "$GITHUB_STEP_SUMMARY"
           echo '```' >> "$GITHUB_STEP_SUMMARY"
+
+  # Compares with the code before the pull request, on the same computer, because times differ from one to the next.
+  benchmarks:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v3
+        with:
+          fetch-depth: 2
+      - name: Use Node.js
+        uses: actions/setup-node@v3
+        with:
+          node-version: '22'
+      - run: npm ci
+      # GitHub tests a merge commit, and its first parent is the code before the pull request, also in a stack.
+      - run: git worktree add ../before HEAD^1
+      - run: node benchmarks/run.ts ../before | tee benchmarks.txt
+        shell: bash
+      - if: always()
+        run: |
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          cat benchmarks.txt >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"

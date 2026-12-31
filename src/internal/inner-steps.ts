@@ -29,32 +29,44 @@ export async function withInnerSteps<Out, Context>(
 
 class InnerSteps {
   private readonly running = new Set<Promise<unknown>>();
-  private readonly stop = new AbortController();
+  /** One for each running step, because a signal gets slow when thousands of steps listen to it. */
+  private readonly stops = new Set<AbortController>();
   private readonly parent: AbortSignal;
-  private readonly cancel = () => this.stop.abort(this.parent.reason);
+  private readonly cancel = () => this.abort(this.parent.reason);
+  private ended: { readonly reason: unknown } | undefined;
   readonly undoErrors: FlowError[] = [];
 
   constructor(parent: AbortSignal) {
     this.parent = parent;
-    // Like `AbortSignal.any`, but faster.
     parent.addEventListener('abort', this.cancel, { once: true });
   }
 
   start<Out>(call: (signal: AbortSignal) => Promise<Out>): Promise<Out> {
-    if (this.stop.signal.aborted) {
-      const tooLate = Promise.reject<Out>(this.stop.signal.reason);
+    if (this.ended) {
+      const tooLate = Promise.reject<Out>(this.ended.reason);
       tooLate.catch(() => {}); // as for the others, the caller may not get to wait for it
       return tooLate;
     }
+    const stop = new AbortController();
+    this.stops.add(stop); // before the call, because the step may cancel the run at once
     // Kept as the promise that the caller gets, so that `end` also handles its failure when the caller doesn't.
-    const inner = call(this.stop.signal)
+    const inner = call(stop.signal)
       .catch((error: unknown) => {
         this.undoErrors.push(...undoErrorsOf(error));
         throw error;
       })
-      .finally(() => this.running.delete(inner));
+      .finally(() => {
+        this.running.delete(inner);
+        this.stops.delete(stop);
+      });
     this.running.add(inner);
     return inner;
+  }
+
+  /** Cancels the ones that are still running. No other can start any more. */
+  private abort(reason: unknown) {
+    this.ended ??= { reason };
+    for (const stop of this.stops) stop.abort(reason);
   }
 
   /** Waits for the ones that are still running, and returns the first error among them. */
@@ -70,10 +82,10 @@ class InnerSteps {
     if (this.undoErrors.length > before) throw new Error('could not undo a step that was no longer needed');
   }
 
-  /** Cancels the ones that are still running, and waits until they have undone their work. No other can start any more. */
+  /** Cancels the ones that are still running, and waits until they have undone their work. */
   async end(reason: unknown) {
     this.parent.removeEventListener('abort', this.cancel);
-    this.stop.abort(reason);
+    this.abort(reason);
     await Promise.allSettled(this.running);
   }
 }
