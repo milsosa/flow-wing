@@ -1,3 +1,4 @@
+import type { defaults } from '../internal/options.ts';
 import type { undoList, UndoList } from '../internal/undo.ts';
 import type { Hooks } from './hooks.ts';
 import type { StepOptions } from './options.ts';
@@ -39,6 +40,8 @@ export interface Scope<Context = unknown> {
   readonly path: readonly string[];
   /** Told about every step, given by the caller. One, or several. */
   readonly hooks?: Hooks | readonly Hooks[] | undefined;
+  /** Options of the steps that don't set their own. Internal. */
+  readonly [defaults]?: StepOptions | undefined;
   /** Collects how to undo the steps that ran, for the step around them. Internal. */
   readonly [undoList]?: UndoList;
 }

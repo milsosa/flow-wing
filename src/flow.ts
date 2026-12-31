@@ -1,7 +1,7 @@
 import { group } from './internal/group.ts';
 import { withInnerSteps } from './internal/inner-steps.ts';
 import type { Start } from './internal/inner-steps.ts';
-import { checkOptions } from './internal/options.ts';
+import { checkOptions, defaults } from './internal/options.ts';
 import { callStep } from './internal/run-step.ts';
 import type { Flow, RunOptions } from './types/flow.ts';
 import type { StepOptions } from './types/options.ts';
@@ -27,6 +27,30 @@ export function flow<Out, In = void, Context = unknown>(
   fn: (input: In, scope: FlowScope<Context>) => Out,
   options?: StepOptions,
 ): Flow<In, Awaited<Out>, Context> {
+  return makeFlow(undefined, name, fn, options);
+}
+
+/**
+ * Makes a `flow` with options that count for every step in its flows, unless a step sets its own. Once per app, or once for
+ * each part that needs others, such as web requests and nightly jobs.
+ *
+ * They count for each function called with `run`, each item of `each` and each undo, and not for a flow as a whole.
+ * @example
+ * export const flow = createFlow({ timeout: 2000, retry: { attempts: 3 } });
+ *
+ * await run(chargeCard, order, { retry: false }); // not safe to repeat
+ */
+export function createFlow(given: StepOptions = {}): typeof flow {
+  checkOptions(given);
+  return (name, fn, options) => makeFlow(given, name, fn, options);
+}
+
+function makeFlow<In, Out, Context>(
+  ownDefaults: StepOptions | undefined,
+  name: string,
+  fn: (input: In, scope: FlowScope<Context>) => Out,
+  options: StepOptions | undefined,
+): Flow<In, Awaited<Out>, Context> {
   checkOptions(options);
   const start = (input: In, given: Partial<RunOptions<Context>> = {}): Promise<Awaited<Out>> => {
     const { signal = new AbortController().signal, path = [], hooks } = given;
@@ -34,8 +58,10 @@ export function flow<Out, In = void, Context = unknown>(
     const context = given.context as Context;
     return callStep(start, input, { context, signal, path, hooks }, { label: name });
   };
-  const run = (input: In, scope: Scope<Context>) =>
-    withInnerSteps(scope, async (startStep) => fn(input, { ...scope, run: runWith(startStep) }));
+  const run = (input: In, around: Scope<Context>) => {
+    const scope = { ...around, [defaults]: ownDefaults ?? around[defaults] };
+    return withInnerSteps(scope, async (startStep) => fn(input, { ...scope, run: runWith(startStep) }));
+  };
   return group(name, start, run, options);
 }
 

@@ -1,9 +1,9 @@
 import type { FlowError } from '../errors.ts';
 
-/** How a step runs. Given with `run`, for one call, or when a flow is made. */
+/** How a step runs. Given with `run` for one call, with a flow for all of it, or to `createFlow` as the default of every step. */
 export interface StepOptions {
-  /** How many milliseconds one try may take. A step that takes longer fails, and the rest of the run carries on. */
-  readonly timeout?: number;
+  /** How many milliseconds one try may take. `false` turns off a default. */
+  readonly timeout?: number | false;
   /** When to run the step again after it failed or took too long. Only for steps that are safe to repeat.
    * `false` turns off what the flow was made with. */
   readonly retry?: RetryOptions | RetryFunction | false;
