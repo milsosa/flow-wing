@@ -13,25 +13,24 @@ const soldOut = () => {
 };
 
 it('logs a failure once as an error, and then the undos', async () => {
-  const order = flow('order')
-    .also(
-      'reserve',
-      withUndo(
-        () => {},
-        () => {},
-      ),
-    )
-    .pipe('charge', soldOut);
+  const reserve = withUndo(
+    function reserve() {},
+    () => {},
+  );
+  const order = flow('order', async (_, { run }) => {
+    await run(reserve);
+    await run(soldOut);
+  });
   expect(await logOf((hooks) => order(undefined, { hooks }))).toEqual([
     'info ok        order > reserve',
-    'error failed    order > charge: sold out',
+    'error failed    order > soldOut: sold out',
     'info ok        order > undo reserve',
     'info failed    order',
   ]);
 });
 
 it('says which failures were handled', async () => {
-  const f = flow<number[]>('f').pipe(each(asResult((n: number) => (n === 2 ? soldOut() : n))));
+  const f = flow('f', (list: number[], { run }) => run(each(asResult((n: number) => (n === 2 ? soldOut() : n))), list));
   expect(await logOf((hooks) => f([1, 2], { hooks }))).toEqual([
     'info ok        f > each > [0]',
     'info handled   f > each > [1]: sold out',
@@ -41,10 +40,10 @@ it('says which failures were handled', async () => {
 });
 
 it('blames only the step that failed, also when the flow returns its result', async () => {
-  const load = flow('load').pipe('ask', soldOut);
-  const f = flow('f').pipe('load', asResult(load));
+  const load = flow('load', (_, { run }) => run(soldOut));
+  const f = flow('f', (_, { run }) => run(asResult(load)));
   expect(await logOf((hooks) => f(undefined, { hooks }))).toEqual([
-    'error failed    f > load > ask: sold out',
+    'error failed    f > load > soldOut: sold out',
     'info handled   f > load: sold out',
     'info ok        f',
   ]);
@@ -52,10 +51,11 @@ it('blames only the step that failed, also when the flow returns its result', as
 
 it('tells a cancelled step from a failed one', async () => {
   const stop = new AbortController();
-  const f = flow('f').pipe('wait', () => {
+  const wait = () => {
     stop.abort(new Error('left'));
     return new Promise(() => {});
-  });
+  };
+  const f = flow('f', (_, { run }) => run(wait));
   expect(await logOf((hooks) => f(undefined, { hooks, signal: stop.signal }))).toEqual([
     'info cancelled f > wait',
     'info cancelled f',

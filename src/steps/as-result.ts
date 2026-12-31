@@ -6,7 +6,9 @@ import type { Step } from '../types/step.ts';
 
 /**
  * Turns a step's failure into a value, so the flow carries on. Cancelling the run still stops it.
- * @example flow<string>().pipe(asResult(loadUser)).pipe((user) => (user.ok ? user.value : guest))
+ *
+ * For steps that run at once, where one failure must not end the others. For a single step, `try` works as in any function.
+ * @example const invites = await run(each(asResult(sendInvite)), friends)
  */
 export function asResult<In, Out, Context>(
   step: Step<In, Out, Context>,

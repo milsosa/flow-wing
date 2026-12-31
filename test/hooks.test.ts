@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { describe, expect, it, vi } from 'vitest';
-import { all, asResult, flow, withUndo } from '../src/index.ts';
+import { asResult, flow, withUndo } from '../src/index.ts';
 import type { Hooks, StepInfo } from '../src/index.ts';
 import { boom, failure, sleep } from './helpers.ts';
 
@@ -34,9 +34,8 @@ describe('hooks', () => {
     const onStart = vi.fn();
     const onEnd = vi.fn();
     const signal = expect.any(AbortSignal);
-    const f = flow<number>('f')
-      .pipe('double', async (n) => n * 2)
-      .pipe('fail', boom);
+    const double = async (n: number) => n * 2;
+    const f = flow('f', async (n: number, { run }) => run(boom, await run(double, n)));
     const error = await failure(f(2, { hooks: { onStart, onEnd } }));
     expect(onEnd.mock.calls).toEqual([
       [
@@ -44,7 +43,7 @@ describe('hooks', () => {
         { ok: true, value: 4, ms: expect.any(Number) },
       ],
       [
-        { name: 'fail', path: ['f', 'fail'], kind: 'step', input: 4, signal },
+        { name: 'boom', path: ['f', 'boom'], kind: 'step', input: 4, signal },
         { ok: false, error, handled: false, ms: expect.any(Number) },
       ],
       [
@@ -58,7 +57,7 @@ describe('hooks', () => {
   it('are told whether a failure was handled, but a cancelled step is not', async () => {
     const seen: unknown[] = [];
     const hooks: Hooks = { onEnd: ({ name }, result) => seen.push([name, result.ok || result.handled]) };
-    await flow('f').also(asResult(boom))(undefined, { hooks });
+    await flow('f', (_, { run }) => run(asResult(boom)))(undefined, { hooks });
     expect(seen).toEqual([
       ['boom', true],
       ['f', true],
@@ -66,7 +65,8 @@ describe('hooks', () => {
 
     seen.length = 0;
     const hang = () => sleep(10_000);
-    await failure(flow('f').also('hang', asResult(hang))(undefined, { hooks, signal: AbortSignal.timeout(5) }));
+    const f = flow('f', (_, { run }) => run(asResult(hang)));
+    await failure(f(undefined, { hooks, signal: AbortSignal.timeout(5) }));
     expect(seen).toEqual([
       ['hang', false],
       ['f', false],
@@ -79,7 +79,7 @@ describe('hooks', () => {
       onStart: () => seen.push(`${name} start`),
       onEnd: () => seen.push(`${name} end`),
     });
-    await flow()(undefined, { hooks: [named('logs'), named('metrics')] });
+    await flow('f', () => {})(undefined, { hooks: [named('logs'), named('metrics')] });
     expect(seen).toEqual(['logs start', 'metrics start', 'logs end', 'metrics end']);
   });
 
@@ -90,16 +90,16 @@ describe('hooks', () => {
       onStart: ({ name }) => seen.push(`start ${name}`),
       onEnd: ({ name }) => seen.push(`end ${name}`),
     };
-    await flow('f')
-      .also('a', () => {})
-      .also('b', () => {})(undefined, { hooks });
+    const a = () => {};
+    const b = () => {};
+    await flow('f', (_, { run }) => Promise.all([run(a), run(b)]))(undefined, { hooks });
     expect(seen).toEqual(['start b', 'end b']);
   });
 
   it("can't break a step: what they throw is reported on its own", async () => {
     const reported = vi.spyOn(globalThis, 'queueMicrotask').mockImplementation(() => {});
     const hooks: Hooks = { onStart: boom, runInside: boom, onEnd: boom };
-    expect(await flow('f').pipe('a', () => 1)(undefined, { hooks })).toBe(1);
+    expect(await flow('f', (_, { run }) => run(() => 1))(undefined, { hooks })).toBe(1);
     expect(reported).toHaveBeenCalledTimes(6);
     expect(() => reported.mock.calls[0]?.[0]()).toThrow('boom');
     reported.mockRestore();
@@ -109,34 +109,30 @@ describe('hooks', () => {
     const storage = new AsyncLocalStorage<string>();
     const hooks: Hooks = { runInside: ({ name }, call) => storage.run(name, call) };
     const seen: (string | undefined)[] = [];
-    const hold = flow('hold').also(
-      'a',
-      withUndo(
-        () => {},
-        () => seen.push(storage.getStore()),
-      ),
+    const hold = withUndo(
+      function hold() {},
+      () => seen.push(storage.getStore()),
     );
+    const both = flow('both', (_, { run }) => Promise.all([run(hold), run(() => sleep(5).then(boom))]));
     const watch: Hooks = { onStart: ({ kind }) => kind === 'undo' && seen.push(storage.getStore()) };
-    await failure(
-      flow('f').pipe(all({ hold, fails: () => sleep(5).then(boom) }))(undefined, { hooks: [hooks, watch] }),
-    );
-    expect(seen).toEqual(['all', 'undo a']);
+    await failure(flow('f', (_, { run }) => run(both))(undefined, { hooks: [hooks, watch] }));
+    expect(seen).toEqual(['both', 'undo hold']);
   });
 
   it('runInside can not fail a step, skip it or run it twice', async () => {
     const step = vi.fn(() => 1);
     for (const runInside of [() => {}, (_: unknown, call: () => void) => (call(), call())]) {
-      expect(await flow('f').pipe(step)(undefined, { hooks: { runInside } })).toBe(1);
+      expect(await flow('f', (_, { run }) => run(step))(undefined, { hooks: { runInside } })).toBe(1);
     }
     expect(step).toHaveBeenCalledTimes(2);
   });
 
   it('ms is how long the step took', async () => {
     const took: number[] = [];
-    await flow('f').pipe(() => sleep(50))(undefined, { hooks: { onEnd: (_, { ms }) => took.push(ms) } });
-    await failure(
-      flow('f').pipe(() => sleep(50).then(boom))(undefined, { hooks: { onEnd: (_, { ms }) => took.push(ms) } }),
-    );
+    const hooks: Hooks = { onEnd: (_, { ms }) => took.push(ms) };
+    for (const next of [() => {}, boom]) {
+      await flow('f', (_, { run }) => run(() => sleep(50).then(next)))(undefined, { hooks }).catch(() => {});
+    }
     expect(took).toHaveLength(4);
     for (const ms of took) expect(ms).toSatisfy((n: number) => n > 45 && n < 200);
   });

@@ -9,7 +9,7 @@ import {
   PeriodicExportingMetricReader,
 } from '@opentelemetry/sdk-metrics';
 import { afterEach, expect, it } from 'vitest';
-import { all, asResult, each, flow, withUndo } from '../src/index.ts';
+import { asResult, each, flow, withUndo } from '../src/index.ts';
 import type { StepInfo } from '../src/index.ts';
 import { openTelemetry } from '../src/otel.ts';
 import { sleep } from './helpers.ts';
@@ -45,10 +45,10 @@ it('nests spans like the steps, and what a step calls inside its span', async ()
     await query();
     if (++calls === 1) throw new Error('try again');
   };
-  const both = all({ a: query, b: query });
+  const both = flow('both', (_, { run }) => Promise.all([run(query), run(query)]));
   const f = flow('f', async (_, { run }) => {
     await run(load, undefined, { retry: { attempts: 2, delay: 5 } });
-    return run(both, undefined);
+    await run(both);
   });
   await tracer.startActiveSpan('GET /', async (span) => {
     await f(undefined, { hooks: openTelemetry() });
@@ -62,29 +62,30 @@ it('nests spans like the steps, and what a step calls inside its span', async ()
       '    load',
       '      SELECT',
       '      SELECT',
-      '    all',
-      '      a',
+      '    both',
+      '      query',
       '        SELECT',
-      '      b',
+      '      query',
       '        SELECT',
     ],
   });
 });
 
 it('traces the undos of a failed flow, and why it failed', async () => {
-  const charge = () => Promise.reject(new Refused('card declined'));
-  const f = flow('order')
-    .also(
-      'reserve',
-      withUndo(
-        () => {},
-        () => {},
-      ),
-    )
-    .also(
-      'charge',
-      withUndo(charge, () => {}),
-    );
+  const reserve = withUndo(
+    function reserve() {},
+    () => {},
+  );
+  const charge = withUndo(
+    function charge() {
+      throw new Refused('card declined');
+    },
+    () => {},
+  );
+  const f = flow('order', async (_, { run }) => {
+    await run(reserve);
+    await run(charge);
+  });
   await f(undefined, { hooks: openTelemetry() }).catch(() => {});
   expect(traces().lines).toEqual([
     'order (failed)',
@@ -100,48 +101,46 @@ it('traces the undos of a failed flow, and why it failed', async () => {
 
 it('keeps runs apart that happen at the same time, with the same hooks', async () => {
   const hooks = openTelemetry();
-  const f = flow<number>('f')
-    .also('wait', (ms) => sleep(ms))
-    .pipe(
-      'inner',
-      flow<number>('inner').pipe('last', () => {}),
-    );
+  const last = () => {};
+  const inner = flow('inner', (_, { run }) => run(last));
+  const f = flow('f', async (ms: number, { run }) => {
+    await run(sleep, ms);
+    await run(inner);
+  });
   await Promise.all(Array.from({ length: 20 }, (_, i) => f(i % 5, { hooks })));
   const { count, lines } = traces();
   expect(count).toBe(20);
-  expect(lines.join('\n')).toBe(Array(20).fill('f\n  wait\n  inner\n    last').join('\n'));
+  expect(lines.join('\n')).toBe(Array(20).fill('f\n  sleep\n  inner\n    last').join('\n'));
 });
 
 it('marks a step as failed when `asResult` handled its failure', async () => {
-  const boom = () => Promise.reject(new Refused('no answer'));
-  const f = flow('f').also('news', asResult(boom)).pipe('ads', asResult(boom));
+  const news = () => Promise.reject(new Refused('no answer'));
+  const f = flow('f', (_, { run }) => run(asResult(news)));
   await f(undefined, { hooks: openTelemetry() });
-  expect(traces().lines).toEqual(['f', '  news (failed)', '  ads (failed)']);
-  const news = exporter.getFinishedSpans().find(({ name }) => name === 'news');
-  expect(news?.attributes).toMatchObject({ 'error.type': 'Refused', 'flow.handled': true });
+  expect(traces().lines).toEqual(['f', '  news (failed)']);
+  const span = exporter.getFinishedSpans().find(({ name }) => name === 'news');
+  expect(span?.attributes).toMatchObject({ 'error.type': 'Refused', 'flow.handled': true });
 });
 
 it('does not mark a cancelled step as failed', async () => {
   const boom = () => Promise.reject(new Refused('no answer'));
-  const f = flow('f').pipe(all({ boom, healthy: () => sleep(10_000) }));
+  const healthy = () => sleep(10_000);
+  const f = flow('f', (_, { run }) => Promise.all([run(boom), run(healthy)]));
   await f(undefined, { hooks: openTelemetry() }).catch(() => {});
-  expect(traces().lines).toEqual(['f (failed)', '  all (failed)', '    boom (failed)', '    healthy']);
-  const healthy = exporter.getFinishedSpans().find(({ name }) => name === 'healthy');
-  expect(healthy?.attributes).toEqual({
-    'flow.step': 'f > all > healthy',
+  expect(traces().lines).toEqual(['f (failed)', '  boom (failed)', '  healthy']);
+  const span = exporter.getFinishedSpans().find(({ name }) => name === 'healthy');
+  expect(span?.attributes).toEqual({
+    'flow.step': 'f > healthy',
     'flow.kind': 'step',
     'flow.cancelled': true,
   });
 });
 
 it('can name spans differently, and leave steps out without breaking the nesting', async () => {
-  const f = flow('f').also(
-    'outer',
-    flow('g').also(
-      'noise',
-      flow('h').also('inner', () => {}),
-    ),
-  );
+  const inner = () => {};
+  const noise = flow('noise', (_, { run }) => run(inner));
+  const outer = flow('outer', (_, { run }) => run(noise));
+  const f = flow('f', (_, { run }) => run(outer));
   const spanName = ({ name, path }: StepInfo) => `${path.length} ${name}`;
   await f(undefined, { hooks: { ...openTelemetry({ spanName }), when: ({ name }) => name !== 'noise' } });
   expect(traces()).toEqual({ count: 1, lines: ['1 f', '  2 outer', '    4 inner'] });
@@ -158,9 +157,9 @@ it('leaves sampling to OpenTelemetry, which can decide by step', async () => {
   trace.setGlobalTracerProvider(
     new TracerProvider({ sampler, spanProcessors: [new SimpleSpanProcessor({ exporter })] }),
   );
-  const f = flow('f')
-    .also('noise', () => {})
-    .also('charge', () => {});
+  const noise = () => {};
+  const charge = () => {};
+  const f = flow('f', (_, { run }) => Promise.all([run(noise), run(charge)]));
   await f(undefined, { hooks: openTelemetry() });
   trace.disable();
   trace.setGlobalTracerProvider(provider);
@@ -174,7 +173,7 @@ it('measures every step: how often it runs, fails or is cancelled, and how long 
   const check = (item: number) => {
     if (item === 3) throw new TypeError('no');
   };
-  const f = flow<number[]>('f').pipe(each(check));
+  const f = flow('f', (list: number[], { run }) => run(each(check), list));
   await f([1, 2], { hooks: openTelemetry() });
   await f([3], { hooks: openTelemetry() }).catch(() => {});
   await f([1], { hooks: openTelemetry(), signal: AbortSignal.abort() }).catch(() => {});

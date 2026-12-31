@@ -106,6 +106,12 @@ describe('flow', () => {
       flow('f', (id: string, { run }) => run(load, id));
       // @ts-expect-error the same for a flow as a step
       flow('f', (id: string, { run }) => run(typed, id));
+      const asksForRun = (_: void, { run }: FlowScope) => run(now);
+      // @ts-expect-error only a flow gets `run`
+      flow('f', (_, { run }) => run(asksForRun));
+      // These must compile: an input that a step can do without can be left out.
+      const list = (limit = 10) => limit;
+      flow('f', (_, { run }) => run(list));
       // This one must compile: a flow may have more context than its steps need.
       flow('f', (id: string, { run }: FlowScope<{ db: typeof db; more: string }>) => run(typed, id));
     };

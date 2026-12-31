@@ -27,6 +27,10 @@ export const toFlowError = (cause: unknown, path: readonly string[]) =>
 export const isFrom = (cause: unknown, path: readonly string[]): cause is FlowError =>
   cause instanceof FlowError && path.every((part, i) => cause.path[i] === part);
 
+/** The error to reject with. After a cancel, any error is only a result of it, unless a step recorded it. */
+export const whyItFailed = (cause: unknown, signal: AbortSignal, path: readonly string[]) =>
+  toFlowError(signal.aborted && !isFrom(cause, path) ? signal.reason : cause, path);
+
 /** Adds failed undos from elsewhere to an error, so that none of them goes unnoticed. */
 export function withUndoErrors(error: FlowError, others: readonly FlowError[]): FlowError {
   const undoErrors = new Set([...error.undoErrors, ...others]);
