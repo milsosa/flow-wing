@@ -15,6 +15,7 @@ export interface Logger {
  * @example const flow = createFlow({ hooks: logTo(console) })
  */
 export function logTo(logger: Logger): Hooks {
+  const logged = new WeakSet<object>();
   return {
     onEnd: ({ path, signal }, result) => {
       const line = (outcome: string) => `${outcome.padEnd(9)} ${path.join(' > ')} (${Math.round(result.ms)} ms)`;
@@ -23,10 +24,16 @@ export function logTo(logger: Logger): Hooks {
 
       const { error, handled } = result;
       if (handled) return logger.info(`${line('handled')}: ${reason(error)}`);
-      if (error.path.length > path.length) return logger.info(line('failed'));
-      logger.error(`${line('failed')}: ${reason(error)}`);
+      const inside = error.path.length > path.length;
+      if (inside && logged.has(whatFailed(error))) return logger.info(line('failed'));
+      logged.add(whatFailed(error));
+      // Not logged yet when it failed around a step, such as while it waited for a lock.
+      logger.error(`${line('failed')}: ${inside ? error.message : reason(error)}`);
     },
   };
 }
+
+/** What stays the same when the error is wrapped again. */
+const whatFailed = (error: FlowError) => (error.cause instanceof Error ? error.cause : error);
 
 const reason = ({ cause }: FlowError) => (cause instanceof Error ? cause.message : String(cause));

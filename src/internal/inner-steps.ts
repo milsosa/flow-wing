@@ -1,33 +1,23 @@
 import { undoErrorsOf, whyItFailed, withUndoErrors } from '../errors.ts';
 import type { FlowError } from '../errors.ts';
-import type { Scope, Step } from '../types/step.ts';
-import { callStep } from './run-step.ts';
-import type { StepCall } from './run-step.ts';
+import type { Scope } from '../types/step.ts';
 import { untilAborted } from './until-aborted.ts';
+import { work } from './work.ts';
 
-/** Calls a step inside a group. */
-export type Start<Context> = <In, Out>(
-  step: Step<In, Out, Context>,
-  input: In,
-  call: StepCall,
-) => Promise<Awaited<Out>>;
+/** Starts something inside a group, or inside a plugin. */
+export type Start = <Out>(call: (signal: AbortSignal) => Promise<Out>) => Promise<Out>;
 
-/** Runs the code of a group. The steps that it starts never outlive it: they are cancelled, and undo their work. */
+/** Runs the code of a group or a plugin. The steps that it starts never outlive it: they are cancelled, and undo their work. */
 export async function withInnerSteps<Out, Context>(
-  scope: Scope<Context>,
-  code: (start: Start<Context>) => Promise<Out>,
+  { signal, path, [work]: track }: Scope<Context>,
+  code: (start: Start) => Promise<Out>,
 ): Promise<Out> {
-  const { signal, path } = scope;
   const innerSteps = new InnerSteps(signal);
-  const start: Start<Context> = (step, input, call) =>
-    innerSteps.start((innerSignal) => callStep(step, input, { ...scope, signal: innerSignal }, call));
   try {
+    const running = code((call) => innerSteps.start(call));
+    track?.(running);
     // When the run is cancelled, the inner steps are too. Let them clean up: their errors say more precisely where.
-    const output = await untilAborted(
-      code(start),
-      signal,
-      async () => (await innerSteps.firstError()) ?? signal.reason,
-    );
+    const output = await untilAborted(running, signal, async () => (await innerSteps.firstError()) ?? signal.reason);
     signal.throwIfAborted();
     await innerSteps.endUnneeded();
     return output;
@@ -56,7 +46,7 @@ class InnerSteps {
       tooLate.catch(() => {}); // as for the others, the caller may not get to wait for it
       return tooLate;
     }
-    // Kept as the promise that the group gets, so that `end` also handles its failure when the group doesn't.
+    // Kept as the promise that the caller gets, so that `end` also handles its failure when the caller doesn't.
     const inner = call(this.stop.signal)
       .catch((error: unknown) => {
         this.undoErrors.push(...undoErrorsOf(error));
@@ -73,10 +63,10 @@ class InnerSteps {
     return settled.find((inner) => inner.status === 'rejected')?.reason;
   }
 
-  /** Ends the ones that the group didn't wait for. It fails if their work can't be undone. */
+  /** Ends the ones that nobody waited for. It fails if their work can't be undone. */
   async endUnneeded() {
     const before = this.undoErrors.length;
-    await this.end(new DOMException('the flow that started it has ended', 'AbortError'));
+    await this.end(new DOMException('what started it has ended', 'AbortError'));
     if (this.undoErrors.length > before) throw new Error('could not undo a step that was no longer needed');
   }
 

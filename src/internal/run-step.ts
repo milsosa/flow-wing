@@ -1,15 +1,17 @@
-import { whyItFailed } from '../errors.ts';
+import { toFlowError } from '../errors.ts';
 import type { StepInfo } from '../types/hooks.ts';
 import type { StepOptions } from '../types/options.ts';
 import type { Scope, Step } from '../types/step.ts';
-import { bodyOf, isGroup, optionsOf } from './group.ts';
+import { bodyOf, isGroup, madeWithOf } from './group.ts';
 import { tellHooks } from './hooks.ts';
 import { callThroughLayer, isLayered } from './layer.ts';
 import { defaults, merged } from './options.ts';
+import { fits, insidePlugins, plugins } from './plugins.ts';
 import { runTries } from './run-tries.ts';
-import { handOver, rollBack, undoList } from './undo.ts';
-import type { UndoList } from './undo.ts';
+import { withTimeLimit } from './timers.ts';
+import { withUndos } from './undo.ts';
 import { untilAborted } from './until-aborted.ts';
+import { work } from './work.ts';
 
 /** How a step is called, next to its input. */
 export interface StepCall {
@@ -29,35 +31,40 @@ export async function callStep<In, Out, Context>(
   call: StepCall,
 ): Promise<Awaited<Out>> {
   if (isLayered(step)) return callThroughLayer(step, input, parent, call);
-  const { label, kind = 'step', handled = false, options } = call;
-
+  const { label, kind = 'step', handled = false } = call;
   const path = [...parent.path, label];
+  const own = madeWithOf(step);
+  if (own.plugins && !fits(own.plugins, parent[plugins])) {
+    throw toFlowError(new TypeError('this flow was made with other plugins than the flow around it'), path);
+  }
   const info: StepInfo = { name: label, path, kind, input, signal: parent.signal };
-  const scope = { ...parent, path };
-  return tellHooks(info, parent.hooks, handled, () =>
-    runTries(merged(isGroup(step) ? optionsOf(step) : (scope[defaults] ?? {}), options), scope, (signal) =>
-      execute(step, input, { ...scope, signal }),
+  const options = merged(isGroup(step) ? own.options : parent[defaults], call.options);
+
+  // The whole order, from the outside in: plugins, hooks, tries, plugins for each try, the time limit, and the step.
+  return insidePlugins({ part: 'run', info, options }, { ...parent, path }, (scope) =>
+    tellHooks({ ...info, signal: scope.signal }, scope.hooks, handled, () =>
+      runTries(options.retry, scope, () =>
+        insidePlugins({ part: 'attempt', info, options }, scope, (once) =>
+          withTimeLimit(options.timeout, once.signal, (signal) => execute(step, input, { ...once, signal })),
+        ),
+      ),
     ),
   );
 }
 
-/** Runs a step until it ends or is cancelled. If it fails, this also undoes what had finished inside it. */
-async function execute<In, Out, Context>(
+/** Runs a step until it ends or is cancelled. */
+const execute = <In, Out, Context>(
   step: Step<In, Out, Context>,
   input: In,
   scope: Scope<Context>,
-): Promise<Awaited<Out>> {
-  const { signal, path } = scope;
-  const undos: UndoList = [];
-  try {
+): Promise<Awaited<Out>> =>
+  withUndos(scope, async (inner): Promise<Awaited<Out>> => {
+    const { signal, [work]: track } = scope;
     signal.throwIfAborted();
     // Async, so that it never throws, and a query builder that is only like a promise becomes a real one.
-    const call = async () => bodyOf(step)(input, { ...scope, [undoList]: undos });
-    const output = await (isGroup(step) ? call() : untilAborted(call(), signal));
+    const running = (async () => bodyOf(step)(input, inner))();
+    track?.(running);
+    const output = await (isGroup(step) ? running : untilAborted(running, signal));
     signal.throwIfAborted();
-    handOver(undos, scope[undoList]);
     return output;
-  } catch (cause) {
-    throw await rollBack(undos, whyItFailed(cause, signal, path), path);
-  }
-}
+  });

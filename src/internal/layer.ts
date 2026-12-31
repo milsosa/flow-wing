@@ -1,4 +1,5 @@
 import type { Scope, Step } from '../types/step.ts';
+import { madeWith, madeWithOf } from './group.ts';
 import type { StepCall } from './run-step.ts';
 
 const callLayer = Symbol('callLayer');
@@ -13,12 +14,14 @@ export const isLayered = <In, Out, Context>(step: Step<In, Out, Context>): step 
   callLayer in step;
 
 /** Puts a layer around a step. It has to call that step with the same `call`, so that it keeps its name and options. */
-export function layered<In, Out, Context>(
-  name: string,
+export function layered<In, Out, Context, Inner = Out>(
+  around: Step<In, Inner, Context>,
   layer: CallLayer<In, Out, Context>,
 ): Step<In, Promise<Awaited<Out>>, Context> {
+  const { name } = around;
   const step: Step<In, Promise<Awaited<Out>>, Context> = (input, scope) => layer(input, scope, { label: name });
-  return Object.assign(Object.defineProperty(step, 'name', { value: name }), { [callLayer]: layer });
+  Object.defineProperty(step, 'name', { value: name });
+  return Object.assign(step, { [callLayer]: layer, [madeWith]: madeWithOf(around) });
 }
 
 export const callThroughLayer = <In, Out, Context>(

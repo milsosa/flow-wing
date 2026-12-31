@@ -1,5 +1,6 @@
-import { toFlowError, withUndoErrors } from '../errors.ts';
+import { toFlowError, whyItFailed, withUndoErrors } from '../errors.ts';
 import type { FlowError } from '../errors.ts';
+import type { Scope } from '../types/step.ts';
 
 /** Where a scope keeps how to undo the steps that ran. */
 export const undoList = Symbol('undoList');
@@ -17,4 +18,20 @@ export async function rollBack(undos: UndoList, cause: unknown, path: readonly s
     await undo().catch((undoCause: unknown) => undoErrors.push(toFlowError(undoCause, path)));
   }
   return withUndoErrors(toFlowError(cause, path), undoErrors);
+}
+
+/** Runs something that collects undos in its scope. If it fails, they run, and otherwise they are left to the step around it. */
+export async function withUndos<Out, Context>(
+  scope: Scope<Context>,
+  code: (scope: Scope<Context>) => Promise<Out>,
+): Promise<Out> {
+  const { signal, path } = scope;
+  const undos: UndoList = [];
+  try {
+    const output = await code({ ...scope, [undoList]: undos });
+    handOver(undos, scope[undoList]);
+    return output;
+  } catch (cause) {
+    throw await rollBack(undos, whyItFailed(cause, signal, path), path);
+  }
 }

@@ -1,6 +1,6 @@
-import { withScope } from '../internal/group.ts';
+import { madeWithOf, withScope } from '../internal/group.ts';
 import { layered } from '../internal/layer.ts';
-import { checkOptions } from '../internal/options.ts';
+import { checkOptions, merged } from '../internal/options.ts';
 import { callStep } from '../internal/run-step.ts';
 import { handOver, rollBack, undoList } from '../internal/undo.ts';
 import type { StepOptions } from '../types/options.ts';
@@ -21,14 +21,23 @@ export function withUndo<In, Out, Context, UndoContext = Context>(
   options?: StepOptions,
 ): Step<In, Promise<Awaited<Out>>, Context & UndoContext> {
   checkOptions(options);
-  return layered<In, Out, Context & UndoContext>(step.name, async (input, scope, call): Promise<Awaited<Out>> => {
+  return layered<In, Out, Context & UndoContext>(step, async (input, scope, call): Promise<Awaited<Out>> => {
     const undoWith = (output?: Awaited<Out>) => () =>
       callStep(
         withScope(undo, (undoScope: Scope<UndoContext>) => ({ ...undoScope, output })),
         input,
         // Undoing has to work after the run was cancelled, so it gets a signal of its own.
         { ...scope, signal: new AbortController().signal, [undoList]: [] },
-        { label: `undo ${call.label}`, kind: 'undo', options },
+        {
+          label: `undo ${call.label}`,
+          kind: 'undo',
+          // It takes the same lock as its step, but has a timeout and tries of its own.
+          options: {
+            ...merged(madeWithOf(step).options, call.options),
+            timeout: options?.timeout,
+            retry: options?.retry,
+          },
+        },
       );
     let output: Awaited<Out>;
     try {
