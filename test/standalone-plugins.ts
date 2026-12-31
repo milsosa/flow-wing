@@ -4,8 +4,8 @@
 interface Step<Out> {
   readonly signal: AbortSignal;
   readonly execute: () => Promise<Out>;
-  readonly ended: () => Promise<void>;
-  readonly resolve: (output: unknown) => Out;
+  readonly waitUntilEnded: () => Promise<void>;
+  readonly resolveWith: (output: unknown) => Out;
 }
 
 /** Locks in this process: steps with the same name run one at a time. */
@@ -21,7 +21,7 @@ export function locks() {
         await previous;
         return await step.execute();
       } finally {
-        void Promise.all([previous, step.ended()]).then(() => release());
+        void Promise.all([previous, step.waitUntilEnded()]).then(() => release());
       }
     },
   };
@@ -33,7 +33,7 @@ export function cache() {
     priority: 300,
     skipUndo: true,
     async run<Out>(key: string, step: Step<Out>) {
-      if (saved.has(key)) return step.resolve(saved.get(key));
+      if (saved.has(key)) return step.resolveWith(saved.get(key));
       const output = await step.execute();
       saved.set(key, output);
       return output;

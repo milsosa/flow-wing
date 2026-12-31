@@ -17,14 +17,14 @@ export function makeWorkTracker(reportToOuter: ReportWork | undefined, longestWa
     addUntilSettled(executions, promise);
     return promise;
   };
-  const ended = async () => {
+  const waitUntilEnded = async () => {
     await waitForAll(executions);
     // A function that never ends would keep a lock forever, and with it the undo that needs the same lock.
     const controller = new AbortController();
     await Promise.race([waitForAll(runningFunctions), sleep(longestWait, controller.signal)]);
     controller.abort();
   };
-  return { reportWork, trackExecution, ended };
+  return { reportWork, trackExecution, waitUntilEnded };
 }
 
 function addUntilSettled(unsettled: Set<Promise<unknown>>, promise: Promise<unknown>) {
