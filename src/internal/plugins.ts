@@ -2,6 +2,7 @@ import type { StepInfo } from '../types/hooks.ts';
 import type { StepOptions } from '../types/options.ts';
 import type { Plugin, Plugins, PluginStep } from '../types/plugin.ts';
 import type { Scope } from '../types/step.ts';
+import { fromElsewhere } from './saving.ts';
 import { withInnerSteps } from './inner-steps.ts';
 import { withUndos } from './undo.ts';
 import { trackWork, work } from './work.ts';
@@ -81,8 +82,7 @@ const insideOne = <Out, Context>(
             start((own) => execute({ ...scope, signal: stop ? AbortSignal.any([own, stop]) : own, [work]: track })),
           ),
         ended,
-        // The one place where a value comes from outside the types.
-        resolve: (output) => output as Out,
+        resolve: fromElsewhere,
       };
       return plugin[part]!(typeof value === 'function' ? value(info.input) : value, step);
     }),

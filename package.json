@@ -77,6 +77,10 @@
     "./otel": {
       "types": "./dist/otel.d.ts",
       "default": "./dist/otel.js"
+    },
+    "./cloudflare": {
+      "types": "./dist/cloudflare.d.ts",
+      "default": "./dist/cloudflare.js"
     }
   },
   "sideEffects": false
