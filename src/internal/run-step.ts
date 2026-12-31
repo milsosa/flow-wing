@@ -5,6 +5,7 @@ import type { Scope, Step } from '../types/step.ts';
 import { bodyOf, isGroup, optionsOf } from './group.ts';
 import { tellHooks } from './hooks.ts';
 import { callThroughLayer, isLayered } from './layer.ts';
+import { defaults, merged } from './options.ts';
 import { runTries } from './run-tries.ts';
 import { handOver, rollBack, undoList } from './undo.ts';
 import type { UndoList } from './undo.ts';
@@ -34,7 +35,9 @@ export async function callStep<In, Out, Context>(
   const info: StepInfo = { name: label, path, kind, input, signal: parent.signal };
   const scope = { ...parent, path };
   return tellHooks(info, parent.hooks, handled, () =>
-    runTries({ ...optionsOf(step), ...options }, scope, (signal) => execute(step, input, { ...scope, signal })),
+    runTries(merged(isGroup(step) ? optionsOf(step) : (scope[defaults] ?? {}), options), scope, (signal) =>
+      execute(step, input, { ...scope, signal }),
+    ),
   );
 }
 

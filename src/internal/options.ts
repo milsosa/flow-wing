@@ -3,9 +3,18 @@ import type { FlowError } from '../errors.ts';
 import type { RetryFunction, RetryOptions, StepOptions } from '../types/options.ts';
 import { assertPositiveInteger, assertTimerCanWait } from './assert.ts';
 
+/** Where a scope keeps the options that count for the steps inside a flow. */
+export const defaults = Symbol('defaults');
+
+/** What a step was given replaces the rest, and `false` turns it off. */
+export const merged = (base: StepOptions, given: StepOptions = {}): StepOptions => ({
+  timeout: given.timeout ?? base.timeout ?? false,
+  retry: given.retry ?? base.retry ?? false,
+});
+
 /** Checked when options are given, so that a mistake shows up before the step runs. */
 export function checkOptions({ timeout, retry }: StepOptions = {}): void {
-  if (timeout !== undefined) {
+  if (timeout !== undefined && timeout !== false) {
     assertPositiveInteger('timeout', timeout);
     assertTimerCanWait('timeout', timeout);
   }
