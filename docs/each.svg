@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-20 -16 680 312" width="680" height="312" role="img" aria-label="Five photos, two at a time" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14">
+<style>@keyframes f0s0{0%,0.01%{transform:scaleX(0)}27.91%,100%{transform:scaleX(1)}}.f0s0{animation:f0s0 5.12s linear infinite;transform-origin:145px 0}@keyframes f0s1{0%,27.91%{opacity:0}29.41%,100%{opacity:1}}.f0s1{animation:f0s1 5.12s linear infinite;transform-origin:0 0}@keyframes f0s2{0%,0.01%{transform:scaleX(0)}13.95%,100%{transform:scaleX(1)}}.f0s2{animation:f0s2 5.12s linear infinite;transform-origin:145px 0}@keyframes f0s3{0%,13.95%{opacity:0}15.45%,100%{opacity:1}}.f0s3{animation:f0s3 5.12s linear infinite;transform-origin:0 0}@keyframes f0s4{0%,13.95%{transform:scaleX(0)}37.21%,100%{transform:scaleX(1)}}.f0s4{animation:f0s4 5.12s linear infinite;transform-origin:269.09px 0}@keyframes f0s5{0%,37.21%{opacity:0}38.71%,100%{opacity:1}}.f0s5{animation:f0s5 5.12s linear infinite;transform-origin:0 0}@keyframes f0s6{0%,27.91%{transform:scaleX(0)}46.51%,100%{transform:scaleX(1)}}.f0s6{animation:f0s6 5.12s linear infinite;transform-origin:393.18px 0}@keyframes f0s7{0%,46.51%{opacity:0}48.01%,100%{opacity:1}}.f0s7{animation:f0s7 5.12s linear infinite;transform-origin:0 0}@keyframes f0s8{0%,37.21%{transform:scaleX(0)}51.16%,100%{transform:scaleX(1)}}.f0s8{animation:f0s8 5.12s linear infinite;transform-origin:475.91px 0}@keyframes f0s9{0%,51.16%{opacity:0}52.66%,100%{opacity:1}}.f0s9{animation:f0s9 5.12s linear infinite;transform-origin:0 0}@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style>
+<rect x="-20" y="-16" width="680" height="312" rx="12" fill="#fff"/>
+<g transform="translate(0 0)">
+<text x="0" y="15" fill="#111827" font-weight="600">Five photos, two at a time</text>
+<text x="0" y="44" fill="#6b7280" font-size="12">steps of <tspan font-weight="600">resizePhotos</tspan></text>
+<text x="632" y="44" fill="#6b7280" font-size="12" text-anchor="end">time</text>
+<path d="M145 52H632m-5 -4l5 4l-5 4" stroke="#6b7280" fill="none"/>
+<path d="M145 48V52" stroke="#6b7280" fill="none"/>
+<text x="145" y="44" fill="#6b7280" font-size="12" text-anchor="middle">0</text>
+<path d="M227.73 48V52" stroke="#6b7280" fill="none"/>
+<text x="227.73" y="44" fill="#6b7280" font-size="12" text-anchor="middle">0.2 s</text>
+<path d="M310.45 48V52" stroke="#6b7280" fill="none"/>
+<text x="310.45" y="44" fill="#6b7280" font-size="12" text-anchor="middle">0.4 s</text>
+<path d="M393.18 48V52" stroke="#6b7280" fill="none"/>
+<text x="393.18" y="44" fill="#6b7280" font-size="12" text-anchor="middle">0.6 s</text>
+<path d="M475.91 48V52" stroke="#6b7280" fill="none"/>
+<text x="475.91" y="44" fill="#6b7280" font-size="12" text-anchor="middle">0.8 s</text>
+<path d="M558.64 48V52" stroke="#6b7280" fill="none"/>
+<path d="M145 82H600" stroke="#e5e7eb" fill="none"/>
+<text x="0" y="87" fill="#374151">photo 1</text>
+<path d="M145 126H600" stroke="#e5e7eb" fill="none"/>
+<text x="0" y="131" fill="#374151">photo 2</text>
+<path d="M145 170H600" stroke="#e5e7eb" fill="none"/>
+<text x="0" y="175" fill="#374151">photo 3</text>
+<path d="M145 214H600" stroke="#e5e7eb" fill="none"/>
+<text x="0" y="219" fill="#374151">photo 4</text>
+<path d="M145 258H600" stroke="#e5e7eb" fill="none"/>
+<text x="0" y="263" fill="#374151">photo 5</text>
+<g class="f0s0"><rect x="145" y="81" width="248.18" height="2" fill="#1d4ed8"/></g>
+<g class="f0s1"><circle cx="393.18" cy="82" r="5" fill="#1d4ed8" stroke="#1d4ed8" stroke-width="2"/></g>
+<g class="f0s2"><rect x="145" y="125" width="124.09" height="2" fill="#1d4ed8"/></g>
+<g class="f0s3"><circle cx="269.09" cy="126" r="5" fill="#1d4ed8" stroke="#1d4ed8" stroke-width="2"/></g>
+<g class="f0s4"><rect x="269.09" y="169" width="206.82" height="2" fill="#1d4ed8"/></g>
+<g class="f0s5"><circle cx="475.91" cy="170" r="5" fill="#1d4ed8" stroke="#1d4ed8" stroke-width="2"/></g>
+<g class="f0s6"><rect x="393.18" y="213" width="165.46" height="2" fill="#1d4ed8"/></g>
+<g class="f0s7"><circle cx="558.64" cy="214" r="5" fill="#1d4ed8" stroke="#1d4ed8" stroke-width="2"/></g>
+<g class="f0s8"><rect x="475.91" y="257" width="124.09" height="2" fill="#1d4ed8"/></g>
+<g class="f0s9"><circle cx="600" cy="258" r="5" fill="#1d4ed8" stroke="#1d4ed8" stroke-width="2"/></g>
+</g>
+</svg>

@@ -1,7 +1,7 @@
 {
   "name": "flow-wing",
   "version": "2.0.0",
-  "description": "Composable async flows that are resilient, undoable, cancellable and traceable",
+  "description": "Composable async flows for TypeScript. Retry, time out, cancel and trace any step. No dependencies.",
   "keywords": [
     "async",
     "compose",
@@ -9,10 +9,10 @@
     "context",
     "flow",
     "parallel",
-    "pipe",
-    "pipeline",
-    "typescript",
-    "waterfall"
+    "resilience",
+    "retry",
+    "timeout",
+    "typescript"
   ],
   "homepage": "https://github.com/milsosa/flow-wing#readme",
   "bugs": {
@@ -34,6 +34,7 @@
     "build": "rm -rf dist && tsc -p tsconfig.build.json",
     "test": "vitest run",
     "test:watch": "vitest",
+    "pictures": "vitest run test/pictures.test.ts --update",
     "test:package": "scripts/check-package.sh",
     "test:mutations": "stryker run",
     "bench": "node benchmarks/run.ts",

@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-20 -16 680 248" width="680" height="248" role="img" aria-label="Saving the record fails, so the preview is deleted, and then the photo" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14">
+<style>@keyframes f0s0{0%,0.01%{transform:scaleX(0)}15.38%,100%{transform:scaleX(1)}}.f0s0{animation:f0s0 7.74s linear infinite;transform-origin:145px 0}@keyframes f0s1{0%,15.38%{opacity:0}16.88%,100%{opacity:1}}.f0s1{animation:f0s1 7.74s linear infinite;transform-origin:0 0}@keyframes f0s2{0%,15.38%{transform:scaleX(0)}27.69%,100%{transform:scaleX(1)}}.f0s2{animation:f0s2 7.74s linear infinite;transform-origin:248.41px 0}@keyframes f0s3{0%,27.69%{opacity:0}29.19%,100%{opacity:1}}.f0s3{animation:f0s3 7.74s linear infinite;transform-origin:0 0}@keyframes f0s4{0%,27.69%{transform:scaleX(0)}43.08%,100%{transform:scaleX(1)}}.f0s4{animation:f0s4 7.74s linear infinite;transform-origin:331.14px 0}@keyframes f0s5{0%,43.08%{opacity:0}44.58%,100%{opacity:1}}.f0s5{animation:f0s5 7.74s linear infinite;transform-origin:0 0}@keyframes f0s6{0%,43.08%{transform:scaleX(0)}55.38%,100%{transform:scaleX(1)}}.f0s6{animation:f0s6 7.74s linear infinite;transform-origin:434.55px 0}@keyframes f0s7{0%,55.38%{opacity:0}56.88%,100%{opacity:1}}.f0s7{animation:f0s7 7.74s linear infinite;transform-origin:0 0}@keyframes f0s8{0%,55.38%{transform:scaleX(0)}67.69%,100%{transform:scaleX(1)}}.f0s8{animation:f0s8 7.74s linear infinite;transform-origin:517.27px 0}@keyframes f0s9{0%,67.69%{opacity:0}69.19%,100%{opacity:1}}.f0s9{animation:f0s9 7.74s linear infinite;transform-origin:0 0}@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style>
+<rect x="-20" y="-16" width="680" height="248" rx="12" fill="#fff"/>
+<g transform="translate(0 0)">
+<text x="0" y="15" fill="#111827" font-weight="600">Saving fails, so the uploads are undone</text>
+<text x="0" y="44" fill="#6b7280" font-size="12">steps of <tspan font-weight="600">publishPhoto</tspan></text>
+<text x="632" y="44" fill="#6b7280" font-size="12" text-anchor="end">time</text>
+<path d="M145 52H632m-5 -4l5 4l-5 4" stroke="#6b7280" fill="none"/>
+<path d="M145 48V52" stroke="#6b7280" fill="none"/>
+<text x="145" y="44" fill="#6b7280" font-size="12" text-anchor="middle">0</text>
+<path d="M248.41 48V52" stroke="#6b7280" fill="none"/>
+<text x="248.41" y="44" fill="#6b7280" font-size="12" text-anchor="middle">0.5 s</text>
+<path d="M351.82 48V52" stroke="#6b7280" fill="none"/>
+<text x="351.82" y="44" fill="#6b7280" font-size="12" text-anchor="middle">1 s</text>
+<path d="M455.23 48V52" stroke="#6b7280" fill="none"/>
+<text x="455.23" y="44" fill="#6b7280" font-size="12" text-anchor="middle">1.5 s</text>
+<path d="M558.64 48V52" stroke="#6b7280" fill="none"/>
+<path d="M145 82H600" stroke="#e5e7eb" fill="none"/>
+<text x="0" y="87" fill="#374151">upload photo</text>
+<path d="M145 126H600" stroke="#e5e7eb" fill="none"/>
+<text x="0" y="131" fill="#374151">upload preview</text>
+<path d="M145 170H600" stroke="#e5e7eb" fill="none"/>
+<text x="0" y="175" fill="#374151">save record</text>
+<g class="f0s0"><rect x="145" y="81" width="103.41" height="2" fill="#1d4ed8"/></g>
+<g class="f0s1"><circle cx="248.41" cy="82" r="5" fill="#1d4ed8" stroke="#1d4ed8" stroke-width="2"/></g>
+<g class="f0s2"><rect x="248.41" y="125" width="82.73" height="2" fill="#1d4ed8"/></g>
+<g class="f0s3"><circle cx="331.14" cy="126" r="5" fill="#1d4ed8" stroke="#1d4ed8" stroke-width="2"/></g>
+<g class="f0s4"><rect x="331.14" y="169" width="103.41" height="2" fill="#1d4ed8"/></g>
+<g class="f0s5"><path d="M429.55 165l10 10m0 -10l-10 10" stroke="#dc2626" fill="none" stroke-width="2"/><text x="434.55" y="188" fill="#dc2626" font-size="11" text-anchor="middle">database is down</text></g>
+<g class="f0s6"><rect x="434.55" y="125" width="82.72" height="2" fill="#d97706"/></g>
+<g class="f0s7"><circle cx="517.27" cy="126" r="5" fill="#d97706" stroke="#d97706" stroke-width="2"/></g>
+<g class="f0s8"><rect x="517.27" y="81" width="82.73" height="2" fill="#d97706"/></g>
+<g class="f0s9"><circle cx="600" cy="82" r="5" fill="#d97706" stroke="#d97706" stroke-width="2"/></g>
+<circle cx="145" cy="206" r="5" fill="#1d4ed8" stroke="#1d4ed8" stroke-width="2"/>
+<text x="159" y="210" fill="#6b7280" font-size="12">done</text>
+<path d="M200.8 201l10 10m0 -10l-10 10" stroke="#dc2626" fill="none" stroke-width="2"/>
+<text x="219.8" y="210" fill="#6b7280" font-size="12">failed</text>
+<circle cx="279" cy="206" r="5" fill="#d97706" stroke="#d97706" stroke-width="2"/>
+<text x="293" y="210" fill="#6b7280" font-size="12">undone</text>
+</g>
+</svg>

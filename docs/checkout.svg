@@ -3,7 +3,7 @@
 <path d="M320 24V86m-4 -5l4 5l4 -5" stroke="#9ca3af" stroke-width="1.5" fill="none" />
 <rect x="1" y="44" width="638" height="312" rx="10" fill="none" stroke="#1d4ed8" stroke-width="1.5"/>
 <text x="16" y="66" fill="#1d4ed8" font-size="14" text-anchor="start" font-weight="600">asResult</text>
-<text x="76" y="66" fill="#6b7280" font-size="12" text-anchor="start">a failure in here becomes a value</text>
+<text x="84" y="66" fill="#6b7280" font-size="12" text-anchor="start">a failure in here becomes a value</text>
 <path d="M220 106V88H420V106" stroke="#9ca3af" stroke-width="1.5" fill="none" />
 <text x="220" y="122" fill="#374151" font-size="14" text-anchor="middle">checkStock</text>
 <text x="220" y="138" fill="#6b7280" font-size="11" text-anchor="middle">every item</text>
