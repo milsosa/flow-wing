@@ -33,6 +33,13 @@ const invoice = flow('invoice', async (id: string, { run }) => {
 });
 ```
 
+A limit has two parts:
+
+- **`limits()` is the plugin.** You add it once to `createFlow`, and every flow made with that `flow` can use it. It gives
+  steps the `limit` option, and makes each try wait for its turn.
+- **`customerServiceLimit` is one limit.** It decides whose turn it is. Steps that use the same one share its 10 calls per second,
+  and another service gets a limit of its own.
+
 `limits`, `callsPerSecond` and `caching` are not part of flow-wing. They are [written below](#writing-one).
 
 A step gives a value, or a function of its input. The options go on `run` and `flow`, beside `timeout` and `retry`. An option
@@ -54,7 +61,7 @@ const plugins = { limit: limits() };
 const flow = createFlow({ plugins });
 
 const importCustomer = flow('importCustomer', async (id: string, { run }: FlowScope<{ db: Db }, typeof plugins>) => {
-  const customer = await run(fetchCustomer, id, { limit: customerServiceLimit });
+  const customer = await run(fetchCustomer, id, { limit: customerServiceLimit }); // the limit from above
   await run(saveCustomer, customer); // uses the database from the context
 });
 ```
@@ -73,6 +80,7 @@ export interface Limit {
   take(): Promise<void>; // resolves when it is your turn
 }
 
+// Makes one limit, which knows when the next turn is
 export const callsPerSecond = (calls: number): Limit => {
   let nextTurn = 0;
   return {
@@ -84,6 +92,7 @@ export const callsPerSecond = (calls: number): Limit => {
   };
 };
 
+// The plugin. It only waits for the limit that a step gives
 export const limits = (): Plugin<Limit> => ({
   priority: 100,
   async attempt(limit, step) {
