@@ -1,6 +1,5 @@
 import { context, metrics, SpanStatusCode, trace } from '@opentelemetry/api';
 import type { Attributes, Span } from '@opentelemetry/api';
-import { handledError } from './internal/handled.ts';
 import type { FlowError } from './errors.ts';
 import type { Hooks, StepInfo, StepResult } from './types/hooks.ts';
 
@@ -18,7 +17,7 @@ export interface TelemetryOptions {
  *   child of its span.
  * - Metrics: `flow.step.duration`, a histogram in seconds. It also counts the calls, and the failures by `error.type`.
  *
- * A failure that `settle` turned into a value counts as one too, with `flow.handled` set to `true`.
+ * A failure that `asResult` turned into a value counts as one too, with `flow.handled` set to `true`.
  * A cancelled step doesn't count as a failure. It has `flow.cancelled` set to `true`.
  * Sampling is up to your OpenTelemetry setup. Inputs and outputs are not recorded, because they may be private.
  * @example await placeOrder(order, { hooks: openTelemetry() })
@@ -54,11 +53,10 @@ export function openTelemetry({ spanName = ({ name }) => name }: TelemetryOption
 /** A cancelled step has no failure. */
 function describeEnd(step: StepInfo, result: StepResult): { attributes: Attributes; failure?: FlowError } {
   const attributes = describe(step);
-  if (!result.ok && step.signal.aborted) return { attributes: { ...attributes, 'flow.cancelled': true } };
-  const failure = result.ok ? handledError(result.value, step.path) : result.error;
-  if (!failure) return { attributes };
-  if (result.ok) attributes['flow.handled'] = true;
-  return { attributes: { ...attributes, 'error.type': nameOf(failure.cause) }, failure };
+  if (result.ok) return { attributes };
+  if (step.signal.aborted) return { attributes: { ...attributes, 'flow.cancelled': true } };
+  if (result.handled) attributes['flow.handled'] = true;
+  return { attributes: { ...attributes, 'error.type': nameOf(result.error.cause) }, failure: result.error };
 }
 
 /** Items of `each` share one name, `each > []`, or every index would become a metric of its own. */

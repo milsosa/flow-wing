@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { describe, expect, it, vi } from 'vitest';
-import { all, flow, retry } from '../src/index.ts';
+import { all, asResult, flow, retry, withUndo } from '../src/index.ts';
 import type { Hooks, StepInfo } from '../src/index.ts';
 import { boom, failure, sleep } from './helpers.ts';
 
@@ -43,14 +43,32 @@ describe('hooks', () => {
       ],
       [
         { name: 'fail', path: ['f', 'fail'], kind: 'step', input: 4, signal },
-        { ok: false, error, ms: expect.any(Number) },
+        { ok: false, error, handled: false, ms: expect.any(Number) },
       ],
       [
         { name: 'f', path: ['f'], kind: 'step', input: 2, signal },
-        { ok: false, error, ms: expect.any(Number) },
+        { ok: false, error, handled: false, ms: expect.any(Number) },
       ],
     ]);
     expect(onEnd.mock.calls[2]?.[0]).toBe(onStart.mock.calls[0]?.[0]);
+  });
+
+  it('are told whether a failure was handled, but a cancelled step is not', async () => {
+    const seen: unknown[] = [];
+    const hooks: Hooks = { onEnd: ({ name }, result) => seen.push([name, result.ok || result.handled]) };
+    await flow('f').also(asResult(boom))(undefined, { hooks });
+    expect(seen).toEqual([
+      ['boom', true],
+      ['f', true],
+    ]);
+
+    seen.length = 0;
+    const hang = () => sleep(10_000);
+    await failure(flow('f').also('hang', asResult(hang))(undefined, { hooks, signal: AbortSignal.timeout(5) }));
+    expect(seen).toEqual([
+      ['hang', false],
+      ['f', false],
+    ]);
   });
 
   it('can be several, for example one for logs and one for metrics', async () => {
@@ -89,7 +107,13 @@ describe('hooks', () => {
     const storage = new AsyncLocalStorage<string>();
     const hooks: Hooks = { runInside: ({ name }, call) => storage.run(name, call) };
     const seen: (string | undefined)[] = [];
-    const hold = flow('hold').also('a', () => {}, { undo: () => seen.push(storage.getStore()) });
+    const hold = flow('hold').also(
+      'a',
+      withUndo(
+        () => {},
+        () => seen.push(storage.getStore()),
+      ),
+    );
     const watch: Hooks = { onStart: ({ kind }) => kind === 'undo' && seen.push(storage.getStore()) };
     await failure(
       flow('f').pipe(all({ hold, fails: () => sleep(5).then(boom) }))(undefined, { hooks: [hooks, watch] }),
