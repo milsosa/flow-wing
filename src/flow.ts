@@ -1,6 +1,7 @@
 import { selfStopping } from './internal/self-stopping.ts';
 import { callStep, createScope } from './internal/run-step.ts';
 import { callWithUndo } from './internal/call-with-undo.ts';
+import { Slot } from './internal/slot.ts';
 import { handOver, rollBack, undoList } from './internal/undo.ts';
 import type { UndoList } from './internal/undo.ts';
 import type { Flow, StepOptions } from './types/flow.ts';
@@ -17,20 +18,30 @@ import type { Scope, Step } from './types/step.ts';
  * const user = await signup('ana@example.com', { context: { db } });
  */
 export function flow<In = void, Context = unknown>(name = 'flow'): Flow<In, In, Context> {
-  return build<In, In, Context>(name, 0, async (input) => ({ value: input }));
+  const input = new Slot<In>();
+  return build(name, input, undefined, input);
 }
 
-/**
- * Runs the steps of a flow. The output is in an object, because a promise can't hold a value that is like a promise itself,
- * such as a query builder: it would run the query.
- */
-type RunSteps<In, Out, Context> = (input: In, scope: Scope<Context>) => Promise<{ readonly value: Out }>;
+/** One `.pipe()` or `.also()`. Flows that start with the same steps share them, so adding a step copies nothing. */
+interface AddedStep<Context> {
+  readonly before: AddedStep<Context> | undefined;
+  readonly position: number;
+  /** Takes its input from the slot of the step before it, and puts its output in its own. */
+  readonly run: (scope: Scope<Context>) => Promise<void>;
+}
 
-/** Makes a flow. Adding a step to it makes a new one, that runs these steps and then the new step. */
+function inOrder<Context>(newest: AddedStep<Context> | undefined): AddedStep<Context>[] {
+  const steps: AddedStep<Context>[] = [];
+  for (let step = newest; step; step = step.before) steps.push(step);
+  return steps.reverse();
+}
+
+/** Makes a flow. Adding a step to it makes a new one, with these steps and then the new step. */
 function build<In, Out, Context>(
   name: string,
-  length: number,
-  runSteps: RunSteps<In, Out, Context>,
+  first: Slot<In>,
+  newest: AddedStep<Context> | undefined,
+  last: Slot<Out>,
 ): Flow<In, Out, Context> {
   const run = selfStopping(name, async (input: In, options: Partial<Scope<Context>> = {}): Promise<Awaited<Out>> => {
     const { signal = new AbortController().signal, path, hooks, engine } = options;
@@ -42,7 +53,9 @@ function build<In, Out, Context>(
       // Started by a caller, not by another flow: run as a step, so that the hooks see the whole flow.
       if (!path) return await callStep(run, input, scope);
 
-      const output = await (await runSteps(input, scope)).value;
+      first.put(scope, input);
+      for (const step of inOrder(newest)) await step.run(scope);
+      const output = await last.take(scope);
       handOver(undos, options[undoList]);
       return output;
     } catch (error) {
@@ -55,12 +68,14 @@ function build<In, Out, Context>(
     args: AddArgs<Out, StepOut, Context>,
     choose: (output: Awaited<StepOut>, input: Out) => Next,
   ): Flow<In, Next, Context> => {
-    const { label, step, undo } = readArgs(args, length + 1);
-    return build(name, length + 1, async (input, scope) => {
-      await undefined; // Each step waits for the ones before it. This keeps thousands of them from filling the stack.
-      const { value } = await runSteps(input, scope);
-      return { value: choose(await callWithUndo(step, value, scope, label, undo), value) };
-    });
+    const position = (newest?.position ?? 0) + 1;
+    const { label, step, undo } = readArgs(args, position);
+    const next = new Slot<Next>();
+    const runStep = async (scope: Scope<Context>) => {
+      const input = last.take(scope);
+      next.put(scope, choose(await callWithUndo(step, input, scope, label, undo), input));
+    };
+    return build(name, first, { before: newest, position, run: runStep }, next);
   };
 
   return Object.assign(run, {
