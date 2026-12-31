@@ -1,9 +1,9 @@
-import { madeWithOf, withScope } from '../internal/group.ts';
-import { layered } from '../internal/layer.ts';
-import { checkOptions, merged } from '../internal/options.ts';
+import { ownSettingsOf, withScope } from '../internal/group.ts';
+import { wrapStep } from '../internal/wrap-step.ts';
+import { checkOptions, mergeOptions } from '../internal/options.ts';
 import { callStep } from '../internal/run-step.ts';
-import { savingOf } from '../internal/saving.ts';
-import { handOver, rollBack, undoList } from '../internal/undo.ts';
+import { nextSavePoint } from '../internal/saving.ts';
+import { passUndosTo, rollBack, undoList } from '../internal/undo.ts';
 import type { StepOptions } from '../types/options.ts';
 import type { Scope, Step, Undo } from '../types/step.ts';
 
@@ -22,10 +22,10 @@ export function withUndo<In, Out, Context, UndoContext = Context>(
   options?: StepOptions,
 ): Step<In, Promise<Awaited<Out>>, Context & UndoContext> {
   checkOptions(options);
-  return layered<In, Out, Context & UndoContext>(step, async (input, scope, call): Promise<Awaited<Out>> => {
+  return wrapStep<In, Out, Context & UndoContext>(step, async (input, scope, call): Promise<Awaited<Out>> => {
     const label = `undo ${call.label}`;
-    const savedAs = savingOf(scope, label);
-    const undoWith = (output?: Awaited<Out>) => () =>
+    const savedAs = nextSavePoint(scope, label);
+    const makeUndo = (output?: Awaited<Out>) => () =>
       callStep(
         withScope(undo, (undoScope: Scope<UndoContext>) => ({ ...undoScope, output })),
         input,
@@ -37,7 +37,7 @@ export function withUndo<In, Out, Context, UndoContext = Context>(
           kind: 'undo',
           // It takes the same lock as its step, but has a timeout and tries of its own.
           options: {
-            ...merged(madeWithOf(step).options, call.options),
+            ...mergeOptions(ownSettingsOf(step).options, call.options),
             timeout: options?.timeout,
             retry: options?.retry,
           },
@@ -49,9 +49,9 @@ export function withUndo<In, Out, Context, UndoContext = Context>(
       output = await callStep(step, input, { ...scope, [undoList]: undefined }, call);
     } catch (cause) {
       // At once, and not when the flow fails, because the flow may carry on.
-      throw await rollBack([undoWith()], cause, scope.path);
+      throw await rollBack([makeUndo()], cause, scope.path);
     }
-    handOver([undoWith(output)], scope[undoList]);
+    passUndosTo([makeUndo(output)], scope[undoList]);
     return output;
   });
 }

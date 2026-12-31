@@ -2,8 +2,8 @@
 import type * as FlowWing from '../src/index.ts';
 
 const steps = 20;
-const work = async (n: number) => n + 1;
-const nothing = () => {};
+const addOne = async (n: number) => n + 1;
+const doNothing = () => {};
 
 /** The same as a step with a timeout, tries, an undo and cancelling, written in one function. It is the fair comparison. */
 async function byHand(run: AbortSignal) {
@@ -16,11 +16,11 @@ async function byHand(run: AbortSignal) {
       run.addEventListener('abort', cancel, { once: true });
       const timer = setTimeout(() => stop.abort(new Error('took too long')), 1000);
       try {
-        const late = new Promise<never>((_, reject) => {
+        const timedOut = new Promise<never>((_, reject) => {
           stop.signal.addEventListener('abort', () => reject(stop.signal.reason), { once: true });
         });
-        n = await Promise.race([work(n), late]);
-        undos.push(nothing);
+        n = await Promise.race([addOne(n), timedOut]);
+        undos.push(doNothing);
         break;
       } catch (error) {
         if (failures === 3) {
@@ -46,9 +46,9 @@ export function casesOf({ createFlow, each, flow, withUndo }: typeof FlowWing): 
   const timeout = { timeout: 1000 };
   const retry = { retry: { attempts: 3 } };
   const pass: FlowWing.Plugin<string> = { run: (_, step) => step.execute() };
-  const undoable = withUndo(work, nothing);
+  const addOneWithUndo = withUndo(addOne, doNothing);
 
-  const inFlow = (step: typeof undoable, app: Parameters<typeof createFlow>[0] = {}) =>
+  const makeFlowOf = (step: typeof addOneWithUndo, app: Parameters<typeof createFlow>[0] = {}) =>
     createFlow(app)('f', async (_, { run }) => {
       let n = 0;
       for (let i = 0; i < steps; i++) n = await run(step, n);
@@ -56,29 +56,29 @@ export function casesOf({ createFlow, each, flow, withUndo }: typeof FlowWing): 
     });
   const withPlugin = createFlow({ plugins: { pass } })('f', async (_, { run }) => {
     let n = 0;
-    for (let i = 0; i < steps; i++) n = await run(work, n, { pass: 'on' });
+    for (let i = 0; i < steps; i++) n = await run(addOne, n, { pass: 'on' });
     return n;
   });
   const items = Array.from({ length: 10_000 }, (_, i) => i);
-  const list = flow('list', (_, { run }) => run(each(work, { ...timeout, ...retry }), items));
+  const list = flow('list', (_, { run }) => run(each(addOne, { ...timeout, ...retry }), items));
 
-  const plain = async () => {
+  const withoutFlow = async () => {
     let n = 0;
-    for (let i = 0; i < steps; i++) n = await work(n);
+    for (let i = 0; i < steps; i++) n = await addOne(n);
     return n;
   };
   const { signal } = new AbortController();
   return {
-    'plain await': { steps, call: plain },
+    'plain await': { steps, call: withoutFlow },
     'by hand: timeout, retry, undo, cancelling': { steps, call: () => byHand(signal) },
-    'the same in a flow': { steps, call: inFlow(undoable, { ...timeout, ...retry }) },
-    'a flow without options': { steps, call: inFlow(work) },
-    'with timeout': { steps, call: inFlow(work, timeout) },
-    'with retry': { steps, call: inFlow(work, retry) },
-    'with withUndo': { steps, call: inFlow(undoable) },
-    'with hooks': { steps, call: inFlow(work, { hooks: { onStart: nothing, onEnd: nothing } }) },
+    'the same in a flow': { steps, call: makeFlowOf(addOneWithUndo, { ...timeout, ...retry }) },
+    'a flow without options': { steps, call: makeFlowOf(addOne) },
+    'with timeout': { steps, call: makeFlowOf(addOne, timeout) },
+    'with retry': { steps, call: makeFlowOf(addOne, retry) },
+    'with withUndo': { steps, call: makeFlowOf(addOneWithUndo) },
+    'with hooks': { steps, call: makeFlowOf(addOne, { hooks: { onStart: doNothing, onEnd: doNothing } }) },
     'with a plugin': { steps, call: withPlugin },
-    'with saveWith': { steps, call: () => inFlow(work)(undefined, { saveWith: (_, save) => save() }) },
+    'with saveWith': { steps, call: () => makeFlowOf(addOne)(undefined, { saveWith: (_, save) => save() }) },
     'each over 10,000 items, with timeout and retry': { steps: items.length, call: list },
   };
 }

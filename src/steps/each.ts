@@ -1,4 +1,4 @@
-import { group } from '../internal/group.ts';
+import { makeGroup } from '../internal/group.ts';
 import { withInnerSteps } from '../internal/inner-steps.ts';
 import { assertPositiveInteger } from '../internal/assert.ts';
 import { checkOptions } from '../internal/options.ts';
@@ -19,13 +19,13 @@ export function each<Item, Out, Context>(
   checkOptions(stepOptions);
 
   const run: Step<readonly Item[], Promise<Awaited<Out>[]>, Context> = (items, scope) =>
-    withInnerSteps(scope, async (start) => {
+    withInnerSteps(scope, async (startStep) => {
       const results: Awaited<Out>[] = [];
       const queue = items.entries();
       // Workers share one queue, so each item is taken once.
       const worker = async () => {
         for (const [index, item] of queue) {
-          results[index] = await start((signal) =>
+          results[index] = await startStep((signal) =>
             callStep(step, item, { ...scope, signal }, { label: `[${index}]`, options: stepOptions }),
           );
         }
@@ -33,5 +33,5 @@ export function each<Item, Out, Context>(
       await Promise.all(Array.from({ length: Math.min(concurrency, items.length) }, worker));
       return results;
     });
-  return group('each', run, run);
+  return makeGroup('each', run, run);
 }

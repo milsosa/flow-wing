@@ -51,10 +51,10 @@ describe('each', () => {
   });
 
   it('is cancelled with the run, and names the innermost step', async () => {
-    const deaf = () => sleep(10_000);
-    const load = flow('load', (_: number, { run }) => run(deaf));
+    const ignoresSignal = () => sleep(10_000);
+    const load = flow('load', (_: number, { run }) => run(ignoresSignal));
     const error = await failure(forEach(load)([1], { signal: AbortSignal.timeout(5) }));
-    expect(error.path).toEqual(['f', 'each', '[0]', 'deaf']);
+    expect(error.path).toEqual(['f', 'each', '[0]', 'ignoresSignal']);
     expect(error.cause).toMatchObject({ name: 'TimeoutError' });
   });
 

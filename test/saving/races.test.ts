@@ -38,7 +38,7 @@ const holding = flow('holding', async (_: void, { run }: RaceScope) => {
   await run(flakyStep);
   return run(withUndo(step('hold', 1), step('release', 1)));
 });
-const again = { retry: { attempts: 2, delay: 3 } };
+const twoAttempts = { retry: { attempts: 2, delay: 3 } };
 
 const flows = {
   'the slower one is listed first': race(({ run }) => Promise.race([run(slow), run(step('fast', 2))])),
@@ -50,16 +50,16 @@ const flows = {
     return done.join();
   }),
   'with a flow that waits before it tries again': race(({ run }) =>
-    Promise.race([run(step('steady', 9)), run(flaky, undefined, again)]),
+    Promise.race([run(step('steady', 9)), run(flaky, undefined, twoAttempts)]),
   ),
   'with a loser that has to be undone': race(({ run }) =>
-    Promise.race([run(step('steady', 5)), run(holding, undefined, again)]),
+    Promise.race([run(step('steady', 5)), run(holding, undefined, twoAttempts)]),
   ),
   'with a time limit around a flow': race(({ run }) => run(slow, undefined, { timeout: 4 }).catch(() => 'too slow')),
 };
 
 /** Elsewhere a step can take longer or shorter after a restart. Not where a timer that isn't a step is in the race. */
-const steady = new Set(['against a timer that is not a step', 'with a time limit around a flow']);
+const fixedTimes = new Set(['against a timer that is not a step', 'with a time limit around a flow']);
 
 afterEach(() => void vi.useRealTimers());
 
@@ -85,7 +85,7 @@ describe.each(Object.entries(flows))('a race: %s', (name, start) => {
         };
         const context: World = {
           work: async (what, ms) => {
-            await sleep(steady.has(name) || run === 0 ? ms : 1 + ((ms * 7 + run * 5 + first + second) % 11));
+            await sleep(fixedTimes.has(name) || run === 0 ? ms : 1 + ((ms * 7 + run * 5 + first + second) % 11));
             await alive();
             return what;
           },

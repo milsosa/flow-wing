@@ -4,7 +4,7 @@
 import type { Flow, RunOptions, SaveWith } from '../../src/index.ts';
 
 /** How a step ended, and how many had started by then. */
-interface Saved {
+interface SavedStep {
   readonly name: string;
   readonly started: number;
   readonly value?: unknown;
@@ -26,7 +26,7 @@ export async function runAgain<In, Out, Context>(
   options: Omit<RunOptions<Context>, 'saveWith'>,
   { entries, save }: { entries: readonly string[]; save: (entry: string) => Promise<void> },
 ): Promise<Out> {
-  const earlier = entries.map((entry) => JSON.parse(entry) as Saved);
+  const earlier = entries.map((entry) => JSON.parse(entry) as SavedStep);
   const turns = new Turns(earlier);
   const byName = new Map(earlier.map((saved) => [saved.name, saved]));
 
@@ -43,7 +43,7 @@ export async function runAgain<In, Out, Context>(
       await turns.take(name, async (started) => {
         const text = JSON.stringify({ name, started, ...outcome });
         await save(text);
-        saved = JSON.parse(text) as Saved; // as it will come back
+        saved = JSON.parse(text) as SavedStep; // as it will come back
       });
     }
     if (saved?.error !== undefined) throw new Error(saved.error);
@@ -55,11 +55,11 @@ export async function runAgain<In, Out, Context>(
 /** Lets steps end one at a time: first those of the earlier run, when as many have started as then, and then the others. */
 class Turns {
   private readonly waiting = new Map<string, () => void>();
-  private readonly earlier: Saved[];
+  private readonly earlier: SavedStep[];
   private started = 0;
   private free = true;
 
-  constructor(earlier: readonly Saved[]) {
+  constructor(earlier: readonly SavedStep[]) {
     this.earlier = [...earlier];
   }
 
@@ -83,11 +83,11 @@ class Turns {
 
   private next() {
     const name = this.earlier[0]?.name ?? this.waiting.keys().next().value;
-    const go = name !== undefined && this.waiting.get(name);
-    if (!this.free || !go || this.started < (this.earlier[0]?.started ?? 0)) return;
+    const letItEnd = name !== undefined && this.waiting.get(name);
+    if (!this.free || !letItEnd || this.started < (this.earlier[0]?.started ?? 0)) return;
     this.free = false;
     this.waiting.delete(name);
     this.earlier.shift();
-    go();
+    letItEnd();
   }
 }

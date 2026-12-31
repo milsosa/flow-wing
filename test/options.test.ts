@@ -5,39 +5,39 @@ import { sleep as wait } from '../src/internal/timers.ts';
 import { boom, failure, sleep } from './helpers.ts';
 
 /** Fails with each message in turn, then returns 'done'. */
-const failing = (...messages: string[]) =>
+const failsWithEachOf = (...messages: string[]) =>
   vi.fn<(input: string) => Promise<string>>(async () => {
     const message = messages.shift();
     if (message) throw new Error(message);
     return 'done';
   });
-const forever = () => new Promise<never>(() => {});
+const neverEnds = () => new Promise<never>(() => {});
 
 /** Calls one step with options, from a flow. */
-const runWith = <Out>(step: Step<string, Out>, options: StepOptions, signal?: AbortSignal) =>
+const runStepWith = <Out>(step: Step<string, Out>, options: StepOptions, signal?: AbortSignal) =>
   flow('f', (input: string, { run }) => run(step, input, options))('in', signal && { signal });
 
 describe('retry', () => {
   it('runs the step again with the same input until it works', async () => {
-    const step = failing('1', '2');
-    const output = runWith(step, { retry: { attempts: 3, delay: 0 } });
+    const step = failsWithEachOf('1', '2');
+    const output = runStepWith(step, { retry: { attempts: 3, delay: 0 } });
     expectTypeOf(output).resolves.toEqualTypeOf<string>();
     expect(await output).toBe('done');
     expect(step.mock.calls.map(([input]) => input)).toEqual(['in', 'in', 'in']);
   });
 
   it('gives up with the last error', async () => {
-    const step = failing('1', '2', '3');
+    const step = failsWithEachOf('1', '2', '3');
     const load = flow('load', (input: string, { run }) => run(step, input));
-    const error = await failure(runWith(load, { retry: { attempts: 2, delay: 0 } }));
+    const error = await failure(runStepWith(load, { retry: { attempts: 2, delay: 0 } }));
     expect(error.message).toBe(`f > load > ${step.name}: 2`);
     expect(step).toHaveBeenCalledTimes(2);
   });
 
   it('only tries failures again that pass `shouldRetry`', async () => {
-    const step = failing('busy', 'declined');
+    const step = failsWithEachOf('busy', 'declined');
     const shouldRetry = ({ cause }: FlowError) => (cause as Error).message === 'busy';
-    const error = await failure(runWith(step, { retry: { attempts: 5, delay: 0, shouldRetry } }));
+    const error = await failure(runStepWith(step, { retry: { attempts: 5, delay: 0, shouldRetry } }));
     expect(error.cause).toMatchObject({ message: 'declined' });
     expect(step).toHaveBeenCalledTimes(2);
   });
@@ -56,7 +56,7 @@ describe('retry', () => {
         times.push(performance.now());
         return boom();
       };
-      const failed = failure(runWith(step, { retry: { attempts: 12, ...retry } }));
+      const failed = failure(runStepWith(step, { retry: { attempts: 12, ...retry } }));
       await vi.runAllTimersAsync();
       await failed;
       return times.slice(1).map((time, i) => Math.round(time - times[i]!));
@@ -92,9 +92,9 @@ describe('retry', () => {
   });
 
   it('can be a function that decides after each failure', async () => {
-    const step = failing('1', '2', '3');
+    const step = failsWithEachOf('1', '2', '3');
     const retry = vi.fn((_: FlowError, failures: number) => failures < 2 && 0);
-    expect((await failure(runWith(step, { retry }))).cause).toMatchObject({ message: '2' });
+    expect((await failure(runStepWith(step, { retry }))).cause).toMatchObject({ message: '2' });
     expect(retry.mock.calls.map(([{ cause }, failures]) => [(cause as Error).message, failures])).toEqual([
       ['1', 1],
       ['2', 2],
@@ -113,7 +113,7 @@ describe('retry', () => {
         : `the wait before another try must be from 0 to 2147483647 ms, which is 24.8 days, got ${got}`;
     const step = vi.fn(boom);
     const load = flow('load', (__: string, { run }) => run(step, undefined));
-    const error = await failure(runWith(load, { retry: retry! }));
+    const error = await failure(runStepWith(load, { retry: retry! }));
     expect(error.path).toEqual(['f', 'load']);
     expect(error.cause).toMatchObject({
       message: `could not decide whether to try again: ${why}`,
@@ -131,9 +131,9 @@ describe('retry', () => {
     expect(remove.mock.calls).toEqual(add.mock.calls);
     clear.mockRestore();
 
-    const step = failing('1');
+    const step = failsWithEachOf('1');
     const retry = { attempts: 2, delay: 60_000 };
-    const error = await failure(runWith(step, { timeout: 60_000, retry }, AbortSignal.timeout(5)));
+    const error = await failure(runStepWith(step, { timeout: 60_000, retry }, AbortSignal.timeout(5)));
     expect(error.path).toEqual(['f', step.name]);
     expect(error.cause).toMatchObject({ name: 'TimeoutError' });
     expect(step).toHaveBeenCalledOnce();
@@ -142,25 +142,25 @@ describe('retry', () => {
   it('does not wait at all when your function cancels the run', async () => {
     const stop = new AbortController();
     const retry = () => (stop.abort('left'), 60_000);
-    expect((await failure(runWith(boom, { retry }, stop.signal))).cause).toBe('left');
+    expect((await failure(runStepWith(boom, { retry }, stop.signal))).cause).toBe('left');
   });
 
   it('is not asked after the run was cancelled', async () => {
     const controller = new AbortController();
     const retry = vi.fn(() => 0);
     const cancel = () => controller.abort(new Error('stop')) ?? boom();
-    await failure(runWith(cancel, { retry }, controller.signal));
+    await failure(runStepWith(cancel, { retry }, controller.signal));
     expect(retry).not.toHaveBeenCalled();
   });
 
   // Another try would charge the card twice.
   it('stops when an undo failed, and reports it', async () => {
-    const step = failing('no courier');
+    const step = failsWithEachOf('no courier');
     const pay = flow('pay', async (order: string, { run }) => {
       await run(withUndo(() => {}, boom));
       return run(step, order);
     });
-    const { undoErrors } = await failure(runWith(pay, { retry: { attempts: 2, delay: 0 } }));
+    const { undoErrors } = await failure(runStepWith(pay, { retry: { attempts: 2, delay: 0 } }));
     expect(undoErrors.map(({ cause }) => cause)).toEqual([expect.objectContaining({ message: 'boom' })]);
     expect(step).toHaveBeenCalledOnce();
   });
@@ -168,21 +168,23 @@ describe('retry', () => {
 
 describe('timeout', () => {
   it('says where and how long', async () => {
-    const load = flow('load', (_: string, { run }) => run(forever));
-    expect((await failure(runWith(load, { timeout: 5 }))).message).toBe('f > load > forever: took longer than 5 ms');
+    const load = flow('load', (_: string, { run }) => run(neverEnds));
+    expect((await failure(runStepWith(load, { timeout: 5 }))).message).toBe(
+      'f > load > neverEnds: took longer than 5 ms',
+    );
   });
 
   it('gives every try the full time', async () => {
     let calls = 0;
     const slowTwice = () => (++calls < 3 ? sleep(10_000) : sleep(30).then(() => 'done'));
-    expect(await runWith(slowTwice, { timeout: 50, retry: { attempts: 3, delay: 0 } })).toBe('done');
+    expect(await runStepWith(slowTwice, { timeout: 50, retry: { attempts: 3, delay: 0 } })).toBe('done');
   });
 
   it('aborts the signal of the step, and only that one', async () => {
     const signals: AbortSignal[] = [];
     const listen = (_: string, { signal }: Scope) => {
       signals.push(signal);
-      return forever();
+      return neverEnds();
     };
     await flow('f', async (input: string, { run, signal }) => {
       await run(asResult(listen), input, { timeout: 5 });
@@ -193,23 +195,23 @@ describe('timeout', () => {
 
   it('limits thenables, such as Knex and Drizzle queries, like promises', async () => {
     const query = () => ({ then: () => {} });
-    expect((await failure(runWith(query, { timeout: 5 }))).cause).toMatchObject({ name: 'TimeoutError' });
+    expect((await failure(runStepWith(query, { timeout: 5 }))).cause).toMatchObject({ name: 'TimeoutError' });
   });
 
   it('leaves no timer behind', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    await runWith(failing(), { timeout: 60_000 });
+    await runStepWith(failsWithEachOf(), { timeout: 60_000 });
     expect(vi.getTimerCount()).toBe(0);
     vi.useRealTimers();
   });
 
   it('does not start a step of a run that was already cancelled', async () => {
-    const step = failing();
+    const step = failsWithEachOf();
     const late = flow('late', async (input: string, { run }) => {
       await sleep(20).catch(() => {});
       return run(step, input, { timeout: 100 });
     });
-    await failure(runWith(late, { timeout: 5 }));
+    await failure(runStepWith(late, { timeout: 5 }));
     await sleep(30);
     expect(step).not.toHaveBeenCalled();
   });
@@ -222,8 +224,8 @@ describe('wrong values fail at once, before the step is called', () => {
     ...[-1, NaN, tooLong].map((delay) => ({ retry: { attempts: 2, delay } })),
     { timeout: tooLong },
   ])('%o', async (options) => {
-    const step = failing();
-    expect((await failure(runWith(step, options))).cause).toBeInstanceOf(RangeError);
+    const step = failsWithEachOf();
+    expect((await failure(runStepWith(step, options))).cause).toBeInstanceOf(RangeError);
     expect(step).not.toHaveBeenCalled();
     expect(() => each(step, options)).toThrow(RangeError);
     expect(() => flow('f', step, options)).toThrow(RangeError);
@@ -259,8 +261,11 @@ describe('what the options count for', () => {
   });
 
   it('through asResult, for the step inside', async () => {
-    const step = failing('1');
-    expect(await runWith(asResult(step), { retry: { attempts: 2, delay: 0 } })).toEqual({ ok: true, value: 'done' });
+    const step = failsWithEachOf('1');
+    expect(await runStepWith(asResult(step), { retry: { attempts: 2, delay: 0 } })).toEqual({
+      ok: true,
+      value: 'done',
+    });
   });
 
   it('on a flow, for all its steps together, also when they come with the flow', async () => {
@@ -269,23 +274,23 @@ describe('what the options count for', () => {
       await run(() => void log.push(input));
       if (log.length < 2) boom();
     };
-    const again: StepOptions = { retry: { attempts: 2, delay: 0 } };
-    await runWith(flow('load', steps), again);
+    const twoAttempts: StepOptions = { retry: { attempts: 2, delay: 0 } };
+    await runStepWith(flow('load', steps), twoAttempts);
     expect(log.splice(0)).toEqual(['in', 'in']);
-    const load = flow('load', steps, again);
+    const load = flow('load', steps, twoAttempts);
     await load('alone');
     expect(log.splice(0)).toEqual(['alone', 'alone']);
-    await runWith(load, { timeout: 1000 }); // added to its own
+    await runStepWith(load, { timeout: 1000 }); // added to its own
     expect(log.splice(0)).toEqual(['in', 'in']);
-    await failure(runWith(load, { retry: false }));
+    await failure(runStepWith(load, { retry: false }));
     expect(log).toEqual(['in']);
   });
 
   it('not for the undo, which has its own', async () => {
     const charge = vi.fn(boom);
-    const refund = failing('1', '2');
+    const refund = failsWithEachOf('1', '2');
     const step = withUndo(charge, refund, { retry: { attempts: 3, delay: 0 } });
-    expect((await failure(runWith(step, { retry: false }))).undoErrors).toEqual([]);
+    expect((await failure(runStepWith(step, { retry: false }))).undoErrors).toEqual([]);
     expect([charge, refund].map((fn) => fn.mock.calls.length)).toEqual([1, 3]);
   });
 
@@ -293,10 +298,10 @@ describe('what the options count for', () => {
     const log: string[] = [];
     const charge = () => {
       log.push('charge');
-      return forever();
+      return neverEnds();
     };
     const step = asResult(withUndo(charge, (_, { output }) => log.push(`refund ${output}`)));
-    const { ok } = await runWith(step, { timeout: 5, retry: { attempts: 2, delay: 0 } });
+    const { ok } = await runStepWith(step, { timeout: 5, retry: { attempts: 2, delay: 0 } });
     expect([...log, ok]).toEqual(['charge', 'charge', 'refund undefined', false]);
   });
 });
@@ -321,13 +326,13 @@ describe('what a failed step had finished is undone', () => {
 
   it('before `asResult` carries on', async () => {
     const { log, holdBoth } = setup();
-    await runWith(asResult(holdBoth), {});
+    await runStepWith(asResult(holdBoth), {});
     expect(log).toEqual(['hold flight', 'release hotel', 'release flight']);
   });
 
   it('before another try', async () => {
     const { log, holdBoth } = setup();
-    await runWith(holdBoth, { retry: { attempts: 2, delay: 0 } });
+    await runStepWith(holdBoth, { retry: { attempts: 2, delay: 0 } });
     expect(log).toEqual(['hold flight', 'release hotel', 'release flight', 'hold flight', 'hold hotel']);
   });
 
@@ -335,9 +340,9 @@ describe('what a failed step had finished is undone', () => {
     const { log, holdOffer } = setup();
     const slow = flow('slow', async (_: string, { run }) => {
       await run(holdOffer, 'flight');
-      await forever();
+      await neverEnds();
     });
-    await runWith(asResult(slow), { timeout: 20 });
+    await runStepWith(asResult(slow), { timeout: 20 });
     expect(log).toEqual(['hold flight', 'release flight']);
   });
 });

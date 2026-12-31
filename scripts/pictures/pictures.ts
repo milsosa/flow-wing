@@ -9,14 +9,14 @@ import { draw } from './timeline.ts';
 
 async function oneByOne() {
   const film = new Film();
-  const show = async <Value>(lane: string, value: Value) => {
+  const actAndReturn = async <Value>(lane: string, value: Value) => {
     await film.act(lane, 400, { text: JSON.stringify(value) });
     return value;
   };
   const convert = flow('convert', async (n: number, { run }) => {
-    const doubled = await run((value: number) => show('double', value * 2), n);
-    const more = await run((value: number) => show('add one', value + 1), doubled);
-    return run((value: number) => show('to text', String(value)), more);
+    const doubled = await run((value: number) => actAndReturn('double', value * 2), n);
+    const more = await run((value: number) => actAndReturn('add one', value + 1), doubled);
+    return run((value: number) => actAndReturn('to text', String(value)), more);
   });
   await film.record(() => convert(3));
   return draw('Three steps, one after the other', {
@@ -44,7 +44,7 @@ async function atOnce() {
   });
 }
 
-async function items() {
+async function fiveItems() {
   const film = new Film();
   const resize = (ms: number, { path }: Scope) => film.act(`photo ${Number(path.at(-1)?.slice(1, -1)) + 1}`, ms);
   const resizePhotos = flow('resizePhotos', (photos: number[], { run }) =>
@@ -97,7 +97,7 @@ async function rollBack() {
 /** Runs the order example against its own services, which take some time here. */
 async function filmOrder(courierRefuses: boolean) {
   const film = new Film();
-  const real = new InMemory();
+  const services = new InMemory();
   let charges = 0;
   const call = async <T>(lane: string, ms: number, work: () => Promise<T>, undoes = false) => {
     await film.act(lane, ms, { undoes });
@@ -106,36 +106,37 @@ async function filmOrder(courierRefuses: boolean) {
   const context = {
     worker: 'worker 1',
     orders: {
-      claim: (id: string, worker: string) => call('claim', 150, () => real.orders.claim(id, worker)),
-      start: (id: string) => call('start order', 200, () => real.orders.start(id)),
-      cancel: (id: string) => call('start order', 200, () => real.orders.cancel(id), true),
-      save: (outcome: Outcome, worker: string) => call('save outcome', 200, () => real.orders.save(outcome, worker)),
+      claim: (id: string, worker: string) => call('claim', 150, () => services.orders.claim(id, worker)),
+      start: (id: string) => call('start order', 200, () => services.orders.start(id)),
+      cancel: (id: string) => call('start order', 200, () => services.orders.cancel(id), true),
+      save: (outcome: Outcome, worker: string) =>
+        call('save outcome', 200, () => services.orders.save(outcome, worker)),
     },
     stock: {
-      reserve: (id: string) => call('reserve stock', 250, () => real.stock.reserve(id)),
-      release: (id: string) => call('reserve stock', 200, () => real.stock.release(id), true),
+      reserve: (id: string) => call('reserve stock', 250, () => services.stock.reserve(id)),
+      release: (id: string) => call('reserve stock', 200, () => services.stock.release(id), true),
     },
     bank: {
       charge: async (id: string) => {
-        if (++charges > 1) return call('charge card', 350, () => real.bank.charge(id));
+        if (++charges > 1) return call('charge card', 350, () => services.bank.charge(id));
         // The first call never answers. The flow gives up on it after a second.
         await film.act('charge card', 1000, { fails: 'timed out' }).catch(() => {});
         return new Promise<never>(() => {});
       },
-      refund: (id: string) => call('charge card', 300, () => real.bank.refund(id), true),
+      refund: (id: string) => call('charge card', 300, () => services.bank.refund(id), true),
     },
     courier: {
       ship: async (id: string) => {
-        if (!courierRefuses) return call('ship parcel', 350, () => real.courier.ship(id));
+        if (!courierRefuses) return call('ship parcel', 350, () => services.courier.ship(id));
         await film.act('ship parcel', 350, { fails: 'address unknown, so not tried again' }).catch(() => {});
         throw new Refused('address unknown');
       },
-      cancel: (id: string) => call('ship parcel', 200, () => real.courier.cancel(id), true),
+      cancel: (id: string) => call('ship parcel', 200, () => services.courier.cancel(id), true),
     },
     events: {
       publish: async (outcome: Outcome) => {
         await film.act('publish', 150, { text: outcome.type });
-        return real.events.publish(outcome);
+        return services.events.publish(outcome);
       },
     },
   };
@@ -143,18 +144,22 @@ async function filmOrder(courierRefuses: boolean) {
 }
 
 async function order() {
-  const about = { flow: 'onOrderPlaced', aside: 'every step: up to 3 tries, 1 s each' };
+  const sharedLabels = { flow: 'onOrderPlaced', aside: 'every step: up to 3 tries, 1 s each' };
   return draw(
     'Two orders: one is shipped after a second try to charge the card, and one is undone because the courier refuses',
-    { title: 'The bank doesn’t answer at first, and the order is shipped', film: await filmOrder(false), ...about },
-    { title: 'The courier refuses, so everything is undone', film: await filmOrder(true), ...about },
+    {
+      title: 'The bank doesn’t answer at first, and the order is shipped',
+      film: await filmOrder(false),
+      ...sharedLabels,
+    },
+    { title: 'The courier refuses, so everything is undone', film: await filmOrder(true), ...sharedLabels },
   );
 }
 
 export const pictures = {
   'one-by-one': oneByOne,
   'at-once': atOnce,
-  each: items,
+  each: fiveItems,
   retry: tryAgain,
   undo: rollBack,
   order,

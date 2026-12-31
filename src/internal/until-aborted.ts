@@ -5,10 +5,10 @@
 export function untilAborted<Out>(
   output: Promise<Out>,
   signal: AbortSignal,
-  moreExact?: () => Promise<unknown>,
+  findExactError?: () => Promise<unknown>,
 ): Promise<Out> {
   return new Promise((resolve, reject) => {
-    const cancel = async () => reject((await moreExact?.()) ?? signal.reason);
+    const cancel = async () => reject((await findExactError?.()) ?? signal.reason);
     if (signal.aborted) void cancel(); // the step itself cancelled the run
     signal.addEventListener('abort', cancel);
     output.finally(() => signal.removeEventListener('abort', cancel)).then(resolve, reject);

@@ -33,7 +33,7 @@ export function openTelemetry({ spanName = ({ name }) => name }: TelemetryOption
 
   return {
     onStart: (step) => {
-      spans.set(step, tracer.startSpan(spanName(step), { attributes: describe(step) }));
+      spans.set(step, tracer.startSpan(spanName(step), { attributes: attributesOf(step) }));
     },
     runInside: (step, call) => {
       const span = spans.get(step);
@@ -52,21 +52,21 @@ export function openTelemetry({ spanName = ({ name }) => name }: TelemetryOption
 
 /** A cancelled step has no failure. */
 function describeEnd(step: StepInfo, result: StepResult): { attributes: Attributes; failure?: FlowError } {
-  const attributes = describe(step);
+  const attributes = attributesOf(step);
   if (result.ok) return { attributes };
   if (step.signal.aborted) return { attributes: { ...attributes, 'flow.cancelled': true } };
   if (result.handled) attributes['flow.handled'] = true;
-  return { attributes: { ...attributes, 'error.type': nameOf(result.error.cause) }, failure: result.error };
+  return { attributes: { ...attributes, 'error.type': errorTypeOf(result.error.cause) }, failure: result.error };
 }
 
 /** Items of `each` share one name, `each > []`, or every index would become a metric of its own. */
-const describe = ({ path, kind }: StepInfo): Attributes => ({
+const attributesOf = ({ path, kind }: StepInfo): Attributes => ({
   'flow.step': path.join(' > ').replace(/\[\d+\]/g, '[]'),
   'flow.kind': kind,
 });
 
 /** Classes that extend `Error` are called "Error" too, unless they set `name`. The class says more. */
-function nameOf(cause: unknown): string {
+function errorTypeOf(cause: unknown): string {
   if (!(cause instanceof Error)) return typeof cause;
   return cause.name === 'Error' ? cause.constructor.name : cause.name;
 }
