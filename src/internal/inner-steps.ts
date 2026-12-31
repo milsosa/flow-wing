@@ -17,7 +17,7 @@ export async function withInnerSteps<Out, Context>(
     const running = code((call) => innerSteps.start(call));
     track?.(running);
     // When the run is cancelled, the inner steps are too. Let them clean up: their errors say more precisely where.
-    const output = await untilAborted(running, signal, async () => (await innerSteps.firstError()) ?? signal.reason);
+    const output = await untilAborted(running, signal, () => innerSteps.firstError());
     signal.throwIfAborted();
     await innerSteps.endUnneeded();
     return output;

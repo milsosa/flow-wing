@@ -136,6 +136,15 @@ describe('saveWith', () => {
     );
   });
 
+  it('keeps a failed undo of a step that another one calls directly', async () => {
+    const pay = async (amount: number, scope: Scope) => {
+      await withUndo(charge, boom)(amount, scope);
+      throw new Error('no receipt');
+    };
+    const error = await failure(flow('f', (_, { run }) => run(pay, 5))(undefined, { saveWith: (_, work) => work() }));
+    expect(error.undoErrors).toHaveLength(1);
+  });
+
   it('uses what was saved, without calling the step, its plugins or its hooks', async () => {
     const { saveWith } = memory();
     const calls: string[] = [];

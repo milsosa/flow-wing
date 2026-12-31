@@ -58,5 +58,5 @@ export interface Scope<Context = unknown> {
   /** Told about the work inside a step that a plugin is around. Internal. */
   readonly [work]?: Track | undefined;
   /** Collects how to undo the steps that ran, for the step around them. Internal. */
-  readonly [undoList]?: UndoList;
+  readonly [undoList]?: UndoList | undefined;
 }

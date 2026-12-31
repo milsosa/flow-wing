@@ -42,7 +42,7 @@ function tell(hooks: readonly Hooks[], call: (hook: Hooks) => void) {
 
 /** Runs the step inside the `runInside` of every hook. The first hook is the closest to the step. */
 const runInsideAll = <Out>(hooks: readonly Hooks[], step: StepInfo, execute: () => Promise<Out>): Promise<Out> =>
-  hooks.reduce((inner, hook) => (hook.runInside ? () => runInsideOne(hook, step, inner) : inner), execute)();
+  hooks.reduce((inner, hook) => () => runInsideOne(hook, step, inner), execute)();
 
 /** The step runs once, whatever the hook does. */
 function runInsideOne<Out>(hook: Hooks, step: StepInfo, call: () => Promise<Out>): Promise<Out> {
