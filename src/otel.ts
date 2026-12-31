@@ -1,7 +1,8 @@
 import { context, metrics, SpanStatusCode, trace } from '@opentelemetry/api';
 import type { Attributes, Span } from '@opentelemetry/api';
 import { handledError } from './internal/handled.ts';
-import type { Hooks, StepInfo } from './types/hooks.ts';
+import type { FlowError } from './errors.ts';
+import type { Hooks, StepInfo, StepResult } from './types/hooks.ts';
 
 /** The buckets that OpenTelemetry recommends for the duration of HTTP requests, in seconds. */
 const buckets = [0.005, 0.01, 0.025, 0.05, 0.075, 0.1, 0.25, 0.5, 0.75, 1, 2.5, 5, 7.5, 10];
@@ -41,21 +42,23 @@ export function openTelemetry({ spanName = ({ name }) => name }: TelemetryOption
     },
     onEnd: (step, result) => {
       const span = spans.get(step);
-      const attributes = describe(step);
-      const error = result.ok ? handledError(result.value, step.path) : result.error;
-      if (!result.ok && step.signal.aborted) {
-        attributes['flow.cancelled'] = true;
-        span?.setAttributes(attributes);
-      } else if (error) {
-        const { cause, message } = error;
-        if (result.ok) attributes['flow.handled'] = true;
-        attributes['error.type'] = nameOf(cause);
-        span?.setAttributes(attributes).setStatus({ code: SpanStatusCode.ERROR, message });
-      }
+      const { attributes, failure } = describeEnd(step, result);
       duration.record(result.ms / 1000, attributes);
+      span?.setAttributes(attributes);
+      if (failure) span?.setStatus({ code: SpanStatusCode.ERROR, message: failure.message });
       span?.end();
     },
   };
+}
+
+/** A cancelled step has no failure. */
+function describeEnd(step: StepInfo, result: StepResult): { attributes: Attributes; failure?: FlowError } {
+  const attributes = describe(step);
+  if (!result.ok && step.signal.aborted) return { attributes: { ...attributes, 'flow.cancelled': true } };
+  const failure = result.ok ? handledError(result.value, step.path) : result.error;
+  if (!failure) return { attributes };
+  if (result.ok) attributes['flow.handled'] = true;
+  return { attributes: { ...attributes, 'error.type': nameOf(failure.cause) }, failure };
 }
 
 /** Items of `each` share one name, `each > []`, or every index would become a metric of its own. */

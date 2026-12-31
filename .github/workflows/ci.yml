@@ -15,6 +15,27 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
-      - run: npm test
+      # Runs all tests too, because the score depends on what they reach.
+      - run: npm run check:complexity
+      - run: npm run check:repeats
       - run: npm run test:package
       - run: node examples/signup.ts && node examples/checkout.ts && node examples/orders/demo.ts && node examples/durable/demo.ts
+
+  # Makes small changes to the code, one at a time. A change that no test notices is listed in the summary of the run.
+  mutations:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v3
+      - name: Use Node.js
+        uses: actions/setup-node@v3
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npm run test:mutations | tee mutations.txt
+        shell: bash
+      - if: always()
+        run: |
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          grep -v '^Mutation testing ' mutations.txt >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"

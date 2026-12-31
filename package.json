@@ -35,6 +35,9 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:package": "scripts/check-package.sh",
+    "test:mutations": "stryker run",
+    "check:complexity": "vitest run --coverage && scripts/quality-tool.sh crapper --use-existing-coverage --threshold 8 src",
+    "check:repeats": "scripts/quality-tool.sh dryer src",
     "prepublishOnly": "npm run typecheck && npm test && npm run test:package"
   },
   "peerDependencies": {
@@ -50,7 +53,10 @@
     "@opentelemetry/context-async-hooks": "^3.2.0",
     "@opentelemetry/sdk-metrics": "^3.2.0",
     "@opentelemetry/sdk-trace": "^3.2.0",
+    "@stryker-mutator/core": "^10.3.0",
+    "@stryker-mutator/vitest-runner": "^10.3.0",
     "@types/node": "^24.3.1",
+    "@vitest/coverage-istanbul": "^5.1.2",
     "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.1.8",
     "globals": "^16.3.0",
