@@ -38,6 +38,9 @@ and the platform doesn't try it again on top of your own `retry`.
 DBOS and AWS durable functions only carry on a run whose steps end in the same order as before. So on these two, call steps one after
 another, and use `each` with `concurrency: 1`.
 
+If `record` fails, the step fails, and the run undoes what it did, because some platforms say in this way that a run is over. So a journal
+of your own should try again by itself when its database is away for a moment.
+
 Besides its `name`, a step has a `kind`, which is `step` or `undo`, and a `position`, such as `1.2`.
 
 ## Changing a flow
@@ -59,6 +62,7 @@ and does nothing new.
   So work that should survive a crash goes into a step.
 - **Under a name of its own**, also in a loop: `pay > charge`, then `pay > charge #2`.
 - **As no longer needed**, when the flow around it ended first. So the slower step in a `Promise.race` can't win after a crash.
+  One exception: a step that was being saved just as it lost can still win then.
 - **As plain data.** An output has to be the same when it comes back, so a `Date` or a class usually doesn't work. An error keeps its
   name and message, but not its class, so check for `error.cause.name`, or inside the step.
 
