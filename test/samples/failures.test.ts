@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { flow, FlowError, type Scope } from 'flow-wing';
-import { describe, it } from 'vitest';
+import { describe, it, vi } from 'vitest';
 import { inviteAll } from '../../docs/samples/failures/as-result.ts';
 import { cancelSignup } from '../../docs/samples/failures/cancel.ts';
 import { closeFile } from '../../docs/samples/failures/close-file.ts';
-import { calls, lines, placeOrder } from '../../docs/samples/failures/defaults.ts';
+import { calls, placeOrder } from '../../docs/samples/failures/defaults.ts';
+import { chargeCard as chargeWithKey } from '../../docs/samples/failures/idempotency-key.ts';
 import { limitAllTries } from '../../docs/samples/failures/limit-for-all-tries.ts';
 import { otherService } from '../../docs/samples/failures/other-service.ts';
 import { passSignal } from '../../docs/samples/failures/pass-signal.ts';
@@ -67,10 +68,26 @@ describe.concurrent('docs/failures.md', { timeout: 20_000 }, () => {
   });
 
   it('defaults', async () => {
-    const { ms } = await timed(() => placeOrder({ id: 1 }));
+    const { ms, error } = await timed(() => placeOrder({ id: 1 }));
     assert.deepEqual(calls, { chargeCard: 3, shipParcel: 1 });
     assert.ok(ms > 1280 && ms < 1900, `${ms} ms`);
-    assert.match(lines.join('\n'), /failed {4}placeOrder > shipParcel \(\d+ ms\): took longer than 1000 ms/);
+    assert.equal((error as FlowError).message, 'placeOrder > shipParcel: took longer than 1000 ms');
+  });
+
+  it('an idempotency key, which stays the same when a charge is tried again', async () => {
+    const keys: (string | null)[] = [];
+    const bank = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_, request) => {
+      keys.push(new Headers(request?.headers).get('Idempotency-Key'));
+      if (keys.length === 1) throw new Error('no connection');
+      return new Response();
+    });
+    const charge = flow('charge', async (order: { id: string }, { run }) => {
+      await run(chargeWithKey, order, { retry: { attempts: 2, delay: 0 } });
+      await run(chargeWithKey, order);
+    });
+    await charge({ id: 'o1' }, { id: 'o1' });
+    bank.mockRestore();
+    assert.deepEqual(keys, ['o1 > charge > chargeCard', 'o1 > charge > chargeCard', 'o1 > charge > chargeCard #2']);
   });
 
   it('a limit for all tries together', async () => {

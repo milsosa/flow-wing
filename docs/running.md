@@ -3,6 +3,8 @@
 A flow says what to do. A runner says how your app runs it: who watches, where steps are saved, and what happens when the app stops.
 Make one for the whole app:
 
+<!-- docs/samples/running/runner.ts -->
+
 ```ts
 export const runner = createRunner({
   hooks: logTo(console), // watches every run
@@ -30,6 +32,8 @@ watched or saved then, unless you pass `hooks` or a `journal`. Inside another fl
 
 Someone closes the page that shows the progress of their order, and comes back. `watch` lets hooks join a run that is going on:
 
+<!-- docs/samples/running/watch.ts -->
+
 ```ts
 const stop = runner.watch(order.id, {
   onStart: ({ name }) => send(`${name} started`),
@@ -46,6 +50,8 @@ They are told what happens from now on. All [hooks](watching.md#hooks) can join,
 ## Stopping the app
 
 A new version of your app stops the old one, maybe in the middle of an order. `shutdown` ends the open runs first:
+
+<!-- docs/samples/running/shutdown.ts -->
 
 ```ts
 process.once('SIGTERM', () => runner.shutdown().then(() => process.exit()));

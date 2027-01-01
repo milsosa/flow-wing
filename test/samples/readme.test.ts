@@ -16,8 +16,8 @@ it('set once, and two steps that differ', async () => {
   });
   const sendEmail = spy(() => Promise.reject(new Error('refused')));
   const createPdf = () => sleep(2100, 'pdf'); // more than the 2 seconds of the others
-  const sendInvoice = setOnce({ loadCustomer: () => loadCustomer(), createPdf, sendEmail: () => sendEmail() }, shown);
-  await assert.rejects(sendInvoice({ id: 1 }), { message: 'sendInvoice > sendEmail: refused' });
+  const services = { loadCustomer: () => loadCustomer(), createPdf, sendEmail: () => sendEmail() };
+  await assert.rejects(setOnce({ id: 1 }, services, shown), { message: 'sendInvoice > sendEmail: refused' });
   assert.equal(loadCustomer.calls.length, 2);
   assert.equal(sendEmail.calls.length, 1);
   assert.equal(shown.lines.length, 4);

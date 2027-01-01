@@ -8,6 +8,7 @@ import { signUp } from '../../docs/samples/steps/context.ts';
 import { resizeEach } from '../../docs/samples/steps/each.ts';
 import { flowInFlow } from '../../docs/samples/steps/flow-in-flow.ts';
 import { CardDeclined, checkOut } from '../../docs/samples/steps/match-failure.ts';
+import { loadWithName } from '../../docs/samples/steps/named.ts';
 import { publish } from '../../docs/samples/steps/publish-photo.ts';
 import { runSteps } from '../../docs/samples/steps/run.ts';
 import { inFlow, near, never, spy, timed } from './helpers.ts';
@@ -28,6 +29,16 @@ describe.concurrent('docs/steps.md', { timeout: 20_000 }, () => {
     const { ms, error } = await timed(() => inFlow((run) => runSteps(run, '1', services)));
     near(ms, 3000);
     assert.match((error as FlowError).message, /^f > never: took longer/);
+  });
+
+  it('a name of its own', async () => {
+    const get = () => {
+      throw new Error('no such user');
+    };
+    await assert.rejects(
+      inFlow((run) => loadWithName({ users: { get } }, run, '1')),
+      { message: 'f > loadUser: no such user' },
+    );
   });
 
   it('an error names the whole way', async () => {

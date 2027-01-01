@@ -58,6 +58,8 @@ again. So if a later step fails after a crash, the steps from before the crash a
 Outputs can hold private data, and errors too. `withCodec` turns everything into something else before the platform saves it, and
 back when a run carries on:
 
+<!-- docs/samples/saving/encrypt.ts -->
+
 ```ts
 const encryption: Codec = {
   async encode(value) {

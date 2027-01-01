@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { flow } from 'flow-wing';
 import { describe, it, vi } from 'vitest';
 import { OrderWorkflow } from '../../docs/samples/saving/cloudflare.ts';
-import { saveWithDbos } from '../../docs/samples/saving/dbos.ts';
+import { runOnDbos } from '../../docs/samples/saving/dbos.ts';
+import { runEncrypted } from '../../docs/samples/saving/encrypt.ts';
 import { waitForDays } from '../../docs/samples/saving/wait-for-days.ts';
 import { spy } from './helpers.ts';
 
@@ -34,8 +35,33 @@ describe.concurrent('docs/saving.md', () => {
       await run(charge, order);
       await run(charge, order);
     });
-    await saveWithDbos(placeOrder, 1, {}, { runStep: (work, { name }) => save(name, work) });
+    await runOnDbos(placeOrder, 1, {}, { runStep: (work, { name }) => save(name, work) });
     assert.deepEqual(names, ['placeOrder > charge', 'placeOrder > charge #2']);
+  });
+
+  it('encrypting what is saved, which still comes back', async () => {
+    const saved = new Map<string, unknown>();
+    const step = {
+      async do(name: string, work: () => Promise<unknown>) {
+        if (!saved.has(name)) saved.set(name, await work());
+        return saved.get(name);
+      },
+    };
+    const key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+    const loadCard = spy(() => 'card 4242');
+    const shown: string[] = [];
+    const placeOrder = flow('placeOrder', async (_: number, { run }) => {
+      shown.push(
+        await run(function load() {
+          return loadCard();
+        }),
+      );
+    });
+    await runEncrypted(placeOrder, 1, {}, step, key);
+    await runEncrypted(placeOrder, 1, {}, step, key); // as after a crash
+    assert.deepEqual(shown, ['card 4242', 'card 4242']);
+    assert.equal(loadCard.calls.length, 1);
+    assert.ok(!JSON.stringify([...saved]).includes('4242'));
   });
 
   it('waiting for days', async () => {

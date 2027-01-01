@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { flow, type FlowError, type MakeFlow } from 'flow-wing';
+import { flow, type FlowError } from 'flow-wing';
 import { describe, it } from 'vitest';
 import { logInStep } from '../../docs/samples/watching/log-in-step.ts';
 import { logOne, logWith } from '../../docs/samples/watching/log-to.ts';
@@ -10,20 +10,18 @@ import { someSteps } from '../../docs/samples/watching/some-steps.ts';
 import { recorder, spy } from './helpers.ts';
 
 /** An order whose card is declined. */
-const ordering = (makeFlow: MakeFlow) =>
-  makeFlow('placeOrder', async (order: number, { run }) => {
-    await run(function reserveStock() {}, order);
-    await run(function chargeCard() {
-      throw new Error('declined');
-    }, order);
-  });
-const placeOrder = ordering(flow);
+const placeOrder = flow('placeOrder', async (order: number, { run }) => {
+  await run(function reserveStock() {}, order);
+  await run(function chargeCard() {
+    throw new Error('declined');
+  }, order);
+});
 const outer = flow('outer', (order: number, { run }) => run(placeOrder, order));
 
 describe.concurrent('docs/watching.md', () => {
-  it('logTo, for all flows and for one run', async () => {
+  it('logTo, for all runs and for one run', async () => {
     const all = recorder();
-    await assert.rejects(ordering(logWith(all))(1));
+    await assert.rejects(logWith(all).run(placeOrder, 1));
     assert.equal(all.lines.length, 3);
     const one = recorder();
     await assert.rejects(logOne(placeOrder, 1, one));

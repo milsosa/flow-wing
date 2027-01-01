@@ -46,6 +46,8 @@ The options are explained in [Failures](failures.md): [`timeout`](failures.md#li
 A step is called after its function in errors, logs and saved runs. `named` gives it a name of its own, for a function without one, or
 when a minifier changes the names of your functions:
 
+<!-- docs/samples/steps/named.ts -->
+
 ```ts
 const loadUser = named('loadUser', async (id: string) => db.users.get(id));
 

@@ -1,10 +1,10 @@
-import type { Flow } from 'flow-wing';
+import type { Flow, Journal } from 'flow-wing';
 
 interface Saving {
   runStep<T>(work: () => Promise<T>, options: { name: string }): Promise<T>;
 }
 
-export const saveWithDbos = async <Context>(
+export const runOnDbos = async <Context>(
   placeOrder: Flow<number, void, Context>,
   order: number,
   context: Context,
@@ -12,6 +12,7 @@ export const saveWithDbos = async <Context>(
 ) => {
   // #region
   // DBOS, which saves to your Postgres database
-  await placeOrder(order, { context, saveWith: (name, work) => DBOS.runStep(work, { name }) });
+  const journal: Journal = { record: ({ name }, work) => DBOS.runStep(work, { name }) };
+  await placeOrder(order, { context, journal });
   // #endregion
 };

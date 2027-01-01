@@ -23,7 +23,7 @@ const placeOrder = flow('placeOrder', (order: Order, { run }: FlowScope<{ db: Db
 export class OrderWorkflow extends WorkflowEntrypoint<Env, Order> {
   async run({ payload }: WorkflowEvent<Order>, step: WorkflowStep) {
     const context = { db: this.env.DB }; // whatever your steps need
-    return placeOrder(payload, { context, saveWith: cloudflare(step) });
+    return placeOrder(payload, { context, journal: cloudflare(step) });
   }
 }
 // #endregion

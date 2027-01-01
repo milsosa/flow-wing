@@ -1,10 +1,10 @@
-import { createFlow, logTo, type Flow, type Logger } from 'flow-wing';
+import { createRunner, logTo, type Flow, type Logger } from 'flow-wing';
 
 export const logWith = (console: Logger) => {
   // #region
-  const flow = createFlow({ hooks: logTo(console) }); // every flow made with it
+  const runner = createRunner({ hooks: logTo(console) }); // every run
   // #endregion
-  return flow;
+  return runner;
 };
 
 export const logOne = async (placeOrder: Flow<number, void>, order: number, console: Logger) => {

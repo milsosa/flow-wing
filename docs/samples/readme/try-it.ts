@@ -1,5 +1,5 @@
 import { setTimeout as sleep } from 'node:timers/promises';
-import { asResult, createFlow, logTo, type Scope } from 'flow-wing';
+import { asResult, createFlow, createRunner, logTo, type Scope } from 'flow-wing';
 
 interface Order {
   id: number;
@@ -16,7 +16,8 @@ const loadTaxRate = async () => {
 const loadLogo = (_: Order, { signal }: Scope) => sleep(5000, 'logo.png', { signal });
 const sendEmail = async ({ to, text }: { to: string; text: string }) => console.log(`To ${to}: ${text}`);
 
-const flow = createFlow({ timeout: 1000, retry: { attempts: 3 }, hooks: logTo(console) });
+const flow = createFlow({ timeout: 1000, retry: { attempts: 3 } });
+const runner = createRunner({ hooks: logTo(console) });
 
 const sendInvoice = flow('sendInvoice', async (order: Order, { run }) => {
   const [customer, taxRate, logo] = await Promise.all([
@@ -29,4 +30,4 @@ const sendInvoice = flow('sendInvoice', async (order: Order, { run }) => {
 });
 
 // In a worker, this is the handler of one message from the queue
-await sendInvoice({ id: 42, email: 'jane@example.com' });
+await runner.run(sendInvoice, { id: 42, email: 'jane@example.com' });

@@ -167,6 +167,8 @@ For another order, [put one flow inside another](failures.md#set-it-once).
 A flow can carry facts about itself as `meta`, for code that offers flows to others, such as an MCP server with its list of tools.
 flow-wing makes no use of it. The code that reads it decides what it has to hold, and a flow without that is a type error:
 
+<!-- docs/samples/extending/meta.ts -->
+
 ```ts
 interface ToolMeta {
   readonly description: string;

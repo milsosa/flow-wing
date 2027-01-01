@@ -3,6 +3,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { describe, it } from 'vitest';
 import { limitAndCache } from '../../docs/samples/extending/limit-and-cache.ts';
 import { lockAccounts } from '../../docs/samples/extending/lock.ts';
+import { offerRefund } from '../../docs/samples/extending/meta.ts';
 import { importCustomer } from '../../docs/samples/extending/with-context.ts';
 import { locks } from '../standalone-plugins.ts';
 import { spy } from './helpers.ts';
@@ -37,6 +38,18 @@ describe.concurrent('docs/extending.md', () => {
     };
     await lockAccounts(locks(), withdraw)([{ account: 'a' }, { account: 'a' }, { account: 'b' }]);
     assert.deepEqual([most, together], [1, 2]);
+  });
+
+  it('facts about a flow, for a list of tools', async () => {
+    const registerTool = spy<Parameters<Parameters<typeof offerRefund>[0]['registerTool']>, void>(() => {});
+    offerRefund({ registerTool }, { string: () => ({}) }, ({ orderId }) => `refunded ${orderId}`);
+    const [name, options, call] = registerTool.calls[0]!;
+    assert.deepEqual(
+      [name, options.description, options.annotations],
+      ['refund', 'Refunds an order', { destructiveHint: true }],
+    );
+    const { signal } = new AbortController();
+    assert.deepEqual(await call({ orderId: 'o1' }, { signal }), { content: [{ type: 'text', text: 'refunded o1' }] });
   });
 
   it('plugins with a context', async () => {
