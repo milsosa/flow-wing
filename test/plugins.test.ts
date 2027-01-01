@@ -81,7 +81,7 @@ describe('plugins from other packages', () => {
       const cancelled = failure(f(false, { signal: stop.signal }));
       await vi.advanceTimersByTimeAsync(0);
       stop.abort('left');
-      await vi.advanceTimersByTimeAsync(30_000);
+      await vi.advanceTimersByTimeAsync(5000);
       await cancelled;
       expect(undo).toHaveBeenCalledTimes(2);
     } finally {

@@ -356,13 +356,26 @@ describe('an undo waits until its step has really ended', () => {
 
     it.each([
       ['the timeout of the step once more', { timeout: 1000 }, 2000],
-      ['30 seconds without one', { timeout: false }, 31_000],
+      ['5 seconds without one', { timeout: false }, 6000],
     ] as const)('at most %s', async (_, options, undoneAfter) => {
       const { log, save } = setupUpload(() => new Promise(() => {}));
       const stop = new AbortController();
       setTimeout(() => stop.abort(), 1000);
       const failed = failure(flow('f', (_, { run }) => run(save, undefined, options))(undefined, stop));
       await vi.advanceTimersByTimeAsync(undoneAfter - 1);
+      expect(log).toEqual([]);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(log).toEqual(['deleted']);
+      await failed;
+    });
+
+    it('as long as the default timeout of the app', async () => {
+      const { log, save } = setupUpload(() => new Promise(() => {}));
+      const stop = new AbortController();
+      const failed = failure(createFlow({ timeout: 1000 })('f', (_, { run }) => run(save))(undefined, stop));
+      await vi.advanceTimersByTimeAsync(500);
+      stop.abort();
+      await vi.advanceTimersByTimeAsync(999);
       expect(log).toEqual([]);
       await vi.advanceTimersByTimeAsync(1);
       expect(log).toEqual(['deleted']);
