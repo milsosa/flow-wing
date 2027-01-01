@@ -60,6 +60,8 @@ testPlatform(
           return ((await answer.json()) as { data: { status: string; output: unknown }[] }).data;
         };
         const { status, output } = (await Promise.all((events.get(id) ?? []).map(runs))).flat()[0] ?? {};
+        // The output comes a moment after the status
+        if (output == null && status !== 'Cancelled') return undefined;
         if (status === 'Completed') return { output: String(output) };
         if (status === 'Failed') return { error: JSON.stringify(output) };
         return status === 'Cancelled' ? { error: 'cancelled' } : undefined;
