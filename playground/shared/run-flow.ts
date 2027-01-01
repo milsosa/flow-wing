@@ -1,7 +1,7 @@
 // The part of the app that is the same on every platform: runs a flow, with its steps saved by the platform.
 import type { SaveWith } from 'flow-wing';
 import { first, flowFor, type Services } from './flows.ts';
-import { catchUp, stopWhenCancelled } from './catch-up.ts';
+import { replayInOrder, stopWhenCancelled } from './replay-in-order.ts';
 import { checkPlaces, flowOfRun } from './versions.ts';
 
 /** What the tests give to the app. */
@@ -44,7 +44,7 @@ export async function runFlow(
   const saveWith = GUARD === 'places' ? checkPlaces(saveInPlatform) : saveInPlatform;
   const options = {
     context,
-    ...(inOrder ? catchUp(saveWith, { signal, savedSteps }) : { saveWith: stopWhenCancelled(saveWith, signal) }),
+    ...(inOrder ? replayInOrder(saveWith, { signal, savedSteps }) : { saveWith: stopWhenCancelled(saveWith, signal) }),
   };
   const deployed = flowFor(kind, DEPLOYED);
 

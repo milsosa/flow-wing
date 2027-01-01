@@ -17,7 +17,7 @@ export async function flowOfRun<Flow>(versions: Record<number, Flow>, saveWith: 
 /**
  * Stops a run when a step that it has done is another one now. For platforms that find a saved step by its name only, and would
  * run a renamed step again. It saves each step under its place, and its name next to the output. The flow has to call its steps in
- * the same order again, which `catchUp` takes care of.
+ * the same order again, which `replayInOrder` takes care of.
  */
 export function checkPlaces(saveWith: SaveWith): SaveWith {
   let place = 0;

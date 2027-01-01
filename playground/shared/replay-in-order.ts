@@ -19,7 +19,7 @@ interface Entry {
   readonly called: number;
 }
 
-export interface CatchUpOptions {
+export interface ReplayOptions {
   readonly signal?: AbortSignal;
   /**
    * How many steps of this run are saved already, if the platform can tell. Needed when a flow has a race with something that isn't a
@@ -33,11 +33,11 @@ export interface CatchUpOptions {
  * order, and not before the flow has called as many steps as then. So whatever a flow does next, it does again.
  *
  * The signal counts only when all saved steps are back. Otherwise a flow would stop before it knows what it has to undo.
- * @example placeOrder(order, { context, ...catchUp((name, work) => DBOS.runStep(work, { name }), { signal }) })
+ * @example placeOrder(order, { context, ...replayInOrder((name, work) => DBOS.runStep(work, { name }), { signal }) })
  */
-export function catchUp(
+export function replayInOrder(
   saveWith: SaveWith,
-  { signal, savedSteps = 0 }: CatchUpOptions = {},
+  { signal, savedSteps = 0 }: ReplayOptions = {},
 ): { saveWith: SaveWith; signal: AbortSignal } {
   const calls = new Set<Call>();
   const heldSignal = new AbortController();
@@ -110,7 +110,7 @@ export function catchUp(
 
 /**
  * Starts no other step after a cancel, and the flow undoes what it did. Saved steps still come back, so none of them is forgotten.
- * For platforms that keep the order themselves. Unlike `catchUp`, it lets a step that already runs end.
+ * For platforms that keep the order themselves. Unlike `replayInOrder`, it lets a step that already runs end.
  */
 export const stopWhenCancelled =
   (saveWith: SaveWith, signal: AbortSignal): SaveWith =>

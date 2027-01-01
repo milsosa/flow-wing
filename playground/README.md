@@ -46,6 +46,6 @@ Cloudflare and AWS have not been tried with a real account.
 ## What a flow needs besides `saveWith`
 
 - **A version** (`flowOfRun` in `shared/versions.ts`), so that an open run keeps the flow that it started with.
-- **The same order again** (`catchUp` in `shared/catch-up.ts`) on DBOS, Cloudflare, AWS and in your own store. It also makes a cancelled run undo
+- **The same order again** (`replayInOrder` in `shared/replay-in-order.ts`) on DBOS, Cloudflare, AWS and in your own store. It also makes a cancelled run undo
   the steps that were saved before a crash, and a failed step stay failed.
 - **An adapter for steps at once** on Restate (`platforms/restate/save-in.ts`).
