@@ -9,13 +9,14 @@ export type StartStep = <Out>(call: (signal: AbortSignal) => Promise<Out>) => Pr
 
 /** Runs the code of a group or a plugin. The steps that it starts never outlive it: they are cancelled, and undo their work. */
 export async function withInnerSteps<Out, Context>(
-  { signal, path, [workReporter]: reportWork }: Scope<Context>,
+  scope: Scope<Context>,
   code: (startStep: StartStep) => Promise<Out>,
 ): Promise<Out> {
+  const { signal, path } = scope;
   const innerSteps = new InnerSteps(signal);
   try {
     const running = code((call) => innerSteps.start(call));
-    reportWork?.(running);
+    scope[workReporter]?.(running, scope);
     // When the run is cancelled, the inner steps are too. Let them clean up: their errors say more precisely where.
     const output = await untilAborted(running, signal, () => innerSteps.waitForFirstError());
     signal.throwIfAborted();

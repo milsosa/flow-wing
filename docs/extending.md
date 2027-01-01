@@ -133,11 +133,11 @@ A plugin can have:
 Both functions get the value of the option, and the `step`. It has the `name`, `path`, `kind`, `input`, `signal` and `options` of the
 step, and:
 
-|                       |                                                                                                                                                                                |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `execute(signal)`     | runs the step, or one try of it in `attempt`. The signal is optional, and can stop it                                                                                          |
-| `resolveWith(output)` | gives an output from somewhere else, instead of running the step                                                                                                               |
-| `waitUntilEnded()`    | resolves when the step has really stopped working, also after a timeout, so a lock can wait for it. It waits at most the step's `timeout` once more, or 30 seconds without one |
+|                       |                                                                                                                                                                                                                                |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `execute(signal)`     | runs the step, or one try of it in `attempt`. The signal is optional, and can stop it                                                                                                                                          |
+| `resolveWith(output)` | gives an output from somewhere else, instead of running the step                                                                                                                                                               |
+| `waitUntilEnded()`    | resolves when the step has really stopped working, also after a timeout, so a lock can wait for it. After the flow gives up on the step, it waits at most the closest `timeout` around it once more, or 30 seconds without one |
 
 ### Several plugins
 

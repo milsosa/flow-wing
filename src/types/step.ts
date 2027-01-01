@@ -2,7 +2,7 @@ import type { stepDefaults } from '../internal/options.ts';
 import type { PluginList, plugins } from '../internal/plugins.ts';
 import type { SavePoint, savePoint } from '../internal/saving.ts';
 import type { undoList, UndoList } from '../internal/undo.ts';
-import type { ReportWork, workReporter } from '../internal/track-work.ts';
+import type { ReportWork, waitForAbandonedWork, workReporter } from '../internal/track-work.ts';
 import type { Hooks } from './hooks.ts';
 import type { StepOptions } from './options.ts';
 import type { NoPlugins, OptionsWith, Plugins } from './plugin.ts';
@@ -55,8 +55,10 @@ export interface Scope<Context = unknown> {
   readonly [savePoint]?: SavePoint | undefined;
   /** The plugins of the app. Internal. */
   readonly [plugins]?: PluginList | undefined;
-  /** Told about the work inside a step that a plugin is around. Internal. */
+  /** Told about the work inside a step that has an undo, or a plugin around it. Internal. */
   readonly [workReporter]?: ReportWork | undefined;
+  /** How long an undo or a plugin waits for work that was given up on. Internal. */
+  readonly [waitForAbandonedWork]?: number | undefined;
   /** Collects how to undo the steps that ran, for the step around them. Internal. */
   readonly [undoList]?: UndoList | undefined;
 }
