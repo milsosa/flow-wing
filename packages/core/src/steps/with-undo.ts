@@ -2,7 +2,7 @@ import { ownSettingsOf, withScope } from '../internal/group.ts';
 import { wrapStep } from '../internal/wrap-step.ts';
 import { checkOptions, mergeOptions } from '../internal/options.ts';
 import { callStep } from '../internal/run-step.ts';
-import { outerFlowHasEnded } from '../internal/inner-steps.ts';
+import { cancellers, outerFlowHasEnded } from '../internal/cancel.ts';
 import { EndedTooLate, nextPlace, trustOutputType } from '../internal/journal.ts';
 import { makeWorkTracker, workReporter } from '../internal/track-work.ts';
 import { passUndosTo, rollBack, undoList } from '../internal/undo.ts';
@@ -41,6 +41,7 @@ export function withUndo<In, Out, Context, UndoContext = Context>(
         signal: new AbortController().signal,
         [undoList]: undefined,
         [outerFlowHasEnded]: undefined,
+        [cancellers]: undefined,
       };
       // It takes the same lock as its step, but has a timeout and tries of its own.
       const stepOptions = mergeOptions(ownSettingsOf(step).options, call.options);

@@ -2,6 +2,7 @@ import type { StepInfo } from '../types/hooks.ts';
 import type { StepOptions } from '../types/options.ts';
 import type { Plugin, Plugins, PluginStep } from '../types/plugin.ts';
 import type { Scope } from '../types/step.ts';
+import { withCanceller } from './cancel.ts';
 import { trustOutputType } from './journal.ts';
 import { withInnerSteps } from './inner-steps.ts';
 import { undoOnFailure } from './undo.ts';
@@ -77,8 +78,9 @@ const runInsidePlugin = <Out, Context>(
       const { reportWork, trackExecution, waitUntilEnded } = makeWorkTracker(scope[workReporter]);
       const startExecution = (stop: AbortSignal | undefined) =>
         startStep((inner) => {
-          const signal = stop ? AbortSignal.any([inner.signal, stop]) : inner.signal;
-          return execute({ ...scope, ...inner, signal, [workReporter]: reportWork });
+          const innerScope = { ...scope, ...inner, [workReporter]: reportWork };
+          if (!stop) return execute(innerScope);
+          return withCanceller({ ...innerScope, signal: AbortSignal.any([inner.signal, stop]) }, execute);
         });
       const step: PluginStep<Out> = {
         ...info,

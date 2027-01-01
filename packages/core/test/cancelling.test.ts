@@ -194,6 +194,25 @@ describe('steps end with the flow that started them', () => {
     expect(await Promise.allSettled(late)).toMatchObject(Array(2).fill({ reason: { name: 'TimeoutError' } }));
   });
 
+  it('leaves no listener behind on the signals of a run, which may live long', async () => {
+    const open = new Map<unknown, number>();
+    const count = (change: number) =>
+      function (this: AbortSignal, ...[type, listener]: Parameters<AbortSignal['addEventListener']>) {
+        if (type === 'abort') open.set(listener, (open.get(listener) ?? 0) + change);
+      };
+    const added = vi.spyOn(AbortSignal.prototype, 'addEventListener').mockImplementation(count(1));
+    const removed = vi.spyOn(AbortSignal.prototype, 'removeEventListener').mockImplementation(count(-1));
+    try {
+      const inner = flow('inner', (_, { run }) => run(() => 'done', undefined, { timeout: 1000 }));
+      await flow('f', (_, { run }) => run(inner))(undefined, { signal: new AbortController().signal });
+    } finally {
+      added.mockRestore();
+      removed.mockRestore();
+    }
+    expect(open.size).toBeGreaterThan(2);
+    expect([...open.values()].filter((left) => left !== 0)).toEqual([]);
+  });
+
   it('does not wait for one that never ends when another fails', async () => {
     const f = flow('f', (_, { run }) => Promise.all([run(boom), run(() => new Promise<never>(() => {}))]));
     expect((await failure(f())).path).toEqual(['f', 'boom']);
