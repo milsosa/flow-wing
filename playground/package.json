@@ -1,0 +1,39 @@
+{
+  "name": "flow-wing-playground",
+  "private": true,
+  "description": "Tries flow-wing on real platforms. Not part of the npm package.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "build:library": "pnpm --dir .. build",
+    "typecheck": "tsc -p .",
+    "test": "node --test --test-force-exit --test-concurrency=3 --no-warnings 'platforms/*/*.test.ts'",
+    "test:sqlite": "node --test-force-exit --no-warnings platforms/sqlite/sqlite.test.ts",
+    "test:dbos": "node --test-force-exit --no-warnings platforms/dbos/dbos.test.ts",
+    "test:inngest": "node --test-force-exit --no-warnings platforms/inngest/inngest.test.ts",
+    "test:restate": "node --test-force-exit --no-warnings platforms/restate/restate.test.ts",
+    "test:cloudflare": "node --test-force-exit --no-warnings platforms/cloudflare/cloudflare.test.ts",
+    "test:aws": "node --test-force-exit --no-warnings platforms/aws/aws.test.ts"
+  },
+  "dependencies": {
+    "@aws/durable-execution-sdk-js": "^3.3.0",
+    "@aws/durable-execution-sdk-js-testing": "^1.4.2",
+    "@dbos-inc/dbos-sdk": "^5.9.0",
+    "@restatedev/restate-sdk": "^1.19.1",
+    "@restatedev/restate-sdk-clients": "^1.19.1",
+    "@restatedev/restate-server": "^1.8.2",
+    "flow-wing": "link:../packages/core",
+    "inngest": "^4.28.1",
+    "inngest-cli": "^1.60.0",
+    "pg": "^8.23.1",
+    "wrangler": "^4.177.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261229.1",
+    "@types/node": "^24.19.5",
+    "@types/pg": "^8.23.1",
+    "typescript": "^7.1.2"
+  }
+}

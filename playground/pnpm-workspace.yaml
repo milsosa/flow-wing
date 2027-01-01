@@ -1,0 +1,10 @@
+# A root of its own, so that the checks of the library don't install all these platforms
+packages: []
+
+# Only Inngest's server has to be downloaded with a script
+allowBuilds:
+  '@scarf/scarf': false
+  esbuild: false
+  inngest-cli: true
+  protobufjs: false
+  workerd: false
