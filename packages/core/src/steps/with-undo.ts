@@ -3,7 +3,7 @@ import { wrapStep } from '../internal/wrap-step.ts';
 import { checkOptions, mergeOptions } from '../internal/options.ts';
 import { callStep } from '../internal/run-step.ts';
 import { outerFlowHasEnded } from '../internal/inner-steps.ts';
-import { nextPlace } from '../internal/journal.ts';
+import { EndedTooLate, nextPlace, trustOutputType } from '../internal/journal.ts';
 import { makeWorkTracker, workReporter } from '../internal/track-work.ts';
 import { passUndosTo, rollBack, undoList } from '../internal/undo.ts';
 import type { StepOptions } from '../types/options.ts';
@@ -53,7 +53,9 @@ export function withUndo<In, Out, Context, UndoContext = Context>(
       output = await callStep(step, input, { ...scope, [undoList]: undefined, [workReporter]: reportWork }, call);
     } catch (cause) {
       // At once, and not when the flow fails, because the flow may carry on.
-      throw await rollBack([() => undoStep()], cause, scope.path);
+      const lateOutput: Awaited<Out> | undefined =
+        cause instanceof EndedTooLate ? trustOutputType(cause.output) : undefined;
+      throw await rollBack([() => undoStep(lateOutput)], cause, scope.path);
     }
     passUndosTo([() => undoStep(output)], scope[undoList]);
     return output;

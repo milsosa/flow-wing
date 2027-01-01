@@ -1,4 +1,4 @@
-import { messageOf, toFlowError } from '../errors.ts';
+import { FlowError, messageOf, toFlowError } from '../errors.ts';
 import type { Journal, JournalStep } from '../types/flow.ts';
 import type { StepInfo, StepReplay } from '../types/hooks.ts';
 import type { Scope } from '../types/step.ts';
@@ -71,6 +71,17 @@ type StepRecord =
       readonly unneeded?: true;
     };
 
+/** A step did its work, but the flow around it ended while that was being saved. So it fails like any step that is cut short. */
+export class EndedTooLate extends FlowError {
+  /** What its undo needs. */
+  readonly output: unknown;
+
+  constructor(path: readonly string[], cause: unknown, output: unknown) {
+    super(path, cause);
+    this.output = output;
+  }
+}
+
 type JournalScope = Pick<Scope, 'path' | 'signal' | typeof outerFlowHasEnded>;
 
 /** Does the work of a step through the journal of the run, if it has one. */
@@ -102,7 +113,8 @@ export async function runWithJournal<Out>(
     throw toFlowError(error, path);
   }
   if (record.ok) {
-    if (!recorded) onReplay({ ok: true, value: record.output });
+    if (recorded) throwIfEndedTooLate(record.output, scope);
+    else onReplay({ ok: true, value: record.output });
     return trustOutputType(record.output);
   }
   const error = originalError ?? toFlowError(restoreError(record.error), path);
@@ -111,6 +123,10 @@ export async function runWithJournal<Out>(
     onReplay({ ok: false, error: toFlowError(error, path) });
   }
   throw error;
+}
+
+function throwIfEndedTooLate(output: unknown, { path, signal, [outerFlowHasEnded]: hasEnded }: JournalScope) {
+  if (hasEnded?.()) throw new EndedTooLate(path, signal.reason, output);
 }
 
 function recordFailure(error: unknown, { path, signal, [outerFlowHasEnded]: hasEnded }: JournalScope): StepRecord {
