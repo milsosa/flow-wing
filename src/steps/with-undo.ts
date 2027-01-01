@@ -2,7 +2,7 @@ import { ownSettingsOf, withScope } from '../internal/group.ts';
 import { wrapStep } from '../internal/wrap-step.ts';
 import { checkOptions, mergeOptions } from '../internal/options.ts';
 import { callStep } from '../internal/run-step.ts';
-import { nextSavePoint } from '../internal/saving.ts';
+import { nextPlace } from '../internal/journal.ts';
 import { makeWorkTracker, workReporter } from '../internal/track-work.ts';
 import { passUndosTo, rollBack, undoList } from '../internal/undo.ts';
 import type { StepOptions } from '../types/options.ts';
@@ -28,7 +28,7 @@ export function withUndo<In, Out, Context, UndoContext = Context>(
   checkOptions(options);
   return wrapStep<In, Out, Context & UndoContext>(step, async (input, scope, call): Promise<Awaited<Out>> => {
     const label = `undo ${call.label}`;
-    const savedAs = nextSavePoint(scope, label);
+    const place = nextPlace(scope, label);
     const { reportWork, waitUntilEnded } = makeWorkTracker(scope[workReporter]);
     const undoStep = async (output?: Awaited<Out>) => {
       // A step that was cut short may still do its work, and then there is nothing to undo yet.
@@ -39,7 +39,7 @@ export function withUndo<In, Out, Context, UndoContext = Context>(
       // It takes the same lock as its step, but has a timeout and tries of its own.
       const stepOptions = mergeOptions(ownSettingsOf(step).options, call.options);
       const undoOptions = { ...stepOptions, timeout: options?.timeout, retry: options?.retry };
-      return callStep(undoWithOutput, input, undoScope, { label, savedAs, kind: 'undo', options: undoOptions });
+      return callStep(undoWithOutput, input, undoScope, { label, place, kind: 'undo', options: undoOptions });
     };
     let output: Awaited<Out>;
     try {

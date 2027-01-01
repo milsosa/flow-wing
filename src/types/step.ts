@@ -1,6 +1,6 @@
 import type { stepDefaults } from '../internal/options.ts';
 import type { PluginList, plugins } from '../internal/plugins.ts';
-import type { SavePoint, savePoint } from '../internal/saving.ts';
+import type { JournalPlace, journalPlace } from '../internal/journal.ts';
 import type { undoList, UndoList } from '../internal/undo.ts';
 import type { ReportWork, waitForAbandonedWork, workReporter } from '../internal/track-work.ts';
 import type { Hooks } from './hooks.ts';
@@ -51,8 +51,8 @@ export interface Scope<Context = unknown> {
   readonly hooks?: Hooks | readonly Hooks[] | undefined;
   /** Options of the steps that don't set their own. Internal. */
   readonly [stepDefaults]?: StepOptions | undefined;
-  /** How the steps are saved. Internal. */
-  readonly [savePoint]?: SavePoint | undefined;
+  /** Where the step is in the journal of the run. Internal. */
+  readonly [journalPlace]?: JournalPlace | undefined;
   /** The plugins of the app. Internal. */
   readonly [plugins]?: PluginList | undefined;
   /** Told about the work inside a step that has an undo, or a plugin around it. Internal. */

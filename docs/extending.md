@@ -144,7 +144,7 @@ step, and:
 
 It is always the same, from the outside in:
 
-1. [`saveWith`](saving.md): a saved output is used, and nothing below runs.
+1. The [`journal`](saving.md): what it recorded is used, and nothing below runs.
 2. `asResult` turns the failure into a value, and the undo runs, once everything below has given up.
 3. The `run` of plugins, and inside it the hooks.
 4. `retry`.

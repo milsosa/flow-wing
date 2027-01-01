@@ -1,18 +1,17 @@
 // A small stand-in for a platform that carries on after a crash. It saves the outputs in the order in which the steps ended,
 // and gives them back in that order, so that a race ends the same way again.
 
-import type { Flow, RunOptions, SaveWith } from '../../src/index.ts';
+import type { Flow, Journal, RunOptions } from '../../src/index.ts';
 
 /** How a step ended, and how many had started by then. */
 interface SavedStep {
   readonly name: string;
   readonly started: number;
-  readonly value?: unknown;
-  readonly error?: string;
+  readonly record: unknown;
 }
 
 /** What is saved of one run. It outlives a crash. */
-export class Journal {
+export class SavedRun {
   readonly entries: string[] = [];
   async save(entry: string) {
     this.entries.push(entry);
@@ -23,33 +22,29 @@ export class Journal {
 export async function runAgain<In, Out, Context>(
   start: Flow<In, Out, Context>,
   input: In,
-  options: Omit<RunOptions<Context>, 'saveWith'>,
+  options: Omit<RunOptions<Context>, 'journal'>,
   { entries, save }: { entries: readonly string[]; save: (entry: string) => Promise<void> },
 ): Promise<Out> {
   const earlier = entries.map((entry) => JSON.parse(entry) as SavedStep);
   const turns = new Turns(earlier);
   const byName = new Map(earlier.map((saved) => [saved.name, saved]));
 
-  const saveWith: SaveWith = async (name, work) => {
-    turns.start();
-    let saved = byName.get(name);
-    if (saved) {
-      await turns.take(name, async () => {});
-    } else {
-      const outcome = await work().then(
-        (value) => ({ value }),
-        (error: Error) => ({ error: error.message }),
-      );
-      await turns.take(name, async (started) => {
-        const text = JSON.stringify({ name, started, ...outcome });
-        await save(text);
-        saved = JSON.parse(text) as SavedStep; // as it will come back
+  const journal: Journal = {
+    async record({ name }, work) {
+      turns.start();
+      const saved = byName.get(name);
+      const record = saved ? undefined : await work();
+      const text = await new Promise<string>((resolve) => {
+        void turns.take(name, async (started) => {
+          const text = JSON.stringify(saved ?? { name, started, record });
+          if (!saved) await save(text);
+          resolve(text);
+        });
       });
-    }
-    if (saved?.error !== undefined) throw new Error(saved.error);
-    return saved?.value;
+      return (JSON.parse(text) as SavedStep).record; // as it will come back
+    },
   };
-  return start(input, { ...options, saveWith });
+  return start(input, { ...options, journal });
 }
 
 /** Lets steps end one at a time: first those of the earlier run, when as many have started as then, and then the others. */

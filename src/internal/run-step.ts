@@ -8,8 +8,8 @@ import { callWrapped, isWrapped } from './wrap-step.ts';
 import { stepDefaults, mergeOptions } from './options.ts';
 import { canRunInside, runInsidePlugins, plugins } from './plugins.ts';
 import { runTries } from './run-tries.ts';
-import { runWithSaving, savePoint, nextSavePoint } from './saving.ts';
-import type { SavePoint } from './saving.ts';
+import { runWithJournal, journalPlace, nextPlace } from './journal.ts';
+import type { JournalPlace } from './journal.ts';
 import { withTimeLimit } from './timers.ts';
 import { undoOnFailure } from './undo.ts';
 import { untilAborted } from './until-aborted.ts';
@@ -23,8 +23,8 @@ export interface StepCall {
   readonly options?: StepOptions | undefined;
   /** Whether `asResult` turns its failure into a value. */
   readonly handled?: boolean;
-  /** How it is saved, for an undo: its name is given when its step starts, because steps end in any order. */
-  readonly savedAs?: SavePoint | undefined;
+  /** Its place in the journal, for an undo: it is given when its step starts, because steps end in any order. */
+  readonly place?: JournalPlace | undefined;
 }
 
 /** Runs one step as a child of `parent`, and records where it failed if it throws. */
@@ -35,7 +35,7 @@ export async function callStep<In, Out, Context>(
   call: StepCall,
 ): Promise<Awaited<Out>> {
   if (isWrapped(step)) return callWrapped(step, input, parent, call);
-  const { label, kind = 'step', handled = false, savedAs = nextSavePoint(parent, label) } = call;
+  const { label, kind = 'step', handled = false, place = nextPlace(parent, label) } = call;
   const path = [...parent.path, label];
   const settings = ownSettingsOf(step);
   if (settings.plugins && !canRunInside(settings.plugins, parent[plugins])) {
@@ -46,8 +46,8 @@ export async function callStep<In, Out, Context>(
 
   // From the outside in. Each layer can change the scope for the ones inside it.
   const layers: Layer<Awaited<Out>, Context>[] = [
-    // A flow isn't saved, only what it calls: a crash can come in the middle of it.
-    (scope, runInner) => (isGroup(step) ? runInner(scope) : runWithSaving(scope, () => runInner(scope))),
+    // A flow isn't recorded, only what it calls: a crash can come in the middle of it.
+    (scope, runInner) => (isGroup(step) ? runInner(scope) : runWithJournal(scope, kind, () => runInner(scope))),
     (scope, runInner) => runInsidePlugins({ method: 'run', info, options }, scope, runInner),
     (scope, runInner) => runWithHooks({ ...info, signal: scope.signal }, scope.hooks, handled, () => runInner(scope)),
     (scope, runInner) => runTries(options.retry, scope, () => runInner(scope)),
@@ -58,7 +58,7 @@ export async function callStep<In, Out, Context>(
     (runInner, layer) => (scope) => layer(scope, runInner),
     (scope) => callFunction(step, input, scope),
   );
-  return run({ ...parent, path, [savePoint]: savedAs });
+  return run({ ...parent, path, [journalPlace]: place });
 }
 
 type RunInScope<Out, Context> = (scope: Scope<Context>) => Promise<Out>;

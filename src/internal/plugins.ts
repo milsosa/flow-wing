@@ -2,7 +2,7 @@ import type { StepInfo } from '../types/hooks.ts';
 import type { StepOptions } from '../types/options.ts';
 import type { Plugin, Plugins, PluginStep } from '../types/plugin.ts';
 import type { Scope } from '../types/step.ts';
-import { trustOutputType } from './saving.ts';
+import { trustOutputType } from './journal.ts';
 import { withInnerSteps } from './inner-steps.ts';
 import { undoOnFailure } from './undo.ts';
 import { makeWorkTracker, workReporter } from './track-work.ts';

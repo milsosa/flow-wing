@@ -37,7 +37,7 @@ import { cloudflare } from 'flow-wing/cloudflare';
 const double = flow('double', async (n: number, { run }) => run((m: number) => m * 2, n));
 export class Double extends WorkflowEntrypoint<unknown, number> {
   run({ payload }: WorkflowEvent<number>, step: WorkflowStep) {
-    return double(payload, { saveWith: cloudflare(step) });
+    return double(payload, { journal: cloudflare(step) });
   }
 }
 TS
