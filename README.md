@@ -226,5 +226,6 @@ It needs Node 22.12 or later, and works in the browser too. To run a `.ts` file 
 - [Examples](examples/README.md), from a signup to a message handler that is tested against crashes and repeated messages
 - [Coming from version 1](MIGRATION.md)
 
-To work on flow-wing itself: `npm test`, `npm run typecheck` and `npm run lint` check the source, `npm run test:package` checks
-the built package, `npm run bench` measures what a step costs, and `npm run pictures` draws the pictures again.
+To work on flow-wing itself, [install pnpm](https://pnpm.io/installation) and run `pnpm install`. Then `pnpm test`,
+`pnpm typecheck` and `pnpm lint` check the source, `pnpm test:package` checks the built package, `pnpm bench` measures what a
+step costs, and `pnpm pictures` draws the pictures again.

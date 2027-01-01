@@ -17,6 +17,10 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
+      # Takes the version of pnpm from package.json
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
@@ -25,18 +29,15 @@ jobs:
 
       # Builds the package too
       - name: Install dependencies
-        run: npm ci
+        run: pnpm install --frozen-lockfile
 
       - name: Bump version and publish
+        working-directory: packages/core
         run: |
           git config --global user.name "github-actions"
           git config --global user.email "github-actions@github.com"
-          # In a monorepo, npm doesn't make the commit and the tag itself
-          npm version "$VERSION_TYPE" --workspace packages/core --no-git-tag-version
-          version=$(node -p "require('./packages/core/package.json').version")
-          git commit --all --message "chore(release): $version"
-          git tag --annotate "v$version" --message "chore(release): $version"
-          npm publish --workspace packages/core
+          pnpm version "$VERSION_TYPE" --message "chore(release): %s"
+          pnpm publish
           git push --follow-tags
         env:
           VERSION_TYPE: ${{ github.event.inputs.version-type }}

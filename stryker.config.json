@@ -1,5 +1,6 @@
 {
   "testRunner": "vitest",
+  "plugins": ["@stryker-mutator/vitest-runner"],
   "vitest": { "configFile": "vitest.mutation.config.js" },
   "coverageAnalysis": "perTest",
   "mutate": ["packages/core/src/**/*.ts", "!packages/core/src/index.ts"],

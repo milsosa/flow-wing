@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installs the packed tarball into an empty project and uses it the way a user would.
+# Installs the packed tarball into an empty project with npm, and uses it the way a user would.
 # The unit tests run the source, so they cannot notice a package that does not load.
 set -euo pipefail
 package=$(cd "$(dirname "$0")/.." && pwd)
@@ -8,12 +8,12 @@ project=$(mktemp -d)
 trap 'rm -rf "$project"' EXIT
 
 cd "$package"
-npm run build --silent
-tarball=$(npm pack --silent --pack-destination "$project")
+pnpm --silent build
+pnpm --silent pack --out "$project/package.tgz"
 
 cd "$project"
 echo '{"private":true,"type":"module"}' > package.json
-npm install --silent --no-audit --no-fund "./$tarball"
+npm install --silent --no-audit --no-fund ./package.tgz
 # They come from the top of the repository
 test -s node_modules/flow-wing/README.md && test -s node_modules/flow-wing/LICENSE
 cat > index.ts <<'TS'

@@ -1,0 +1,7 @@
+packages:
+  - packages/*
+
+# The mutation tests ask for old versions with known security problems. These can go when Stryker asks for newer ones
+overrides:
+  '@stryker-mutator/core>minimatch': ^11.0.25
+  'typed-rest-client>qs': ^6.16.1

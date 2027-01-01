@@ -373,7 +373,7 @@ describe('a nested flow', () => {
   });
 });
 
-// Checked by `npm run typecheck`, not at run time.
+// Checked by `pnpm typecheck`, not at run time.
 it('checks the types of the options', () => {
   const plugins = { lock: locks(), limit: limits };
   const appFlow = createFlow({ plugins });

@@ -2,7 +2,7 @@ import { globSync, readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { fill, guides } from '../../scripts/samples.ts';
 
-// The guides have to show the samples as they are now. After a change in docs/samples, run: npm run samples
+// The guides have to show the samples as they are now. After a change in docs/samples, run: pnpm samples
 it.each(guides)('%s shows the samples in docs/samples', async (guide) => {
   await expect(fill(guide)).toMatchFileSnapshot(`../../${guide}`);
 });

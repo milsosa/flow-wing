@@ -32,7 +32,7 @@
     "build": "rm -rf dist && tsc -p tsconfig.build.json",
     "test:package": "scripts/check-package.sh",
     "prepack": "cp ../../README.md ../../LICENSE .",
-    "prepublishOnly": "cd ../.. && npm run typecheck && npm test && npm run test:package"
+    "prepublishOnly": "cd ../.. && pnpm typecheck && pnpm test && pnpm test:package"
   },
   "peerDependencies": {
     "@opentelemetry/api": "^1.9.0"
