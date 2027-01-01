@@ -39,8 +39,16 @@ them.
 The options are explained in [Failures](failures.md): [`timeout`](failures.md#limiting-the-time) and
 [`retry`](failures.md#trying-again).
 
-A step is labelled by the name of its function. Minifiers change those, so turn that off for functions, or use a flow, which has a
-name of its own.
+A step is called after its function in errors, logs and saved runs. `named` gives it a name of its own, for a function without one, or
+when a minifier changes the names of your functions:
+
+```ts
+const loadUser = named('loadUser', async (id: string) => db.users.get(id));
+
+await run(loadUser, id); // stays `loadUser` in a minified build
+```
+
+It is still a function that you can call by hand, and an undo follows its name, such as `undo loadUser`. A flow has a name already.
 
 ## A flow is a step too
 

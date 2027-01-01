@@ -3,6 +3,7 @@ export { logTo } from './log-to.ts';
 export { createFlow, flow } from './flow.ts';
 export { asResult } from './steps/as-result.ts';
 export { each } from './steps/each.ts';
+export { named } from './steps/named.ts';
 export { withUndo } from './steps/with-undo.ts';
 
 export type { Flow, MakeFlow, RunOptions, SaveWith } from './types/flow.ts';
