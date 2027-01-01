@@ -2,8 +2,8 @@
 //
 // A customer picks a city, and the web shop holds the cheapest flight and a hotel for them, while they wait for the page.
 //
-// It takes about a second, so it doesn't have to survive a crash: the customer tries again, and a hold that nobody
-// confirms ends by itself after 15 minutes.
+// It takes about a second, so it doesn't have to survive a crash: the customer tries again. This relies on the airline
+// and the hotel: they have to end a hold that nobody confirms.
 //
 // Run it: node examples/hold-trip.ts
 import { once } from 'node:events';
