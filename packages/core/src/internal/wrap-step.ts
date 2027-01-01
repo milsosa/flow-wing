@@ -1,5 +1,6 @@
 import type { Scope, Step } from '../types/step.ts';
 import { ownSettings, ownSettingsOf } from './group.ts';
+import { stepNameIn } from './journal.ts';
 import type { StepCall } from './run-step.ts';
 
 const runWrapper = Symbol('runWrapper');
@@ -19,7 +20,8 @@ export function wrapStep<In, Out, Context, Inner = Out>(
   wrapper: Wrapper<In, Out, Context>,
   name = step.name,
 ): Step<In, Promise<Awaited<Out>>, Context> {
-  const wrapped: Step<In, Promise<Awaited<Out>>, Context> = (input, scope) => wrapper(input, scope, { label: name });
+  const wrapped: Step<In, Promise<Awaited<Out>>, Context> = async (input, scope): Promise<Awaited<Out>> =>
+    wrapper(input, scope, { label: stepNameIn(scope, name) });
   Object.defineProperty(wrapped, 'name', { value: name });
   return Object.assign(wrapped, { [runWrapper]: wrapper, [ownSettings]: ownSettingsOf(step) });
 }

@@ -7,10 +7,8 @@ import { boom, failure, sleep } from './helpers.ts';
 const setUp = () => {
   const log: string[] = [];
   const runner = createRunner();
-  const reserve = withUndo(
-    () => void log.push('reserve'),
-    () => void log.push('release'),
-  );
+  const book = () => void log.push('reserve');
+  const reserve = withUndo(book, () => void log.push('release'));
   const ship = async (ms: number, { signal }: Scope) => {
     await sleep(ms);
     if (!signal.aborted) log.push('ship');

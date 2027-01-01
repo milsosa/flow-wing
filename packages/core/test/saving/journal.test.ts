@@ -1,6 +1,16 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { asResult, createFlow, each, flow, named, withUndo } from '../../src/index.ts';
-import type { Flow, FlowError, Hooks, Journal, JournalStep, Plugin, Scope, StepOptions } from '../../src/index.ts';
+import type {
+  Flow,
+  FlowError,
+  Hooks,
+  Journal,
+  JournalStep,
+  Plugin,
+  Scope,
+  Step,
+  StepOptions,
+} from '../../src/index.ts';
 import { boom, failure, sleep } from '../helpers.ts';
 
 /** Keeps what it records as text, as a platform does. */
@@ -426,8 +436,9 @@ describe('journal', () => {
 
     it('when the run was cancelled', () => {
       const { checkout, undone } = makeCheckout();
+      const hangs = () => new Promise(() => {});
       return dieAndStartAgain(
-        flow('f', (_, { run }) => Promise.all([run(() => new Promise(() => {})), run(checkout)])),
+        flow('f', (_, { run }) => Promise.all([run(hangs), run(checkout)])),
         undone,
         AbortSignal.timeout(40),
       );
@@ -596,15 +607,51 @@ describe('journal', () => {
     const { journal } = memoryJournal();
     const times: Record<string, number> = { A: 20, B: 0 };
     const load = async (name: string) => (await sleep(times[name]!), name);
-    const pay = flow('pay', async (name: string, { run }) =>
-      run(async (loaded: string) => loaded, await run(load, name)),
-    );
+    const send = async (loaded: string) => loaded;
+    const pay = flow('pay', async (name: string, { run }) => run(send, await run(load, name)));
     const slowly = each(load, { concurrency: 1 });
     const f = flow('f', (_, { run }) =>
       Promise.all([run(pay, 'A'), run(pay, 'B'), run(slowly, ['A', 'A']), run(slowly, ['B', 'B'])]),
     );
     const expected = ['A', 'B', ['A', 'A'], ['B', 'B']];
     for (let i = 0; i < 2; i++) expect(await f(undefined, { journal })).toEqual(expected);
+  });
+
+  describe('needs a name for each step, or a changed flow would get back the output of another one', () => {
+    const makeStep = () => () => 1;
+    const needsName =
+      "f > step: a run with a journal needs a name for each step: use a named function, or named('loadUser', fn)";
+
+    it.each<[string, Step<undefined, unknown>]>([
+      ['a step', makeStep()],
+      ['one with an undo', withUndo(makeStep(), boom)],
+      ['one whose failure is a value', asResult(makeStep())],
+      ['one with an empty name', named('', () => 1)],
+    ])('and refuses %s without one before it starts', async (_, step) => {
+      const { journal, names } = memoryJournal();
+      const f = flow('f', (_, { run }) => run(step));
+      const error = await failure(f(undefined, { journal }));
+      expect(error.message).toBe(needsName);
+      expect(error.cause).toBeInstanceOf(TypeError);
+      expect(names()).toEqual([]);
+      expect(await f()).toBeDefined();
+    });
+
+    it('also when a step calls it by hand', async () => {
+      const { journal, names } = memoryJournal();
+      const undo = vi.fn();
+      const outer = (_: undefined, scope: Scope) => withUndo(makeStep(), undo)(undefined, scope);
+      const f = flow('f', (_, { run }) => run(outer));
+      expect((await failure(f(undefined, { journal }))).message).toBe(needsName.replace('f >', 'f > outer >'));
+      expect(names()).toEqual(['f > outer']);
+      expect(undo).not.toHaveBeenCalled();
+    });
+
+    it('but not inside each, which names it by its item', async () => {
+      const { journal, names } = memoryJournal();
+      await flow('f', (_, { run }) => run(each(makeStep()), [1, 2]))(undefined, { journal });
+      expect(names()).toEqual(['f > each > [0]', 'f > each > [1]']);
+    });
   });
 
   it('names an undo by its step, so that each runs once however the steps ended', async () => {
@@ -619,10 +666,8 @@ describe('journal', () => {
         return alive ? record : new Promise(() => {});
       },
     };
-    const pay = withUndo(
-      async (name: string) => (await sleep(name === 'A' ? 20 : 0), name),
-      (name) => void refunds.push(name),
-    );
+    const charge = async (name: string) => (await sleep(name === 'A' ? 20 : 0), name);
+    const pay = withUndo(charge, (name) => void refunds.push(name));
     const f = flow('f', async (_, { run }) => {
       await Promise.all([run(pay, 'A'), run(pay, 'B')]);
       await run(boom);
@@ -712,9 +757,11 @@ describe('journal', () => {
 
   it('records something else than an error that was thrown', async () => {
     const { journal, records } = memoryJournal();
-    const f = flow('f', (_, { run }) => run(() => Promise.reject('sold out'), undefined));
-    for (let i = 0; i < 2; i++) expect((await failure(f(undefined, { journal }))).message).toBe('f > step: sold out');
-    expect(records.get('f > step')).toBe('{"ok":false,"error":{"name":"Error","message":"sold out"}}');
+    const reserve = () => Promise.reject('sold out');
+    const f = flow('f', (_, { run }) => run(reserve, undefined));
+    for (let i = 0; i < 2; i++)
+      expect((await failure(f(undefined, { journal }))).message).toBe('f > reserve: sold out');
+    expect(records.get('f > reserve')).toBe('{"ok":false,"error":{"name":"Error","message":"sold out"}}');
   });
 
   it('records where a flow failed that a step called by hand, and what could not be undone', async () => {

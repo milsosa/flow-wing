@@ -22,6 +22,18 @@ type PlaceInRun = Marks & Pick<Scope, 'id' | 'path'>;
 /** Whether its steps are saved. Then a cancelled flow still gets back the steps that are, and only new work is refused. */
 export const hasJournal = (scope: Marks) => markOf(scope, journalPlace)?.journal !== undefined;
 
+/**
+ * The name of a step in paths. Without one of its own it is "step", but not in a run with a journal: when the code changes while a run
+ * is open, one such step would get back the output of another.
+ */
+export function stepNameIn(scope: Marks & Pick<Scope, 'path'>, ownName: string): string {
+  if (ownName) return ownName;
+  const name = 'step';
+  if (!hasJournal(scope)) return name;
+  const message = "a run with a journal needs a name for each step: use a named function, or named('loadUser', fn)";
+  throw new FlowError([...scope.path, name], new TypeError(message));
+}
+
 /** The place of a whole run, around its first flow. A flow that a step calls by hand counts as one more call of that step. */
 export function startJournal(journal: Journal | undefined, scope: PlaceInRun): JournalPlace {
   const { id, path } = scope;
