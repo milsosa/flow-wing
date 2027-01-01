@@ -41,7 +41,7 @@ export interface Journal {
   /**
    * Does the work and saves what it returns, or returns what was saved for this step before. `work` also returns normally when
    * the step failed, with the failure as plain data, so a platform has no reason to try it again. If it calls `work` again because
-   * saving failed, the step doesn't run twice.
+   * saving failed, the step doesn't run twice. If this rejects, the run stops without undoing anything, so that it can carry on later.
    */
   record(step: JournalStep, work: () => Promise<unknown>): Promise<unknown>;
 }

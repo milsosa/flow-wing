@@ -1,5 +1,5 @@
 import { toFlowError } from '../errors.ts';
-import type { StepInfo } from '../types/hooks.ts';
+import type { StepInfo, StepReplay } from '../types/hooks.ts';
 import type { StepOptions } from '../types/options.ts';
 import type { Scope, Step } from '../types/step.ts';
 import { stepFunctionOf, isGroup, ownSettingsOf } from './group.ts';
@@ -48,16 +48,14 @@ export async function callStep<In, Out, Context>(
   // From the outside in. Each layer can change the scope for the ones inside it.
   const layers: Layer<Awaited<Out>, Context>[] = [
     // A flow isn't recorded, only what it calls: a crash can come in the middle of it.
-    (scope, runInner) =>
-      isGroup(step)
-        ? runInner(scope)
-        : runWithJournal(
-            place,
-            scope,
-            kind,
-            () => runInner(scope),
-            (result) => tellReplay(info, scope.hooks, result),
-          ),
+    (scope, runInner) => {
+      if (!isGroup(step)) {
+        const onReplay = (result: StepReplay) => tellReplay(info, scope.hooks, result);
+        return runWithJournal(place, scope, kind, () => runInner(scope), onReplay);
+      }
+      place.journal?.throwIfFailed();
+      return runInner(scope);
+    },
     (scope, runInner) => runInsidePlugins({ method: 'run', info, options }, scope, runInner),
     (scope, runInner) =>
       runWithHooks({ ...info, signal: scope.signal }, scope.hooks, handled, (tellRetry) =>

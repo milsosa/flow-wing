@@ -1,5 +1,6 @@
 import { messageOf } from './errors.ts';
 import type { FlowError } from './errors.ts';
+import { isCancelled } from './internal/hooks.ts';
 import type { Hooks } from './types/hooks.ts';
 
 /** Anything with these two methods, such as `console` or a pino logger. */
@@ -18,10 +19,11 @@ export interface Logger {
 export function logTo(logger: Logger): Hooks {
   const loggedErrors = new WeakSet<object>();
   return {
-    onEnd: ({ path, signal }, result) => {
+    onEnd: (step, result) => {
+      const { path } = step;
       const line = (outcome: string) => `${outcome.padEnd(9)} ${path.join(' > ')} (${Math.round(result.ms)} ms)`;
       if (result.ok) return logger.info(line('ok'));
-      if (signal.aborted) return logger.info(line('cancelled'));
+      if (isCancelled(step, result.error)) return logger.info(line('cancelled'));
 
       const { error, handled } = result;
       if (handled) return logger.info(`${line('handled')}: ${messageOf(error.cause)}`);

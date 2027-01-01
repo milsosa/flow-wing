@@ -9,7 +9,7 @@ import { untilAborted } from './until-aborted.ts';
 export const journalPlace = Symbol('journalPlace');
 export interface JournalPlace extends Pick<JournalStep, 'name' | 'position'> {
   /** Missing when nothing is saved. Its steps are counted anyway, for their idempotency keys. */
-  readonly journal: Journal | undefined;
+  readonly journal: RunJournal | undefined;
   /** Whether it's part of a run with a journal, also in a flow that a step calls by hand, which isn't saved on its own. */
   readonly isInSavedRun: boolean;
   readonly idempotencyKey: string;
@@ -19,13 +19,58 @@ export interface JournalPlace extends Pick<JournalStep, 'name' | 'position'> {
   calls: number;
 }
 
+/**
+ * The journal of one run. When it fails, nobody knows what was saved, so the run ends as in a crash, and carries on when it starts
+ * again: all that is running is cancelled, nothing else can start, no undo either, and nothing more is saved.
+ */
+export class RunJournal {
+  private readonly journal: Journal;
+  /** Cancels the run. */
+  private readonly canceller: AbortController;
+  private readonly failure = new AbortController();
+
+  constructor(journal: Journal, canceller: AbortController) {
+    this.journal = journal;
+    this.canceller = canceller;
+  }
+
+  throwIfFailed() {
+    this.failure.signal.throwIfAborted();
+  }
+
+  /** Like the `record` of the journal. */
+  async record(step: JournalStep, work: () => Promise<unknown>, path: readonly string[]): Promise<unknown> {
+    this.throwIfFailed();
+    const workToSave = async () => {
+      const result = await work();
+      this.throwIfFailed(); // or a step that was cut short by that would not run again
+      return result;
+    };
+    try {
+      return await untilAborted((async () => this.journal.record(step, workToSave))(), this.failure.signal);
+    } catch (cause) {
+      const error = toFlowError(cause, path);
+      this.failure.abort(error); // only the first one counts
+      this.canceller.abort(this.failure.signal.reason);
+      throw this.failure.signal.reason;
+    }
+  }
+
+  /** Ends the run with the error of the journal if it failed, whatever the flow made of it. */
+  async endRun<Out>(output: Promise<Out>): Promise<Out> {
+    await Promise.allSettled([output]);
+    this.throwIfFailed();
+    return output;
+  }
+}
+
 type PlaceInRun = Pick<Scope, 'id' | 'path' | typeof journalPlace>;
 
 export const isInSavedRun = (scope: Pick<Scope, typeof journalPlace>) => scope[journalPlace]?.isInSavedRun ?? false;
 
 /** The place of a whole run, around its first flow. A flow that a step calls by hand counts as one more call of that step. */
 export const startJournal = (
-  journal: Journal | undefined,
+  journal: RunJournal | undefined,
   { id, path, [journalPlace]: outer }: PlaceInRun,
 ): JournalPlace => ({
   journal,
@@ -107,12 +152,7 @@ export async function runWithJournal<Out>(
         return recordFailure(error, scope);
       },
     ));
-  let record: StepRecord;
-  try {
-    record = trustOutputType(await journal.record({ name, position, kind }, workToRecord));
-  } catch (error) {
-    throw toFlowError(error, path);
-  }
+  const record: StepRecord = trustOutputType(await journal.record({ name, position, kind }, workToRecord, path));
   if (record.ok) {
     if (!recorded) onReplay({ ok: true, value: record.output });
     else if (scope[outerFlowHasEnded]?.()) throw new EndedTooLate(path, scope.signal.reason, record.output);

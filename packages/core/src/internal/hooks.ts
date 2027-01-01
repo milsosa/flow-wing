@@ -1,4 +1,5 @@
 import { toFlowError } from '../errors.ts';
+import type { FlowError } from '../errors.ts';
 import type { Hooks, StepInfo, StepReplay, StepResult, StepRetry } from '../types/hooks.ts';
 
 type GivenHooks = Hooks | readonly Hooks[] | undefined;
@@ -55,10 +56,13 @@ export async function runWithHooks<Out>(
   }
 }
 
+/** Whether a step failed because it was cancelled. When the journal failed the run is cancelled too, but that error is the failure. */
+export const isCancelled = ({ signal }: StepInfo, error: FlowError) => signal.aborted && signal.reason !== error;
+
 /** A cancelled step isn't handled: `asResult` lets the run end. */
 function callFailureHooks(hooks: readonly Hooks[], step: StepInfo, cause: unknown, handled: boolean, ms: number) {
   const error = toFlowError(cause, step.path);
-  const cancelled = step.signal.aborted;
+  const cancelled = isCancelled(step, error);
   const result: StepResult = { ok: false, error, handled: handled && !cancelled, ms };
   callHooks(hooks, (hook) => hook.onEnd?.(step, result));
   if (!handled && !cancelled) callHooks(hooks, (hook) => hook.onFail?.(step, error));

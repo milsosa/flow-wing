@@ -6,7 +6,7 @@ import { checkOptions, stepDefaults } from './internal/options.ts';
 import { sortPlugins, plugins } from './internal/plugins.ts';
 import type { PluginList } from './internal/plugins.ts';
 import { callStep } from './internal/run-step.ts';
-import { journalPlace, startJournal } from './internal/journal.ts';
+import { journalPlace, RunJournal, startJournal } from './internal/journal.ts';
 import type { Flow, MakeFlow, MetaOption, RunOptions } from './types/flow.ts';
 import type { FlowDefaults, StepOptions } from './types/options.ts';
 import type { NoPlugins, Plugins } from './types/plugin.ts';
@@ -68,18 +68,22 @@ function makeFlow<In, Out, Context, Given extends Plugins, Meta>(
     const { signal = new AbortController().signal, path = [], id = crypto.randomUUID(), journal } = runOptions;
     // Left out only when the flow declares no context: `Flow` requires it otherwise.
     const context = runOptions.context as Context;
-    const place = startJournal(journal, { ...runOptions, id, path });
-    const scope = {
-      context,
-      id,
-      idempotencyKey: place.idempotencyKey,
-      signal,
-      path,
-      hooks: runOptions.hooks,
-      [plugins]: setup?.plugins,
-      [journalPlace]: place,
-    };
-    return withCanceller(scope, (runScope) => callStep(startRun, input, runScope, { label: name }));
+    return withCanceller({ signal }, (cancelScope, canceller) => {
+      const runJournal = journal && new RunJournal(journal, canceller);
+      const place = startJournal(runJournal, { ...runOptions, id, path });
+      const scope = {
+        ...cancelScope,
+        context,
+        id,
+        idempotencyKey: place.idempotencyKey,
+        path,
+        hooks: runOptions.hooks,
+        [plugins]: setup?.plugins,
+        [journalPlace]: place,
+      };
+      const output = callStep(startRun, input, scope, { label: name });
+      return runJournal ? runJournal.endRun(output) : output;
+    });
   };
   const runAsStep = (input: In, outerScope: Scope<Context>) => {
     const scope = {

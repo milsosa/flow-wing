@@ -22,8 +22,8 @@ export async function withInnerSteps<Out, Context>(
     scope[workReporter]?.(running, scope);
     // When the run is cancelled, the inner steps are too. Let them clean up: their errors say more precisely where.
     const output = await untilAborted(running, signal, () => innerSteps.waitForFirstError());
-    signal.throwIfAborted();
     await innerSteps.endUnneeded();
+    signal.throwIfAborted();
     return output;
   } catch (cause) {
     await innerSteps.cancelAndWait(cause);

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { asResult, createFlow, each, flow, named, withUndo } from '../../src/index.ts';
+import { asResult, createFlow, each, flow, logTo, named, withUndo } from '../../src/index.ts';
 import type { Flow, FlowError, Hooks, Journal, JournalStep, Plugin, Scope, StepOptions } from '../../src/index.ts';
 import { boom, failure, sleep } from '../helpers.ts';
 
@@ -565,25 +565,161 @@ describe('journal', () => {
     expect(ship).not.toHaveBeenCalled();
   });
 
-  it('fails the run with the path of the step if the journal fails', async () => {
-    const refund = vi.fn();
-    const f = flow('f', async (_, { run }) => {
-      await run(withUndo(charge, refund), 1);
-      await run(function ship() {});
-    });
-    for (const broken of ['f > charge', 'f > ship', 'f > undo charge']) {
+  describe('when it fails', () => {
+    /** Can't save or give back anything for the step with this name, until it is repaired. */
+    const failingFor = (broken: string, when: 'before' | 'after' = 'after') => {
+      const memory = memoryJournal();
+      let isBroken = true;
       const journal: Journal = {
-        async record({ name }, work) {
-          const record = await work();
-          if (name === broken || (broken === 'f > undo charge' && name === 'f > ship'))
-            throw new Error(`no space for ${name}`);
-          return record;
+        async record(step, work) {
+          if (!isBroken || step.name !== broken) return memory.journal.record(step, work);
+          if (when === 'after') await work();
+          throw new Error(`no space for ${step.name}`);
         },
       };
+      return { ...memory, journal, repair: () => (isBroken = false) };
+    };
+
+    it.each(['before', 'after'] as const)('undoes nothing, and the run can carry on: %s the work', async (when) => {
+      const refund = vi.fn();
+      const pay = vi.fn(charge);
+      const ship = vi.fn(() => 'shipped');
+      const f = flow('f', async (_, { run }) => {
+        await run(withUndo(named('pay', pay), refund), 1);
+        return run(withUndo(named('ship', ship), refund));
+      });
+      for (const broken of ['f > pay', 'f > ship']) {
+        pay.mockClear();
+        const { journal, repair } = failingFor(broken, when);
+        const error = await failure(f(undefined, { journal }));
+        expect(error.message).toBe(`${broken}: no space for ${broken}`);
+        repair();
+        expect(await f(undefined, { journal })).toBe('shipped');
+        expect(pay).toHaveBeenCalledTimes(broken === 'f > pay' && when === 'after' ? 2 : 1);
+      }
+      expect(refund).not.toHaveBeenCalled();
+    });
+
+    it('stops the undos that are left, and they run when the run starts again', async () => {
+      const undone: string[] = [];
+      const step = (name: string) =>
+        withUndo(
+          named(name, () => name),
+          () => void undone.push(name),
+        );
+      const inner = flow('inner', (_, { run }) => run(step('b')));
+      const f = flow('f', async (_, { run }) => {
+        await run(step('a'));
+        await run(inner);
+        await run(boom);
+      });
+      const { journal, repair } = failingFor('f > inner > undo b', 'before');
       const { message } = await failure(f(undefined, { journal }));
-      expect(message).toContain(`${broken}: no space for ${broken}`);
-    }
-    expect(refund).toHaveBeenCalledTimes(3);
+      expect(message).toBe('f > inner > undo b: no space for f > inner > undo b');
+      expect(undone).toEqual([]);
+      repair();
+      expect((await failure(f(undefined, { journal }))).message).toBe(`f > ${boom.name}: boom`);
+      expect(undone).toEqual(['b', 'a']);
+    });
+
+    it('saves nothing of the steps that it cut short, so that they run again', async () => {
+      const slow = vi.fn(() => sleep(20).then(() => 'slow'));
+      const both = flow('both', (_, { run }) => Promise.all([run(named('slow', slow)), run(charge, 1)]));
+      const leaving = flow('both', async (_, { run }) => {
+        const slowOne = run(named('slow', slow));
+        const paid = await run(charge, 1).catch(() => undefined);
+        return paid && [await slowOne, paid]; // after the failure it leaves without waiting
+      });
+      for (const start of [both, leaving]) {
+        slow.mockClear();
+        const { journal, repair, names } = failingFor('both > charge');
+        await failure(start(undefined, { journal }));
+        await sleep(30);
+        expect(names()).toEqual([]);
+        repair();
+        expect(await start(undefined, { journal })).toEqual(['slow', 'paid 1']);
+        expect(slow).toHaveBeenCalledTimes(2);
+      }
+    });
+
+    it('stops the flows beside it too: none tries again, and no failure counts as handled', async () => {
+      const onRetry = vi.fn();
+      const ends: unknown[] = [];
+      const beside = flow('beside', async (_, { run }) => {
+        await sleep(5);
+        await run(charge, 1);
+      });
+      const f = flow('f', (_, { run }) =>
+        Promise.all([run(charge, 1), run(asResult(beside), undefined, { retry: { attempts: 3, delay: 0 } })]),
+      );
+      const onEnd: Hooks['onEnd'] = ({ name }, result) => ends.push([name, result.ok || result.handled]);
+      await failure(f(undefined, { journal: failingFor('f > charge').journal, hooks: { onRetry, onEnd } }));
+      expect(onRetry).not.toHaveBeenCalled();
+      expect(ends).toEqual([
+        ['charge', true],
+        ['beside', false],
+        ['f', false],
+      ]);
+    });
+
+    it('ends at once, also when another step only ends when it is cancelled', async () => {
+      const waits = (_: void, { signal }: Scope) =>
+        new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason)));
+      const f = flow('f', (_, { run }) => Promise.all([run(waits), run(charge, 1)]));
+      const { message } = await failure(f(undefined, { journal: failingFor('f > charge').journal }));
+      expect(message).toBe('f > charge: no space for f > charge');
+    });
+
+    it('starts no undo that is a flow', async () => {
+      const undo = vi.fn();
+      const f = flow('f', async (_, { run }) => {
+        await run(withUndo(charge, flow('undo', undo)), 1);
+        await run(boom);
+      });
+      await failure(f(undefined, { journal: failingFor('f > boom').journal }));
+      expect(undo).not.toHaveBeenCalled();
+    });
+
+    it('tells the hooks that the run failed, and was not cancelled', async () => {
+      const onFail = vi.fn();
+      const ends: [string, boolean][] = [];
+      const lines: string[] = [];
+      const log = (line: string) => void lines.push(line);
+      const watching: Hooks = {
+        onFail: ({ name }, { message }) => onFail(name, message),
+        onEnd: ({ name }, { ok }) => ends.push([name, ok]),
+      };
+      const f = flow('f', (_, { run }) =>
+        Promise.race([run(named('fast', () => 1)), run(named('slow', () => sleep(20)))]),
+      );
+      const hooks = [watching, logTo({ info: log, error: log })];
+      await failure(f(undefined, { journal: failingFor('f > slow').journal, hooks }));
+      expect(onFail.mock.calls).toEqual([['f', 'f > slow: no space for f > slow']]);
+      expect(ends.at(-1)).toEqual(['f', false]);
+      expect(lines.at(-1)).toContain('no space');
+    });
+
+    it('fails the run, whatever the flow makes of it, and starts no other step or try', async () => {
+      const next = vi.fn();
+      const starts: string[] = [];
+      const hooks: Hooks = { onStart: ({ name }) => starts.push(name) };
+      const inner = flow('inner', async (_, { run }) => {
+        await run(charge, 1);
+      });
+      const f = flow('f', async (_, { run }) => {
+        await run(asResult(inner), undefined, { retry: { attempts: 3, delay: 0 } }).catch(() => {});
+        await run(next, undefined).catch(() => {});
+        await run(flow('other', next)).catch(() => {});
+        return 'done';
+      });
+      const { journal } = failingFor('f > inner > charge');
+      const retries = vi.fn();
+      const { message } = await failure(f(undefined, { journal, hooks: { ...hooks, onRetry: retries } }));
+      expect(message).toBe('f > inner > charge: no space for f > inner > charge');
+      expect(next).not.toHaveBeenCalled();
+      expect(retries).not.toHaveBeenCalled();
+      expect(starts).toEqual(['f', 'inner', 'charge']);
+    });
   });
 });
 

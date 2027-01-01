@@ -35,6 +35,10 @@ await placeOrder(order, { context, journal });
 `work` returns normally when a step failed too, with the failure as plain data. So a step that failed stays failed after a crash,
 and the platform doesn't try it again on top of your own `retry`.
 
+If the journal itself fails, such as when its database is away, the run stops where it is. Steps that are running
+are cancelled and not saved, no other step starts, and nothing is undone. Start the run again with the same `id`, and it carries on, as
+after a crash.
+
 DBOS and AWS durable functions only carry on a run whose steps end in the same order as before. So on these two, call steps one after
 another, and use `each` with `concurrency: 1`.
 

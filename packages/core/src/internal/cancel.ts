@@ -7,9 +7,9 @@ export const outerFlowHasEnded = Symbol('outerFlowHasEnded');
 export const cancellers = Symbol('cancellers');
 
 /** Runs `work` in a scope that can be cancelled without the ones around it. It is also cancelled when they are. */
-export async function withCanceller<Out, Context>(
-  scope: Scope<Context>,
-  work: (scope: Scope<Context>, canceller: AbortController) => Promise<Out>,
+export async function withCanceller<Out, Given extends Pick<Scope, 'signal' | typeof cancellers>>(
+  scope: Given,
+  work: (scope: Given, canceller: AbortController) => Promise<Out>,
 ): Promise<Out> {
   const { signal, [cancellers]: outer = [] } = scope;
   const canceller = new AbortController();

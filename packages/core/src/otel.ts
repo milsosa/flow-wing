@@ -1,6 +1,7 @@
 import { context, metrics, SpanStatusCode, trace } from '@opentelemetry/api';
 import type { Attributes, Span } from '@opentelemetry/api';
 import type { FlowError } from './errors.ts';
+import { isCancelled } from './internal/hooks.ts';
 import type { Hooks, StepInfo, StepResult } from './types/hooks.ts';
 
 /** The buckets that OpenTelemetry recommends for the duration of HTTP requests, in seconds. */
@@ -54,7 +55,7 @@ export function openTelemetry({ spanName = ({ name }) => name }: TelemetryOption
 function describeEnd(step: StepInfo, result: StepResult): { attributes: Attributes; failure?: FlowError } {
   const attributes = attributesOf(step);
   if (result.ok) return { attributes };
-  if (step.signal.aborted) return { attributes: { ...attributes, 'flow.cancelled': true } };
+  if (isCancelled(step, result.error)) return { attributes: { ...attributes, 'flow.cancelled': true } };
   if (result.handled) attributes['flow.handled'] = true;
   return { attributes: { ...attributes, 'error.type': errorTypeOf(result.error.cause) }, failure: result.error };
 }
