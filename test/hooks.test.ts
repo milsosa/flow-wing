@@ -96,19 +96,32 @@ describe('hooks', () => {
     expect(seen).toEqual(['start b', 'end b']);
   });
 
-  it("can't break a step: what they throw is reported on its own", async () => {
-    const reported = vi.spyOn(globalThis, 'queueMicrotask').mockImplementation(() => {});
+  it("can't break a step: what they throw is logged", async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
     const hooks: Hooks = { onStart: boom, runInside: boom, onEnd: boom, onFail: boom };
     expect(await flow('f', (_, { run }) => run(() => 1))(undefined, { hooks })).toBe(1);
-    expect(reported).toHaveBeenCalledTimes(6);
+    expect(logged).toHaveBeenCalledTimes(6);
     expect((await failure(flow('f', () => Promise.reject('sold out'))(undefined, { hooks }))).message).toBe(
       'f: sold out',
     );
-    expect(reported).toHaveBeenCalledTimes(10);
+    expect(logged).toHaveBeenCalledTimes(10);
     await flow('f', () => {})(undefined, { hooks: { when: boom } });
-    expect(reported).toHaveBeenCalledTimes(11);
-    expect(() => reported.mock.calls[0]?.[0]()).toThrow('boom');
-    reported.mockRestore();
+    expect(logged).toHaveBeenCalledTimes(11);
+    expect(logged).toHaveBeenLastCalledWith('A hook failed:', new Error('boom'));
+    logged.mockRestore();
+  });
+
+  it("can't break the process either when they are async and fail", async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const fail = async () => boom();
+    const hooks: Hooks = { onStart: fail, onEnd: fail };
+    await flow('f', () => {})(undefined, { hooks });
+    await vi.waitFor(() => expect(logged).toHaveBeenCalledTimes(2));
+    await failure(flow('f', boom)(undefined, { hooks: { onFail: fail } }));
+    await vi.waitFor(() => expect(logged).toHaveBeenCalledTimes(3));
+    await flow('f', () => {})(undefined, { hooks: { onStart: () => {} } }); // has nothing else to call
+    expect(logged).toHaveBeenCalledTimes(3);
+    logged.mockRestore();
   });
 
   describe('from createFlow', () => {
