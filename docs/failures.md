@@ -13,6 +13,8 @@ A flow rejects with a `FlowError`:
 
 In a flow, `try` and `catch` work as in any function. This one asks a second service when the first has given up:
 
+<!-- docs/samples/failures/other-service.ts -->
+
 ```ts
 const findRate = flow('findRate', async (currency: string, { run }) => {
   try {
@@ -26,6 +28,8 @@ const findRate = flow('findRate', async (currency: string, { run }) => {
 For steps that run at once, use `asResult`. It turns a failure into a value, as `Promise.allSettled` does, so that one failure
 doesn't end the others:
 
+<!-- docs/samples/failures/as-result.ts -->
+
 ```ts
 const results = await run(each(asResult(sendInvite)), guests);
 const invited = results.filter(({ ok }) => ok); // each one is { ok: true, value } or { ok: false, error }
@@ -36,6 +40,8 @@ stops it.
 
 ## Limiting the time
 
+<!-- docs/samples/failures/time-limit.ts -->
+
 ```ts
 await run(callBank, payment, { timeout: 2000 }); // milliseconds
 ```
@@ -43,6 +49,8 @@ await run(callBank, payment, { timeout: 2000 }); // milliseconds
 After that the step fails, and its `signal` tells it to stop. An answer that comes later is ignored.
 
 ## Trying again
+
+<!-- docs/samples/failures/try-again.ts -->
 
 ```ts
 await run(callBank, payment, { timeout: 2000, retry: { attempts: 3 } }); // 3 tries, of 2 seconds each
@@ -62,6 +70,8 @@ come back at the same moment.
 
 A declined card stays declined, so it can fail at once, while a timeout gets three tries:
 
+<!-- docs/samples/failures/which-errors.ts -->
+
 ```ts
 await run(callBank, payment, {
   retry: { attempts: 3, shouldRetry: ({ cause }) => !(cause instanceof CardDeclined) }, // an error of your own
@@ -70,6 +80,8 @@ await run(callBank, payment, {
 
 For rules of your own, `retry` can be a function. It gets the error and how many tries have failed, and returns the milliseconds to
 wait, or `false` to give up:
+
+<!-- docs/samples/failures/when-server-says.ts -->
 
 ```ts
 // Your own error, thrown by loadCustomer when the server answers "too many requests" and how long to wait
@@ -91,6 +103,8 @@ work only once.
 `createFlow` gives you a `flow` with defaults for all of its steps. An app can have several, such as one for web requests with short
 times and one for nightly jobs with more tries:
 
+<!-- docs/samples/failures/defaults.ts -->
+
 ```ts
 export const flow = createFlow({ timeout: 1000, retry: { attempts: 3 }, hooks: logTo(console) });
 
@@ -108,6 +122,8 @@ const placeOrder = flow('placeOrder', async (order: Order, { run }) => {
 
 Options that you give to a flow count for all of it. This gives each try 1 second, and all of them together 5:
 
+<!-- docs/samples/failures/limit-for-all-tries.ts -->
+
 ```ts
 const charge = flow('charge', (order: Order, { run }) =>
   run(chargeCard, order, { timeout: 1000, retry: { attempts: 5 } }),
@@ -118,6 +134,8 @@ await run(charge, order, { timeout: 5000 });
 
 ## Cancelling
 
+<!-- docs/samples/failures/cancel.ts -->
+
 ```ts
 await signup(email, { signal: AbortSignal.timeout(5000) });
 ```
@@ -125,6 +143,8 @@ await signup(email, { signal: AbortSignal.timeout(5000) });
 The flow rejects at once, or as soon as it has [undone](#undoing) what was finished, and the error names the step that was running.
 JavaScript can't stop a function from outside, so that step carries on in the background unless it uses `signal`. Pass it on
 wherever you can:
+
+<!-- docs/samples/failures/pass-signal.ts -->
 
 ```ts
 const loadUser = async (id: string, { signal }: Scope) => {
@@ -141,6 +161,8 @@ something failed, which is a saga over your event bus.
 
 `withUndo` is for what is left: one process that changes things in several places, and would leave a mess behind if it stopped
 halfway. Here, files without a record:
+
+<!-- docs/samples/failures/undo.ts -->
 
 ```ts
 const savePhoto = withUndo(uploadPhoto, deletePhoto);
@@ -180,6 +202,8 @@ What is undone when:
 ### Cleaning up in any case
 
 An undo is for failures. To clean up in any case, such as closing a file, use JavaScript's own `await using` in the flow:
+
+<!-- docs/samples/failures/close-file.ts -->
 
 ```ts
 const importFile = flow('importFile', async (path: string, { run }) => {

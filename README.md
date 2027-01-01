@@ -9,6 +9,8 @@ logs. They often come late and one at a time, until the few lines that matter ar
 JavaScript gives us good building blocks for this, such as `async`/`await` and `AbortSignal`. flow-wing is a small layer on top of
 them. The happy path stays the code you read, and what protects it has a fixed place beside it:
 
+<!-- docs/samples/readme/set-once.ts -->
+
 ```ts
 // Set once: every step of the flows made with it gets a time limit, retries and a log line
 const flow = createFlow({ timeout: 2000, retry: { attempts: 3 }, hooks: logTo(console) });
@@ -35,6 +37,8 @@ npm install flow-wing
 ```
 
 Save this as `invoice.ts`, and run it with `node invoice.ts`:
+
+<!-- docs/samples/readme/try-it.ts -->
 
 ```ts
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -72,6 +76,8 @@ await sendInvoice({ id: 42, email: 'jane@example.com' });
 ```
 
 The email is sent although one service failed and another was too slow, and the log says what happened:
+
+<!-- docs/samples/readme/try-it.txt -->
 
 ```
 ok        sendInvoice > loadCustomer (2 ms)
@@ -119,6 +125,8 @@ Each of these is a good choice for something else:
 
 A web shop holds a flight and a hotel while the customer waits. A slow airline must not keep them waiting, and nothing may
 stay held if the hotel is full or the customer closes the page:
+
+<!-- docs/samples/readme/hold-trip.ts -->
 
 ```ts
 import { asResult, each, flow, withUndo } from 'flow-wing';
@@ -180,6 +188,8 @@ To see what a flow does, and to add your own parts:
 | `saveWith: cloudflare(step)`            | saves each step, to carry on after a crash      | [Saving](docs/saving.md)                   |
 
 A flow is an async function, so you call it. The second argument is optional, unless a step needs a context:
+
+<!-- docs/samples/readme/run-options.ts -->
 
 ```ts
 const user = await signup('jane@example.com', {

@@ -6,6 +6,8 @@ starts the run again, and the steps that were done give back their saved output.
 
 The flow stays the same. The run says with `saveWith` how its steps are saved:
 
+<!-- docs/samples/saving/cloudflare.ts -->
+
 ```ts
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from 'cloudflare:workers';
 import { cloudflare } from 'flow-wing/cloudflare';
@@ -22,6 +24,8 @@ export class OrderWorkflow extends WorkflowEntrypoint<Env, Order> {
 `cloudflare` also turns off the retries of the platform, because flow-wing already tries again.
 
 For any other platform, `saveWith` is one function. It gets a name and the work, and returns the output:
+
+<!-- docs/samples/saving/dbos.ts -->
 
 ```ts
 // DBOS, which saves to your Postgres database
@@ -52,6 +56,8 @@ A saved step doesn't run again, so its plugins and hooks aren't called either.
 
 Let the platform wait, because it can stop the process meanwhile. Put its function into the context, and the flow stays the same on
 each platform:
+
+<!-- docs/samples/saving/wait-for-days.ts -->
 
 ```ts
 const DAY = 24 * 60 * 60 * 1000;

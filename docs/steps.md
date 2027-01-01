@@ -4,6 +4,8 @@ How to put a flow together. The [README](../README.md) shows a first one.
 
 A flow is one async function that calls its steps with `run`. Each step can use what the ones before it returned:
 
+<!-- docs/samples/steps/publish-photo.ts -->
+
 ```ts
 const publishPhoto = flow('publishPhoto', async (photo: Photo, { run }) => {
   await run(checkSize, photo);
@@ -26,6 +28,8 @@ Between the steps it is ordinary code, so variables, `if`, `for` and `try` work 
 
 `run(step, input, options)` calls a step. The input and the options can be left out:
 
+<!-- docs/samples/steps/run.ts -->
+
 ```ts
 await run(loadRates); // needs no input
 await run(loadUser, id);
@@ -45,6 +49,8 @@ name of its own.
 ## A flow is a step too
 
 `run` calls a flow in the same way as a function:
+
+<!-- docs/samples/steps/flow-in-flow.ts -->
 
 ```ts
 const loadAccount = flow('loadAccount', async (id: string, { run }) => ({
@@ -73,6 +79,8 @@ A step is called as `step(input, scope)`. Most steps only need the input. The sc
 
 The context is for what many steps share, such as a database. A step says what it needs, and so does the flow around it:
 
+<!-- docs/samples/steps/context.ts -->
+
 ```ts
 interface Services {
   db: Db;
@@ -97,6 +105,8 @@ An ordinary step gets no `run`. If it has to call other steps, make it a flow.
 
 Use `Promise.all`, as in any async function:
 
+<!-- docs/samples/steps/at-once.ts -->
+
 ```ts
 const createReport = flow('createReport', async (id: string, { run }) => {
   const [user, orders, plan] = await Promise.all([run(loadUser, id), run(loadOrders, id), run(loadPlan, id)]);
@@ -117,6 +127,8 @@ cancelled and undone.
 `each` makes a step that runs once for every item of an array. It gives the outputs in the same order, and can limit how many
 run at once:
 
+<!-- docs/samples/steps/each.ts -->
+
 ```ts
 const photos = await run(each(resize, { concurrency: 2 }), files); // two at a time. Without it, all at once
 ```
@@ -130,6 +142,8 @@ It takes a `timeout` and `retry` too, and they count for each item: `each(resize
 
 `if` and `switch` are enough for most flows. For many cases,
 [ts-pattern](https://github.com/gvergnaud/ts-pattern) fits well, which you install separately:
+
+<!-- docs/samples/steps/choose.ts -->
 
 ```ts
 import { match, P } from 'ts-pattern';
@@ -145,6 +159,8 @@ const pay = flow('pay', (payment: Payment, { run }) =>
 ```
 
 A payment type that you forgot is a type error. Failures can be matched too:
+
+<!-- docs/samples/steps/match-failure.ts -->
 
 ```ts
 const checkout = flow('checkout', async (payment: Payment, { run }) =>

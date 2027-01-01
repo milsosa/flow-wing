@@ -14,6 +14,8 @@ For something special around one step, you need neither. Put the step in a small
 
 A plugin adds an option that any step can use, such as a limit, a lock or a cache. The app names it in `createFlow`:
 
+<!-- docs/samples/extending/limit-and-cache.ts -->
+
 ```ts
 const flow = createFlow({
   retry: { attempts: 3 },
@@ -48,6 +50,8 @@ without its plugin is a type error, and so is a value of another type.
 `each` doesn't take them. To give each item its own option, put the step in a small flow. Here a plugin named `lock` lets only one
 withdrawal at a time touch an account:
 
+<!-- docs/samples/extending/lock.ts -->
+
 ```ts
 const withdrawAll = flow('withdrawAll', (withdrawals: Withdrawal[], { run }) =>
   run(each(flow('withdrawOne', withdraw, { lock: ({ account }) => account })), withdrawals),
@@ -55,6 +59,8 @@ const withdrawAll = flow('withdrawAll', (withdrawals: Withdrawal[], { run }) =>
 ```
 
 A flow that declares a context names the plugins too, so that TypeScript knows their options:
+
+<!-- docs/samples/extending/with-context.ts -->
 
 ```ts
 const plugins = { limit: limits() };
@@ -71,6 +77,8 @@ flow-wing has no plugins of its own. Their API is **experimental** and can still
 ### Writing one
 
 A plugin is a plain object, so its package doesn't need flow-wing to run. These are the limit and the cache from above:
+
+<!-- docs/samples/extending/plugins.ts -->
 
 ```ts
 import type { Plugin } from 'flow-wing'; // only a type, nothing is loaded
