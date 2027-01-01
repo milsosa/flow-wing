@@ -44,27 +44,35 @@ export async function callStep<In, Out, Context>(
   const info: StepInfo = { name: label, path, kind, id: parent.id, input, signal: parent.signal };
   const options = mergeOptions(isGroup(step) ? settings.options : parent[stepDefaults], call.options);
 
-  const scope = { ...parent, path, [savePoint]: savedAs };
-  // The whole order, from the outside in: saving, plugins, hooks, tries, plugins for each try, the time limit, and the step.
-  const run = () =>
-    runInsidePlugins({ method: 'run', info, options }, scope, (stepScope) =>
-      runWithHooks({ ...info, signal: stepScope.signal }, stepScope.hooks, handled, () =>
-        runTries(options.retry, stepScope, () =>
-          runInsidePlugins({ method: 'attempt', info, options }, stepScope, (tryScope) =>
-            withTimeLimit(options.timeout, tryScope.signal, (signal) =>
-              callFunction(step, input, {
-                ...tryScope,
-                signal,
-                [waitForAbandonedWork]: options.timeout || tryScope[waitForAbandonedWork],
-              }),
-            ),
-          ),
-        ),
-      ),
-    );
-  // A flow isn't saved, only what it calls: a crash can come in the middle of it.
-  return isGroup(step) ? run() : runWithSaving(scope, run);
+  // From the outside in. Each layer can change the scope for the ones inside it.
+  const layers: Layer<Awaited<Out>, Context>[] = [
+    // A flow isn't saved, only what it calls: a crash can come in the middle of it.
+    (scope, runInner) => (isGroup(step) ? runInner(scope) : runWithSaving(scope, () => runInner(scope))),
+    (scope, runInner) => runInsidePlugins({ method: 'run', info, options }, scope, runInner),
+    (scope, runInner) => runWithHooks({ ...info, signal: scope.signal }, scope.hooks, handled, () => runInner(scope)),
+    (scope, runInner) => runTries(options.retry, scope, () => runInner(scope)),
+    (scope, runInner) => runInsidePlugins({ method: 'attempt', info, options }, scope, runInner),
+    (scope, runInner) => runWithTimeout(options.timeout, scope, runInner),
+  ];
+  const run = layers.reduceRight<RunInScope<Awaited<Out>, Context>>(
+    (runInner, layer) => (scope) => layer(scope, runInner),
+    (scope) => callFunction(step, input, scope),
+  );
+  return run({ ...parent, path, [savePoint]: savedAs });
 }
+
+type RunInScope<Out, Context> = (scope: Scope<Context>) => Promise<Out>;
+/** Goes around a step, such as its tries. `runInner` runs the layers inside this one, and then the step. */
+type Layer<Out, Context> = (scope: Scope<Context>, runInner: RunInScope<Out, Context>) => Promise<Out>;
+
+const runWithTimeout = <Out, Context>(
+  timeout: StepOptions['timeout'],
+  scope: Scope<Context>,
+  runInner: RunInScope<Out, Context>,
+): Promise<Out> =>
+  withTimeLimit(timeout, scope.signal, (signal) =>
+    runInner({ ...scope, signal, [waitForAbandonedWork]: timeout || scope[waitForAbandonedWork] }),
+  );
 
 /** Runs a step until it ends or is cancelled. */
 const callFunction = <In, Out, Context>(
