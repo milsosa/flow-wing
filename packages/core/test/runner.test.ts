@@ -281,7 +281,7 @@ describe('shutdown', () => {
 
   it('forgets a run once it has ended, so that memory does not grow', async () => {
     const openRuns = new OpenRuns();
-    const options = { id: 'a', signal: undefined, path: [], hasJournal: false };
+    const options = { id: 'a', signal: undefined, isPartOfRun: false, canCarryOn: false };
     const open = openRuns.track('f', options, () => sleep(5));
     expect(openRuns.runs.size).toBe(1);
     await open;
