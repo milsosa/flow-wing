@@ -6,10 +6,9 @@ import { withCanceller } from './cancel.ts';
 import { trustOutputType } from './journal.ts';
 import { withInnerSteps } from './inner-steps.ts';
 import { undoOnFailure } from './undo.ts';
-import { makeWorkTracker, workReporter } from './track-work.ts';
+import { mark, markOf, plugins, workReporter } from './marks.ts';
+import { makeWorkTracker } from './track-work.ts';
 
-/** Where a scope keeps the plugins of the app, in the order in which they go around a step. */
-export const plugins = Symbol('plugins');
 export type PluginList = readonly NamedPlugin[];
 type NamedPlugin = readonly [name: string, plugin: Plugin<unknown>];
 
@@ -64,7 +63,7 @@ export function runInsidePlugins<Out, Context>(
         ? runInner(outerScope)
         : runInsidePlugin(plugin, optionValue, call, outerScope, runInner);
   };
-  const run = scope[plugins]?.reduceRight(addPlugin, execute) ?? execute;
+  const run = markOf(scope, plugins)?.reduceRight(addPlugin, execute) ?? execute;
   return run(scope);
 }
 
@@ -78,10 +77,10 @@ const runInsidePlugin = <Out, Context>(
 ): Promise<Out> =>
   undoOnFailure(outerScope, (scope) =>
     withInnerSteps(scope, async (startStep) => {
-      const { reportWork, trackExecution, waitUntilEnded } = makeWorkTracker(scope[workReporter]);
+      const { reportWork, trackExecution, waitUntilEnded } = makeWorkTracker(markOf(scope, workReporter));
       const startExecution = (stop: AbortSignal | undefined) =>
         startStep((inner) => {
-          const innerScope = { ...scope, ...inner, [workReporter]: reportWork };
+          const innerScope = mark(inner, { [workReporter]: reportWork });
           if (!stop) return execute(innerScope);
           return withCanceller({ ...innerScope, signal: AbortSignal.any([inner.signal, stop]) }, execute);
         });

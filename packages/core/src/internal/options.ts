@@ -3,9 +3,6 @@ import type { FlowError } from '../errors.ts';
 import type { RetryFunction, RetryOptions, StepOptions } from '../types/options.ts';
 import { assertPositiveInteger, assertTimerCanWait } from './assert.ts';
 
-/** Where a scope keeps the options that count for the steps inside a flow. */
-export const stepDefaults = Symbol('stepDefaults');
-
 /** What a step was given replaces the rest. `false` turns it off, and an option that is undefined was not given. */
 export const mergeOptions = (base: StepOptions = {}, given: StepOptions = {}): StepOptions => ({
   ...base,

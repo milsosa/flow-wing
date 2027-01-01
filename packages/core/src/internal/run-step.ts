@@ -5,15 +5,15 @@ import type { Scope, Step } from '../types/step.ts';
 import { stepFunctionOf, isGroup, ownSettingsOf } from './group.ts';
 import { runWithHooks, tellReplay } from './hooks.ts';
 import { callWrapped, isWrapped } from './wrap-step.ts';
-import { stepDefaults, mergeOptions } from './options.ts';
-import { canRunInside, runInsidePlugins, plugins } from './plugins.ts';
+import { journalPlace, longestWait, mark, markOf, plugins, stepDefaults, workReporter } from './marks.ts';
+import { mergeOptions } from './options.ts';
+import { canRunInside, runInsidePlugins } from './plugins.ts';
 import { runTries } from './run-tries.ts';
-import { hasJournal, journalPlace, nextPlace, runWithJournal } from './journal.ts';
+import { hasJournal, nextPlace, runWithJournal } from './journal.ts';
 import type { JournalPlace } from './journal.ts';
 import { withTimeLimit } from './timers.ts';
 import { undoOnFailure } from './undo.ts';
 import { untilAborted } from './until-aborted.ts';
-import { waitForAbandonedWork, workReporter } from './track-work.ts';
 
 /** How a step is called, next to its input. */
 export interface StepCall {
@@ -38,12 +38,12 @@ export async function callStep<In, Out, Context>(
   const { label, kind = 'step', handled = false, place = nextPlace(parent, label) } = call;
   const path = [...parent.path, label];
   const settings = ownSettingsOf(step);
-  if (settings.plugins && !canRunInside(settings.plugins, parent[plugins])) {
+  if (settings.plugins && !canRunInside(settings.plugins, markOf(parent, plugins))) {
     throw toFlowError(new TypeError('this flow was made with other plugins than the flow around it'), path);
   }
   const { idempotencyKey } = place;
   const info: StepInfo = { name: label, path, kind, id: parent.id, idempotencyKey, input, signal: parent.signal };
-  const options = mergeOptions(isGroup(step) ? settings.options : parent[stepDefaults], call.options);
+  const options = mergeOptions(isGroup(step) ? settings.options : markOf(parent, stepDefaults), call.options);
 
   // From the outside in. Each layer can change the scope for the ones inside it.
   const layers: Layer<Awaited<Out>, Context>[] = [
@@ -70,7 +70,7 @@ export async function callStep<In, Out, Context>(
     (runInner, layer) => (scope) => layer(scope, runInner),
     (scope) => callFunction(step, input, scope),
   );
-  return run({ ...parent, path, idempotencyKey, [journalPlace]: place });
+  return run(mark({ ...parent, path, idempotencyKey }, { [journalPlace]: place }));
 }
 
 type RunInScope<Out, Context> = (scope: Scope<Context>) => Promise<Out>;
@@ -83,7 +83,7 @@ const runWithTimeout = <Out, Context>(
   runInner: RunInScope<Out, Context>,
 ): Promise<Out> =>
   withTimeLimit(timeout, scope, (limitedScope) =>
-    runInner({ ...limitedScope, [waitForAbandonedWork]: timeout || scope[waitForAbandonedWork] }),
+    runInner(timeout ? mark(limitedScope, { [longestWait]: timeout }) : limitedScope),
   );
 
 /** Runs a step until it ends or is cancelled. */
@@ -93,10 +93,10 @@ const callFunction = <In, Out, Context>(
   scope: Scope<Context>,
 ): Promise<Awaited<Out>> =>
   undoOnFailure(scope, async (innerScope): Promise<Awaited<Out>> => {
-    const { signal, [workReporter]: reportWork } = scope;
+    const { signal } = scope;
     if (!isGroup(step) || !hasJournal(scope)) signal.throwIfAborted();
     // Async, so that it never throws, and a query builder that is only like a promise becomes a real one.
     const running = (async () => stepFunctionOf(step)(input, innerScope))();
-    reportWork?.(running, scope);
+    markOf(scope, workReporter)?.(running, scope);
     return await (isGroup(step) ? running : untilAborted(running, signal));
   });
