@@ -2,7 +2,7 @@ import type { FlowError } from '../errors.ts';
 
 /**
  * Called when a step starts and ends, for logs, metrics and tracing. Hooks only watch: they can't change or delay a step.
- * Give them to `createFlow` for every run, or to one run. All of them get the same `step` object. A hook that throws doesn't fail the step: it's reported as an uncaught exception.
+ * You can give them to all runs or to one run. All of them get the same `step` object. A hook that fails doesn't fail the step: its error goes to `console.error`.
  * @example
  * const log: Hooks = {
  *   onEnd: ({ path }, { ok, ms }) => console.log(ok ? 'ok' : 'failed', path.join(' > '), ms),
