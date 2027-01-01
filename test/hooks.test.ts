@@ -1,7 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { describe, expect, it, vi } from 'vitest';
-import { asResult, flow, withUndo } from '../src/index.ts';
-import type { Flow, Hooks, StepInfo } from '../src/index.ts';
+import { asResult, createRunner, flow, withUndo } from '../src/index.ts';
+import type { Flow, Hooks, Journal, StepInfo } from '../src/index.ts';
 import { boom, failure, sleep } from './helpers.ts';
 
 describe('hooks', () => {
@@ -132,6 +132,30 @@ describe('hooks', () => {
     await flow('f', () => {})(undefined, { hooks: { when: boom } });
     expect(logged).toHaveBeenCalledTimes(11);
     expect(logged).toHaveBeenLastCalledWith('A hook failed:', new Error('boom'));
+    logged.mockRestore();
+  });
+
+  it('can leave out what they have no use for, also when they join later', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const records = new Map<string, unknown>();
+    const journal: Journal = {
+      async record({ name }, work) {
+        if (!records.has(name)) records.set(name, await work());
+        return records.get(name);
+      },
+    };
+    const runner = createRunner({ hooks: {}, journal: () => journal });
+    const f = flow('f', async (_, { run }) => {
+      await sleep(1); // so that the watcher is there for the steps
+      await run(boom, undefined, { retry: { attempts: 2, delay: 0 } });
+    });
+    // The second time, the step comes back from the journal.
+    for (let i = 0; i < 2; i++) {
+      const running = failure(runner.run(f, undefined, { id: '1' }));
+      runner.watch('1', {});
+      await running;
+    }
+    expect(logged).not.toHaveBeenCalled();
     logged.mockRestore();
   });
 
