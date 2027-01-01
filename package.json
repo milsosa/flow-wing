@@ -87,5 +87,13 @@
       "default": "./dist/cloudflare.js"
     }
   },
-  "sideEffects": false
+  "sideEffects": false,
+  "overrides": {
+    "@stryker-mutator/core": {
+      "minimatch": "^11.0.25"
+    },
+    "typed-rest-client": {
+      "qs": "^6.16.1"
+    }
+  }
 }
