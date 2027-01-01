@@ -41,8 +41,8 @@ class InnerSteps<Context> {
   private readonly controllers = new Set<AbortController>();
   private readonly scope: Scope<Context>;
   private readonly onParentAbort = () => this.cancelAll(this.scope.signal.reason);
-  private ended: { readonly reason: unknown } | undefined;
-  private endedByItself = false;
+  /** `byItself` when its code ended, and not because it was cancelled. */
+  private ended: { readonly reason: unknown; readonly byItself: boolean } | undefined;
   /** The first one after it was cancelled. */
   firstError: unknown;
   /** Whether two have run at the same time, so that its code can be between two steps in one place while it ends in another. */
@@ -54,7 +54,7 @@ class InnerSteps<Context> {
 
   constructor(scope: Scope<Context>) {
     this.scope = scope;
-    this.hasEnded = () => this.endedByItself || (markOf(scope, outerFlowHasEnded)?.() ?? false);
+    this.hasEnded = () => this.ended?.byItself || (markOf(scope, outerFlowHasEnded)?.() ?? false);
     if (scope.signal.aborted) this.onParentAbort();
     scope.signal.addEventListener('abort', this.onParentAbort);
   }
@@ -85,8 +85,8 @@ class InnerSteps<Context> {
   }
 
   /** Cancels the ones that are still running. No other can do its work any more. */
-  private cancelAll(reason: unknown) {
-    this.ended ??= { reason };
+  private cancelAll(reason: unknown, byItself = false) {
+    this.ended ??= { reason, byItself };
     for (const controller of this.controllers) controller.abort(reason);
   }
 
@@ -108,8 +108,7 @@ class InnerSteps<Context> {
   /** Cancels the ones that are still running, and waits until they have undone their work. */
   async cancelAndWait(reason: unknown) {
     this.scope.signal.removeEventListener('abort', this.onParentAbort);
-    this.endedByItself ||= !this.ended;
-    this.cancelAll(reason);
+    this.cancelAll(reason, true);
     // Not for the others, because that takes a moment, and could change which flow wins a race.
     if (this.hasBranches || this.running.size > 0) await this.waitUntilEnded();
     this.isClosed = true;
