@@ -43,6 +43,9 @@ await placeOrder(order, { hooks: log });
   don't need it.
 - `onRetry(step, { error, failures, delay })` is called when a try failed and the step will be tried again. `onStart` and `onEnd` are
   called once, however many tries a step needs.
+- `onReplay(step, result)` is called instead of `onStart` and `onEnd` when a step doesn't run, because its [journal](saving.md) gave
+  back how it ended before a crash.
+- Hooks can also [join a run](running.md#joining-a-run) that has started.
 - The hooks of the [runner](running.md) and those of the run are both told.
 
 ### Reporting failures

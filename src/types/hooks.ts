@@ -15,6 +15,8 @@ export interface Hooks {
   /** Called when a try failed and the step will be tried again, before the wait. `onEnd` tells how the last try ended. */
   readonly onRetry?: (step: StepInfo, retry: StepRetry) => void;
   readonly onEnd?: (step: StepInfo, result: StepResult) => void;
+  /** Called instead of `onStart` and `onEnd` when a step doesn't run, because the journal gave back how it ended before a crash. */
+  readonly onReplay?: (step: StepInfo, result: StepReplay) => void;
   /**
    * Called after `onEnd` when a step failed for good: after its last try, and not when it was cancelled or `asResult` handled
    * it. The flows around it fail too, so `when` can pick the outermost one, to report each failed run once.
@@ -61,3 +63,8 @@ export interface StepRetry {
   /** How many milliseconds the step waits before the next try. */
   readonly delay: number;
 }
+
+/** How a step ended before the crash. */
+export type StepReplay =
+  | { readonly ok: true; readonly value: unknown }
+  | { readonly ok: false; readonly error: FlowError };

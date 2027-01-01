@@ -1,6 +1,6 @@
 import { messageOf, toFlowError } from '../errors.ts';
 import type { Journal, JournalStep } from '../types/flow.ts';
-import type { StepInfo } from '../types/hooks.ts';
+import type { StepInfo, StepReplay } from '../types/hooks.ts';
 import type { Scope } from '../types/step.ts';
 import { outerFlowHasEnded } from './inner-steps.ts';
 import { untilAborted } from './until-aborted.ts';
@@ -64,6 +64,7 @@ export async function runWithJournal<Out>(
   scope: JournalScope,
   kind: StepInfo['kind'],
   work: () => Promise<Out>,
+  onReplay: (result: StepReplay) => void,
 ): Promise<Out> {
   const { path, signal, [journalPlace]: place } = scope;
   if (!place) return work();
@@ -86,9 +87,16 @@ export async function runWithJournal<Out>(
   } catch (error) {
     throw toFlowError(error, path);
   }
-  if (record.ok) return trustOutputType(record.output);
-  if (!recorded && record.unneeded) await untilCancelledAgain(signal);
-  throw originalError ?? toFlowError(restoreError(record.error), path);
+  if (record.ok) {
+    if (!recorded) onReplay({ ok: true, value: record.output });
+    return trustOutputType(record.output);
+  }
+  const error = originalError ?? toFlowError(restoreError(record.error), path);
+  if (!recorded) {
+    if (record.unneeded) await untilCancelledAgain(signal);
+    onReplay({ ok: false, error: toFlowError(error, path) });
+  }
+  throw error;
 }
 
 function recordFailure(error: unknown, { path, signal, [outerFlowHasEnded]: hasEnded }: JournalScope): StepRecord {

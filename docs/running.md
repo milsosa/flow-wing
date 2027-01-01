@@ -26,6 +26,23 @@ A flow is still an async function. In a test, a script or a small tool, call it:
 watched or saved then, unless you pass `hooks` or a `journal`. Inside another flow, call it with that flow's `run`, as
 [any step](steps.md#a-flow-is-a-step-too).
 
+## Joining a run
+
+Someone closes the page that shows the progress of their order, and comes back. `watch` lets hooks join a run that is going on:
+
+```ts
+const stop = runner.watch(order.id, {
+  onStart: ({ name }) => send(`${name} started`),
+  onEnd: ({ path }) => {
+    if (path.length === 1) send('done'); // the flow itself
+  },
+});
+if (!stop) send('not running'); // it has ended, or runs in another process
+request.signal.addEventListener('abort', () => stop?.()); // the visitor left again, and the order carries on
+```
+
+They are told what happens from now on. All [hooks](watching.md#hooks) can join, except `runInside`.
+
 ## Stopping the app
 
 A new version of your app stops the old one, maybe in the middle of an order. `shutdown` ends the open runs first:

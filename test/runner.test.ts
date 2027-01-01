@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createRunner, flow, withUndo } from '../src/index.ts';
-import type { Flow, FlowScope, Hooks, Journal, Scope } from '../src/index.ts';
+import type { Flow, FlowScope, Hooks, Journal, Scope, StepInfo, Watcher } from '../src/index.ts';
 import { OpenRuns } from '../src/internal/open-runs.ts';
 import { boom, failure, sleep } from './helpers.ts';
 
@@ -88,6 +88,103 @@ describe('createRunner', () => {
   });
 });
 
+describe('watch', () => {
+  const recordingHooks = () => {
+    const seen: string[] = [];
+    const note = (what: string) => (step: StepInfo) => void seen.push(`${what} ${step.name}`);
+    const hooks: Watcher = {
+      onStart: note('start'),
+      onRetry: note('retry'),
+      onEnd: note('end'),
+      onReplay: note('replay'),
+      onFail: note('fail'),
+    };
+    return { seen, hooks };
+  };
+
+  it('tells hooks what happens from now on, until they leave', async () => {
+    const runner = createRunner();
+    const stays = recordingHooks();
+    const leaves = recordingHooks();
+    const picky = recordingHooks();
+    let leave: (() => void) | undefined;
+    const first = () => {
+      runner.watch('a', {}); // told nothing
+      runner.watch('a', stays.hooks);
+      leave = runner.watch('a', leaves.hooks);
+      runner.watch('a', { ...picky.hooks, when: ({ name }) => name === 'last' });
+      expect(runner.watch('b', stays.hooks)).toBeUndefined();
+    };
+    const second = () => leave?.();
+    const f = flow('f', async (_, { run }) => {
+      await run(first);
+      await run(second);
+      await run(
+        function last() {
+          boom();
+        },
+        undefined,
+        { retry: { attempts: 2, delay: 0 } },
+      );
+    });
+    await failure(runner.run(f, undefined, { id: 'a' }));
+    expect(leaves.seen).toEqual(['end first', 'start second']);
+    const last = ['start last', 'retry last', 'end last', 'fail last'];
+    expect(picky.seen).toEqual(last);
+    expect(stays.seen).toEqual(['end first', 'start second', 'end second', ...last, 'end f', 'fail f']);
+    expect(runner.watch('a', stays.hooks)).toBeUndefined(); // it has ended
+  });
+
+  it('tells about a flow that a step runs by hand once', async () => {
+    const runner = createRunner();
+    const { seen, hooks } = recordingHooks();
+    const inner = flow('inner', (_, { run }) => run(() => runner.watch('a', hooks)));
+    const byHand = (_: void, scope: Scope) => runner.run(inner, undefined, scope);
+    await runner.run(
+      flow('outer', (_, { run }) => run(byHand)),
+      undefined,
+      { id: 'a' },
+    );
+    expect(seen).toEqual(['end step', 'end inner', 'end byHand', 'end outer']);
+  });
+
+  it('tells about steps that come back from the journal, and how they ended', async () => {
+    const records = new Map<string, unknown>();
+    const journal = (): Journal => ({
+      async record({ name }, work) {
+        if (!records.has(name)) records.set(name, await work());
+        return records.get(name);
+      },
+    });
+    const replays: unknown[] = [];
+    const onReplay: Hooks['onReplay'] = ({ path, kind }, result) =>
+      replays.push([path.join(' > '), kind, result.ok ? result.value : result.error.message]);
+    const runner = createRunner({ journal, hooks: { onReplay } });
+    const { seen, hooks } = recordingHooks();
+    const pay = withUndo(
+      function pay() {
+        return 'paid';
+      },
+      () => {},
+    );
+    const f = flow('f', async (_, { run }) => {
+      runner.watch('a', hooks);
+      runner.watch('a', {}); // told nothing
+      await run(pay);
+      await run(boom);
+    });
+    await failure(runner.run(f));
+    expect(replays).toEqual([]);
+    await failure(runner.run(f, undefined, { id: 'a' }));
+    expect(replays).toEqual([
+      ['f > pay', 'step', 'paid'],
+      ['f > boom', 'step', 'f > boom: boom'],
+      ['f > undo pay', 'undo', undefined],
+    ]);
+    expect(seen).toEqual(['replay pay', 'replay boom', 'replay undo pay', 'end f', 'fail f']);
+  });
+});
+
 describe('shutdown', () => {
   it('lets open runs end, starts no new ones, and takes no longer than they do', async () => {
     const { log, runner, order } = setUp();
@@ -153,7 +250,7 @@ describe('shutdown', () => {
 
   it('forgets a run once it has ended, so that memory does not grow', async () => {
     const openRuns = new OpenRuns();
-    const options = { signal: undefined, path: [], hasJournal: false };
+    const options = { id: 'a', signal: undefined, path: [], hasJournal: false };
     const open = openRuns.track('f', options, () => sleep(5));
     expect(openRuns.runs.size).toBe(1);
     await open;

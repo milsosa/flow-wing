@@ -1,4 +1,5 @@
-import { combineHooks } from './internal/hooks.ts';
+import { combineHooks, passOnTo } from './internal/hooks.ts';
+import type { Watcher } from './internal/hooks.ts';
 import { OpenRuns } from './internal/open-runs.ts';
 import type { ShutdownOptions } from './internal/open-runs.ts';
 import type { Flow, Journal, RunArgs, RunOptions } from './types/flow.ts';
@@ -17,6 +18,12 @@ export interface Runner {
   /** Runs a flow, with the same options as calling it. A run without an `id` gets a random one. */
   run<Out>(flow: Flow<void, Out>): Promise<Out>;
   run<In, Out, Context>(flow: Flow<In, Out, Context>, input: In, ...options: RunArgs<Context>): Promise<Out>;
+  /**
+   * Lets hooks join a run that has started already, such as for a visitor who comes back to a page that shows its progress. They are
+   * told what happens from now on, also how the steps end that are running now. Returns a function that makes them leave, or
+   * `undefined` when no run with this id is open.
+   */
+  watch(id: string, hooks: Watcher): (() => void) | undefined;
   /**
    * Stops the app without leaving work half done. New runs fail from now on, and open ones get `timeout` to end, 5 seconds by default.
    * Then the rest is cancelled, which undoes it, and this resolves when that is done. A run with a journal is left as it is,
@@ -43,10 +50,15 @@ export function createRunner({ hooks, journal: journalOf }: RunnerOptions = {}):
     const { id = crypto.randomUUID(), signal, path = [] } = options;
     // A flow that a step runs by hand isn't saved on its own, because that step is.
     const journal = options.journal ?? (path.length === 0 ? journalOf?.(id) : undefined);
-    const allHooks = combineHooks(options.hooks, hooks);
-    return openRuns.track(flow.name, { signal, path, hasJournal: journal !== undefined }, (signal) =>
+    const watchers = path.length === 0 ? new Set<Watcher>() : undefined;
+    const allHooks = combineHooks(options.hooks, hooks, watchers && passOnTo(watchers));
+    return openRuns.track(flow.name, { id, signal, path, hasJournal: journal !== undefined, watchers }, (signal) =>
       flow(input, { ...options, id, journal, hooks: allHooks, signal }),
     );
   }
-  return { run, shutdown: (options) => openRuns.shutdown(options) };
+  return {
+    run,
+    watch: (id, watcher) => openRuns.watch(id, watcher),
+    shutdown: (options) => openRuns.shutdown(options),
+  };
 }

@@ -46,7 +46,7 @@ the name under the position. If you find another name there later, the code has 
 - **As plain data.** An output has to be the same when it comes back, so a `Date` or a class usually doesn't work. An error keeps its
   name and message, but not its class, so check for `error.cause.name`, or inside the step.
 
-A saved step doesn't run again, so its plugins and hooks aren't called either. Its undo is known again, because the flow itself runs
+A saved step doesn't run again, so its plugins aren't called either, and hooks are only told with `onReplay`. Its undo is known again, because the flow itself runs
 again. So if a later step fails after a crash, the steps from before the crash are undone too.
 
 ## Encrypting what is saved
