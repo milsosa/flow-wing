@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { asResult, createFlow, each, flow, withUndo } from '../../src/index.ts';
+import { asResult, createFlow, each, flow, named, withUndo } from '../../src/index.ts';
 import type { Flow, FlowError, Hooks, Journal, JournalStep, Plugin, Scope } from '../../src/index.ts';
 import { boom, failure, sleep } from '../helpers.ts';
 
@@ -74,6 +74,71 @@ describe('journal', () => {
     ])('does not win a race after a crash: %s', async (_, loser) => {
       const either = flow('either', (_, { run }) => Promise.race([run(loser), run(deepFast)]));
       expect(await twice(either)).toEqual(['fast', 'fast']);
+    });
+
+    it('is undone too when it ends while the flow does, before it is saved', async () => {
+      const { journal, records } = memoryJournal();
+      const slowToSave: Journal = {
+        async record(step, work) {
+          const record = await work();
+          if (step.name === 'f > hold') await sleep(20);
+          return journal.record(step, () => Promise.resolve(record));
+        },
+      };
+      const released: unknown[] = [];
+      const hold = withUndo(
+        function hold() {
+          return 'held';
+        },
+        (_, { output }) => void released.push(output),
+      );
+      const f = flow('f', (_, { run }) => Promise.race([run(hold), run(fast)]));
+      expect(await f(undefined, { journal: slowToSave })).toBe('fast');
+      expect(released).toEqual(['held']);
+      expect([...records.keys()]).toEqual(['f > fast', 'f > hold', 'f > undo hold']);
+    });
+
+    it.each([
+      ['answers at once', 0],
+      ['takes a moment', 1],
+    ])('but what it did before is kept, also after a restart, with a journal that %s', async (_, ms) => {
+      const { journal, records } = memoryJournal();
+      const undo = vi.fn();
+      const f = flow('f', (_, { run }) => {
+        const loser = async () => {
+          await run(withUndo(charge, undo), 1);
+          await run(withUndo(charge, undo), 2);
+          await run(slow);
+        };
+        return Promise.race([run(named('winner', () => sleep(10).then(() => 'won'))), loser()]);
+      });
+      expect(await f(undefined, { journal })).toBe('won');
+      const again: Journal = { record: (step, work) => sleep(ms).then(() => journal.record(step, work)) };
+      expect(await f(undefined, { journal: ms ? again : journal })).toBe('won');
+      expect(undo).not.toHaveBeenCalled();
+      expect([...records.keys()]).toEqual(['f > charge', 'f > charge #2', 'f > winner', 'f > slow']);
+    });
+
+    it('fails the flow when it was saved meanwhile and can not be undone', async () => {
+      const slowToSave: Journal = {
+        record: async (step, work) => {
+          const record = await work();
+          if (step.name === 'f > charge') await sleep(20);
+          return record;
+        },
+      };
+      const f = flow('f', (_, { run }) => Promise.race([run(withUndo(charge, boom), 1), run(fast)]));
+      const { message, undoErrors } = await failure(f(undefined, { journal: slowToSave }));
+      expect(message).toContain('could not undo a step that was no longer needed');
+      expect(undoErrors.map((error) => error.message)).toEqual(['f > undo charge: boom']);
+    });
+
+    it('is undone too when the run is cancelled before it is saved', async () => {
+      const saving: Journal = { record: (_, work) => work().then((record) => sleep(20).then(() => record)) };
+      const undo = vi.fn();
+      const f = flow('f', (_, { run }) => run(withUndo(charge, undo), 1));
+      await failure(f(undefined, { journal: saving, signal: AbortSignal.timeout(10) }));
+      expect(undo).toHaveBeenCalledOnce();
     });
 
     it('does not hide which step failed', async () => {
