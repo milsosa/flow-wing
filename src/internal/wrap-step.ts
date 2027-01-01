@@ -17,8 +17,8 @@ export const isWrapped = <In, Out, Context>(step: Step<In, Out, Context>): step 
 export function wrapStep<In, Out, Context, Inner = Out>(
   step: Step<In, Inner, Context>,
   wrapper: Wrapper<In, Out, Context>,
+  name = step.name,
 ): Step<In, Promise<Awaited<Out>>, Context> {
-  const { name } = step;
   const wrapped: Step<In, Promise<Awaited<Out>>, Context> = (input, scope) => wrapper(input, scope, { label: name });
   Object.defineProperty(wrapped, 'name', { value: name });
   return Object.assign(wrapped, { [runWrapper]: wrapper, [ownSettings]: ownSettingsOf(step) });
