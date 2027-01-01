@@ -77,8 +77,8 @@ encrypt that before you start the run.
 
 ## What your steps need
 
-- **Safe to repeat.** If the process dies after the work and before its output is saved, the step runs again. So send an id with a
-  charge, and the bank does it only once. Every platform has this limit.
+- **Safe to repeat.** If the process dies after the work and before its output is saved, the step runs again. So send the
+  [`idempotencyKey`](failures.md#trying-again) of the step with a charge, and the bank does it only once. Every platform has this limit.
 - **The same order after a restart.** The flow itself runs again from its start, and only the steps are skipped. So it has to call
   its steps in the same order. Put anything that changes between two runs into a step, such as the current time or a random number.
 - **A flow of their own**, if some steps depend on each other and run at once with others. Otherwise the order can change with how

@@ -37,8 +37,10 @@ export interface StepInfo {
   readonly path: readonly string[];
   /** `undo` when the step is undoing another one. */
   readonly kind: 'step' | 'undo';
-  /** The id of the run, if it was given one. */
-  readonly id: string | undefined;
+  /** The id of the run. */
+  readonly id: string;
+  /** Tells apart two calls of the same step in one run, which have the same path. */
+  readonly idempotencyKey: string;
   readonly input: unknown;
   /** Aborted when the step is cancelled, which tells that apart from a failure of its own. */
   readonly signal: AbortSignal;

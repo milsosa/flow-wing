@@ -39,15 +39,39 @@ describe('hooks', () => {
     const error = await failure(f(2, { hooks: { onStart, onEnd } }));
     expect(onEnd.mock.calls).toEqual([
       [
-        { name: 'double', path: ['f', 'double'], kind: 'step', input: 2, signal },
+        {
+          name: 'double',
+          path: ['f', 'double'],
+          kind: 'step',
+          id: expect.any(String),
+          idempotencyKey: expect.any(String),
+          input: 2,
+          signal,
+        },
         { ok: true, value: 4, ms: expect.any(Number) },
       ],
       [
-        { name: 'boom', path: ['f', 'boom'], kind: 'step', input: 4, signal },
+        {
+          name: 'boom',
+          path: ['f', 'boom'],
+          kind: 'step',
+          id: expect.any(String),
+          idempotencyKey: expect.any(String),
+          input: 4,
+          signal,
+        },
         { ok: false, error, handled: false, ms: expect.any(Number) },
       ],
       [
-        { name: 'f', path: ['f'], kind: 'step', input: 2, signal },
+        {
+          name: 'f',
+          path: ['f'],
+          kind: 'step',
+          id: expect.any(String),
+          idempotencyKey: expect.any(String),
+          input: 2,
+          signal,
+        },
         { ok: false, error, handled: false, ms: expect.any(Number) },
       ],
     ]);

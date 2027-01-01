@@ -46,8 +46,14 @@ export interface Scope<Context = unknown> {
   readonly signal: AbortSignal;
   /** Where this step sits, from the outermost flow inwards. */
   readonly path: readonly string[];
-  /** The id of this run, if the caller gave one. */
-  readonly id?: string | undefined;
+  /** The id of this run. Random, unless the caller gave one. */
+  readonly id: string;
+  /**
+   * Different for every call of a step, and the same when that call is tried again, or runs again after a crash with the same `id`.
+   * Pass it on to a service that does the work only once per key, such as a bank.
+   * @example headers: { 'Idempotency-Key': idempotencyKey }
+   */
+  readonly idempotencyKey: string;
   /** Told about every step, given by the caller. One, or several. */
   readonly hooks?: Hooks | readonly Hooks[] | undefined;
   /** Options of the steps that don't set their own. Internal. */

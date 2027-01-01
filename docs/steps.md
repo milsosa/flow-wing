@@ -64,12 +64,13 @@ An error names the whole way to the step that failed, `sendReport > loadAccount 
 
 A step is called as `step(input, scope)`. Most steps only need the input. The scope has the rest:
 
-|           |                                                                          |
-| --------- | ------------------------------------------------------------------------ |
-| `context` | what the caller passed as `context`, the same for all steps              |
-| `signal`  | an `AbortSignal`, to pass on to `fetch` and other calls                  |
-| `path`    | where the step sits, such as `['sendReport', 'loadAccount', 'loadUser']` |
-| `run`     | only for flows: calls a step                                             |
+|                  |                                                                                                  |
+| ---------------- | ------------------------------------------------------------------------------------------------ |
+| `context`        | what the caller passed as `context`, the same for all steps                                      |
+| `signal`         | an `AbortSignal`, to pass on to `fetch` and other calls                                          |
+| `path`           | where the step sits, such as `['sendReport', 'loadAccount', 'loadUser']`                         |
+| `idempotencyKey` | a key for this call, for services that do the work [only once per key](failures.md#trying-again) |
+| `run`            | only for flows: calls a step                                                                     |
 
 The context is for what many steps share, such as a database. A step says what it needs, and so does the flow around it:
 

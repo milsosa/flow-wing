@@ -64,16 +64,21 @@ function makeFlow<In, Out, Context, Given extends Plugins, Meta>(
 ): Flow<In, Awaited<Out>, Context, Meta> {
   checkOptions(options);
   const startRun = (input: In, runOptions: Partial<RunOptions<Context>> = {}): Promise<Awaited<Out>> => {
-    const { signal = new AbortController().signal, path = [], id, journal } = runOptions;
+    const { signal = new AbortController().signal, path = [], id = crypto.randomUUID(), journal } = runOptions;
     // Left out only when the flow declares no context: `Flow` requires it otherwise.
     const context = runOptions.context as Context;
-    const scope = { context, id, signal, path, hooks: runOptions.hooks, [plugins]: setup?.plugins };
-    return callStep(
-      startRun,
-      input,
-      { ...scope, [journalPlace]: journal && startJournal(journal, path) },
-      { label: name },
-    );
+    const place = startJournal(journal, { ...runOptions, id, path });
+    const scope = {
+      context,
+      id,
+      idempotencyKey: place.idempotencyKey,
+      signal,
+      path,
+      hooks: runOptions.hooks,
+      [plugins]: setup?.plugins,
+      [journalPlace]: place,
+    };
+    return callStep(startRun, input, scope, { label: name });
   };
   const runAsStep = (input: In, outerScope: Scope<Context>) => {
     const scope = {

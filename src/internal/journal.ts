@@ -8,41 +8,49 @@ import { untilAborted } from './until-aborted.ts';
 /** Where a scope keeps its place in the journal of the run. */
 export const journalPlace = Symbol('journalPlace');
 export interface JournalPlace extends Pick<JournalStep, 'name' | 'position'> {
-  readonly journal: Journal;
+  /** Missing when nothing is saved. Its steps are counted anyway, for their idempotency keys. */
+  readonly journal: Journal | undefined;
+  readonly idempotencyKey: string;
   /** How often it called each step so far. */
   readonly callCounts: Map<string, number>;
   /** How many calls that is together. */
   calls: number;
 }
 
-const makePlace = (journal: Journal, name: string, position: string): JournalPlace => ({
+type PlaceInRun = Pick<Scope, 'id' | 'path' | typeof journalPlace>;
+
+/** The place of a whole run, around its first flow. A flow that a step calls by hand counts as one more call of that step. */
+export const startJournal = (
+  journal: Journal | undefined,
+  { id, path, [journalPlace]: outer }: PlaceInRun,
+): JournalPlace => ({
   journal,
-  name,
-  position,
-  callCounts: new Map(),
+  name: path.join(' > '),
+  position: '',
+  idempotencyKey: outer?.idempotencyKey ?? [id, ...path].join(' > '),
+  callCounts: outer?.callCounts ?? new Map(),
   calls: 0,
 });
-
-/** The place of a whole run, around its first flow. */
-export const startJournal = (journal: Journal, path: readonly string[]) => makePlace(journal, path.join(' > '), '');
 
 /**
  * Gives a step that is called now its place, inside the step around it, so that no two get the same one. Only the calls of that one
  * step are counted, or the place would depend on how fast other steps are, and a run would carry on with the outputs of others.
  */
-export function nextPlace(
-  { [journalPlace]: outer }: Pick<Scope, typeof journalPlace>,
-  label: string,
-): JournalPlace | undefined {
-  if (!outer) return undefined;
+export function nextPlace(scope: PlaceInRun, label: string): JournalPlace {
+  // A scope that someone made by hand has no place yet.
+  const outer = scope[journalPlace] ?? startJournal(undefined, scope);
   const count = (outer.callCounts.get(label) ?? 0) + 1;
   outer.callCounts.set(label, count);
   outer.calls++;
-  return makePlace(
-    outer.journal,
-    inside(outer.name, ' > ', count === 1 ? label : `${label} #${count}`),
-    inside(outer.position, '.', `${outer.calls}`),
-  );
+  const ownName = count === 1 ? label : `${label} #${count}`;
+  return {
+    journal: outer.journal,
+    name: inside(outer.name, ' > ', ownName),
+    position: inside(outer.position, '.', `${outer.calls}`),
+    idempotencyKey: `${outer.idempotencyKey} > ${ownName}`,
+    callCounts: new Map(),
+    calls: 0,
+  };
 }
 
 const inside = (outer: string, separator: string, own: string) => (outer ? `${outer}${separator}${own}` : own);
@@ -57,18 +65,18 @@ type StepRecord =
       readonly unneeded?: true;
     };
 
-type JournalScope = Pick<Scope, 'path' | 'signal' | typeof journalPlace | typeof outerFlowHasEnded>;
+type JournalScope = Pick<Scope, 'path' | 'signal' | typeof outerFlowHasEnded>;
 
 /** Does the work of a step through the journal of the run, if it has one. */
 export async function runWithJournal<Out>(
+  { journal, name, position }: JournalPlace,
   scope: JournalScope,
   kind: StepInfo['kind'],
   work: () => Promise<Out>,
   onReplay: (result: StepReplay) => void,
 ): Promise<Out> {
-  const { path, signal, [journalPlace]: place } = scope;
-  if (!place) return work();
-  const { journal, name, position } = place;
+  const { path, signal } = scope;
+  if (!journal) return work();
   /** Only known in the process that did the work. It says more than what was saved of it. */
   let originalError: unknown;
   let recorded: Promise<StepRecord> | undefined;

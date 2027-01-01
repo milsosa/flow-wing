@@ -41,7 +41,8 @@ export async function callStep<In, Out, Context>(
   if (settings.plugins && !canRunInside(settings.plugins, parent[plugins])) {
     throw toFlowError(new TypeError('this flow was made with other plugins than the flow around it'), path);
   }
-  const info: StepInfo = { name: label, path, kind, id: parent.id, input, signal: parent.signal };
+  const { idempotencyKey } = place;
+  const info: StepInfo = { name: label, path, kind, id: parent.id, idempotencyKey, input, signal: parent.signal };
   const options = mergeOptions(isGroup(step) ? settings.options : parent[stepDefaults], call.options);
 
   // From the outside in. Each layer can change the scope for the ones inside it.
@@ -51,6 +52,7 @@ export async function callStep<In, Out, Context>(
       isGroup(step)
         ? runInner(scope)
         : runWithJournal(
+            place,
             scope,
             kind,
             () => runInner(scope),
@@ -68,7 +70,7 @@ export async function callStep<In, Out, Context>(
     (runInner, layer) => (scope) => layer(scope, runInner),
     (scope) => callFunction(step, input, scope),
   );
-  return run({ ...parent, path, [journalPlace]: place });
+  return run({ ...parent, path, idempotencyKey, [journalPlace]: place });
 }
 
 type RunInScope<Out, Context> = (scope: Scope<Context>) => Promise<Out>;

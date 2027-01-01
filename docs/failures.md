@@ -83,8 +83,22 @@ const whenServerSays = (error: FlowError, failures: number) =>
 await run(loadCustomer, id, { retry: whenServerSays });
 ```
 
-A step that is tried again must be safe to repeat. Many services take an id for this, such as the id of the order, and then do the
-work only once.
+A step that is tried again must be safe to repeat. Many services take an idempotency key for this, and do the work only once for
+each key. Every call of a step has one, which stays the same when that call is tried again:
+
+```ts
+const chargeCard = (order: Order, { signal, idempotencyKey }: Scope) =>
+  fetch('https://bank.example/charges', {
+    method: 'POST',
+    headers: { 'Idempotency-Key': idempotencyKey },
+    body: JSON.stringify(order),
+    signal,
+  });
+```
+
+It is made of the id of the run and the names of the steps, such as `order-42 > placeOrder > chargeCard`. So give the run an `id`
+that you know, and it is also the same when the run starts again after a crash. Keep the names to plain letters, because a header
+can't hold others.
 
 ## Set it once
 
