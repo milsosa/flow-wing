@@ -1,6 +1,7 @@
 import { toFlowError } from '../errors.ts';
 import type { StepOptions } from '../types/options.ts';
 import type { Scope } from '../types/step.ts';
+import type { TellRetry } from './hooks.ts';
 import { delayBeforeRetry } from './options.ts';
 import { sleep } from './timers.ts';
 
@@ -8,6 +9,7 @@ import { sleep } from './timers.ts';
 export async function runTries<Out>(
   retry: StepOptions['retry'],
   { signal, path }: Pick<Scope, 'signal' | 'path'>,
+  tellRetry: TellRetry,
   runTry: () => Promise<Out>,
 ): Promise<Out> {
   for (let failures = 1; ; failures++) {
@@ -19,6 +21,7 @@ export async function runTries<Out>(
       if (!retry || signal.aborted || error.undoErrors.length > 0) throw error;
       const ms = delayBeforeRetry(retry, error, failures, path);
       if (ms === false) throw error;
+      tellRetry({ error, failures, delay: ms });
       await sleep(ms, signal); // if the run is cancelled meanwhile, the next try fails at once
     }
   }

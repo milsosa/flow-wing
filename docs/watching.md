@@ -41,7 +41,8 @@ await placeOrder(order, { hooks: log });
   those. If that's too strict for your logger, catch its errors in the hook.
 - `runInside(step, call)` is for tools that keep track of what is running, such as tracing with `AsyncLocalStorage`. Most hooks
   don't need it.
-- A step that needed three tries is reported once. To log each failed try, do it in `shouldRetry`.
+- `onRetry(step, { error, failures, delay })` is called when a try failed and the step will be tried again. `onStart` and `onEnd` are
+  called once, however many tries a step needs.
 - The hooks of `createFlow` and those of the run are both told. A flow inside another one tells its own hooks only about its own
   steps, and hooks that both flows share are told once.
 

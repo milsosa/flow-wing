@@ -49,8 +49,10 @@ export async function callStep<In, Out, Context>(
     // A flow isn't saved, only what it calls: a crash can come in the middle of it.
     (scope, runInner) => (isGroup(step) ? runInner(scope) : runWithSaving(scope, () => runInner(scope))),
     (scope, runInner) => runInsidePlugins({ method: 'run', info, options }, scope, runInner),
-    (scope, runInner) => runWithHooks({ ...info, signal: scope.signal }, scope.hooks, handled, () => runInner(scope)),
-    (scope, runInner) => runTries(options.retry, scope, () => runInner(scope)),
+    (scope, runInner) =>
+      runWithHooks({ ...info, signal: scope.signal }, scope.hooks, handled, (tellRetry) =>
+        runTries(options.retry, scope, tellRetry, () => runInner(scope)),
+      ),
     (scope, runInner) => runInsidePlugins({ method: 'attempt', info, options }, scope, runInner),
     (scope, runInner) => runWithTimeout(options.timeout, scope, runInner),
   ];

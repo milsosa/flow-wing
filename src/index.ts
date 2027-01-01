@@ -8,6 +8,6 @@ export { withUndo } from './steps/with-undo.ts';
 export type { Flow, MakeFlow, RunOptions, SaveWith } from './types/flow.ts';
 export type { EachOptions, FlowDefaults, Result, RetryFunction, RetryOptions, StepOptions } from './types/options.ts';
 export type { Logger } from './log-to.ts';
-export type { Hooks, StepInfo, StepResult } from './types/hooks.ts';
+export type { Hooks, StepInfo, StepResult, StepRetry } from './types/hooks.ts';
 export type { NoPlugins, OptionsWith, Plugin, Plugins, PluginStep } from './types/plugin.ts';
 export type { FlowScope, Run, Scope, Step, Undo } from './types/step.ts';

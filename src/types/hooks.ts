@@ -12,6 +12,8 @@ export interface Hooks {
   /** Which steps to tell these hooks about. Every step, by default. */
   readonly when?: (step: StepInfo) => boolean;
   readonly onStart?: (step: StepInfo) => void;
+  /** Called when a try failed and the step will be tried again, before the wait. `onEnd` tells how the last try ended. */
+  readonly onRetry?: (step: StepInfo, retry: StepRetry) => void;
   readonly onEnd?: (step: StepInfo, result: StepResult) => void;
   /**
    * Called after `onEnd` when a step failed for good: after its last try, and not when it was cancelled or `asResult` handled
@@ -50,3 +52,12 @@ export type StepResult = { readonly ms: number } & (
       readonly handled: boolean;
     }
 );
+
+/** Why a step is tried again. */
+export interface StepRetry {
+  readonly error: FlowError;
+  /** How many tries have failed so far. */
+  readonly failures: number;
+  /** How many milliseconds the step waits before the next try. */
+  readonly delay: number;
+}

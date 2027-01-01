@@ -216,6 +216,33 @@ describe('hooks', () => {
     await flow('f', (_, { run }) => run(asResult(boom)))(undefined, { hooks }); // Vitest fails on an unhandled rejection
   });
 
+  it('onRetry tells why and when a step is tried again, between one start and one end', async () => {
+    const seen: unknown[] = [];
+    const hooks: Hooks = {
+      when: ({ name }) => name === 'flaky',
+      onStart: () => seen.push('start'),
+      onRetry: ({ path }, { error, failures, delay }) => seen.push([path, error.message, failures, delay]),
+      onEnd: (_, { ok }) => seen.push(ok),
+    };
+    let tries = 0;
+    const flaky = async () => (++tries % 3 === 0 ? 'ok' : Promise.reject(new Error(`busy ${tries}`)));
+    const f = flow('f', async (attempts: number, { run }) =>
+      run(flaky, undefined, { retry: { attempts, delay: (failures) => failures } }),
+    );
+    await f(3, { hooks });
+    expect(seen.splice(0)).toEqual([
+      'start',
+      [['f', 'flaky'], 'f > flaky: busy 1', 1, 1],
+      [['f', 'flaky'], 'f > flaky: busy 2', 2, 2],
+      true,
+    ]);
+    await failure(f(2, { hooks }));
+    expect(seen).toEqual(['start', [['f', 'flaky'], 'f > flaky: busy 4', 1, 1], false]); // the last failure is no retry
+    await flow('f', (_, { run }) => run(flaky, undefined, { retry: { attempts: 2, delay: 0 } }))(undefined, {
+      hooks: { onEnd() {} },
+    });
+  });
+
   it('ms is how long the step took', async () => {
     const took: number[] = [];
     const hooks: Hooks = { onEnd: (_, { ms }) => took.push(ms) };

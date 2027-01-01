@@ -1,5 +1,5 @@
 import { toFlowError } from '../errors.ts';
-import type { Hooks, StepInfo, StepResult } from '../types/hooks.ts';
+import type { Hooks, StepInfo, StepResult, StepRetry } from '../types/hooks.ts';
 
 type GivenHooks = Hooks | readonly Hooks[] | undefined;
 
@@ -8,18 +8,21 @@ export const combineHooks = (...given: GivenHooks[]): readonly Hooks[] => [
   ...new Set(given.flat().filter((hooks) => hooks !== undefined)),
 ];
 
-/** Runs a step, and tells the hooks when it starts and how it ends. */
+export type TellRetry = (retry: StepRetry) => void;
+
+/** Runs a step, and tells the hooks when it starts, when it is tried again and how it ends. */
 export async function runWithHooks<Out>(
   step: StepInfo,
   givenHooks: GivenHooks,
   handled: boolean,
-  execute: () => Promise<Out>,
+  execute: (tellRetry: TellRetry) => Promise<Out>,
 ): Promise<Out> {
   const hooks = combineHooks(givenHooks).filter((hook) => callSafely(() => hook.when?.(step) ?? true));
+  const tellRetry: TellRetry = (retry) => callHooks(hooks, (hook) => hook.onRetry?.(step, retry));
   const start = performance.now();
   callHooks(hooks, (hook) => hook.onStart?.(step));
   try {
-    const value = await runInsideHooks(hooks, step, execute);
+    const value = await runInsideHooks(hooks, step, () => execute(tellRetry));
     const result = { ok: true, value, ms: performance.now() - start } as const;
     callHooks(hooks, (hook) => hook.onEnd?.(step, result));
     return value;
