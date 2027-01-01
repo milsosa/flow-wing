@@ -1,30 +1,26 @@
 import { undoErrorsOf, errorToRejectWith, addUndoErrors } from '../errors.ts';
 import type { FlowError } from '../errors.ts';
 import type { Scope } from '../types/step.ts';
-import { isCancelledWithItsFlow, outerFlowHasEnded } from './cancel.ts';
+import { isCancelledWithItsFlow } from './cancel.ts';
 import { hasJournal } from './journal.ts';
-import type { JournaledScope } from './journal.ts';
+import { mark, markOf, outerFlowHasEnded, workReporter } from './marks.ts';
 import { untilAborted } from './until-aborted.ts';
-import { workReporter } from './track-work.ts';
-
-type InnerScope = Pick<Scope, 'signal' | typeof outerFlowHasEnded>;
-type OuterScope = InnerScope & Pick<Scope, 'path'> & JournaledScope;
 
 const nextTask = () => new Promise((resolve) => setTimeout(resolve));
 
-/** Starts something inside a group, or inside a plugin. */
-export type StartStep = <Out>(call: (scope: InnerScope) => Promise<Out>) => Promise<Out>;
+/** Starts something inside a group, or inside a plugin, with a scope of its own. */
+export type StartStep<Context> = <Out>(call: (scope: Scope<Context>) => Promise<Out>) => Promise<Out>;
 
 /** Runs the code of a group or a plugin. The steps that it starts never outlive it: they are cancelled, and undo their work. */
 export async function withInnerSteps<Out, Context>(
   scope: Scope<Context>,
-  code: (startStep: StartStep) => Promise<Out>,
+  code: (startStep: StartStep<Context>) => Promise<Out>,
 ): Promise<Out> {
   const { signal, path } = scope;
   const innerSteps = new InnerSteps(scope);
   try {
     const running = code((call) => innerSteps.start(call));
-    scope[workReporter]?.(running, scope);
+    markOf(scope, workReporter)?.(running, scope);
     // When the run is cancelled, the inner steps are too. Let them clean up: their errors say more precisely where.
     const output = await untilAborted(running, signal, () => innerSteps.waitForFirstError());
     const allCameBack = innerSteps.allCameBack();
@@ -39,11 +35,11 @@ export async function withInnerSteps<Out, Context>(
   }
 }
 
-class InnerSteps {
+class InnerSteps<Context> {
   private readonly running = new Set<Promise<unknown>>();
   /** One for each running step, because a signal gets slow when thousands of steps listen to it. */
   private readonly controllers = new Set<AbortController>();
-  private readonly scope: OuterScope;
+  private readonly scope: Scope<Context>;
   private readonly onParentAbort = () => this.cancelAll(this.scope.signal.reason);
   private ended: { readonly reason: unknown } | undefined;
   private endedByItself = false;
@@ -56,14 +52,14 @@ class InnerSteps {
   private readonly hasEnded: () => boolean;
   readonly undoErrors: FlowError[] = [];
 
-  constructor(scope: OuterScope) {
+  constructor(scope: Scope<Context>) {
     this.scope = scope;
-    this.hasEnded = () => this.endedByItself || (scope[outerFlowHasEnded]?.() ?? false);
+    this.hasEnded = () => this.endedByItself || (markOf(scope, outerFlowHasEnded)?.() ?? false);
     if (scope.signal.aborted) this.onParentAbort();
     scope.signal.addEventListener('abort', this.onParentAbort);
   }
 
-  start<Out>(call: (scope: InnerScope) => Promise<Out>): Promise<Out> {
+  start<Out>(call: (scope: Scope<Context>) => Promise<Out>): Promise<Out> {
     if (this.ended && (this.isClosed || !hasJournal(this.scope))) {
       const tooLate = Promise.reject<Out>(this.ended.reason);
       tooLate.catch(() => {}); // as for the others, the caller may not get to wait for it
@@ -73,7 +69,7 @@ class InnerSteps {
     if (this.ended) controller.abort(this.ended.reason);
     this.controllers.add(controller); // before the call, because the step may cancel the run at once
     // Kept as the promise that the caller gets, so that `cancelAndWait` also handles its failure when the caller doesn't.
-    const step = call({ signal: controller.signal, [outerFlowHasEnded]: this.hasEnded })
+    const step = call(mark({ ...this.scope, signal: controller.signal }, { [outerFlowHasEnded]: this.hasEnded }))
       .catch((error: unknown) => {
         if (this.ended) this.firstError ??= error;
         this.undoErrors.push(...undoErrorsOf(error));

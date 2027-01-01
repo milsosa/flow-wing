@@ -1,6 +1,6 @@
 import { combineHooks, passOnTo } from './internal/hooks.ts';
 import type { Watcher } from './internal/hooks.ts';
-import { isInSavedRun } from './internal/journal.ts';
+import { isInSavedRun, markOf } from './internal/marks.ts';
 import { OpenRuns } from './internal/open-runs.ts';
 import type { ShutdownOptions } from './internal/open-runs.ts';
 import type { Flow, Journal, RunArgs, RunOptions } from './types/flow.ts';
@@ -54,7 +54,7 @@ export function createRunner({ hooks, journal: journalOf }: RunnerOptions = {}):
     const watchers = path.length === 0 ? new Set<Watcher>() : undefined;
     const allHooks = combineHooks(options.hooks, hooks, watchers && passOnTo(watchers));
     // But a shutdown has to leave it alone then, as all of the run that it's part of.
-    const hasJournal = journal !== undefined || isInSavedRun(options);
+    const hasJournal = journal !== undefined || markOf(options, isInSavedRun) === true;
     return openRuns.track(flow.name, { id, signal, path, hasJournal, watchers }, (signal) =>
       flow(input, { ...options, id, journal, hooks: allHooks, signal }),
     );
