@@ -6,17 +6,21 @@ import { runFlow, type AppSettings, type Start } from '../../shared/run-flow.ts'
 const settings = process.env as unknown as AppSettings;
 const inngest = new Inngest({ id: 'playground', isDev: true, baseUrl: process.env.INNGEST! });
 
+/** The steps have had their tries already, and a flow that failed has undone its work, so Inngest must not try again. */
+const giveUp = (error: Error) => {
+  throw new NonRetriableError(error.message);
+};
+
 const order = inngest.createFunction(
-  // The retries are for crashes: a step that fails has already had its tries
-  { id: 'order', retries: 10, idempotency: 'event.data.id', triggers: [{ event: 'order' }], cancelOn: [{ event: 'cancel', match: 'data.id' }] },
+  {
+    id: 'order',
+    retries: 10, // for crashes
+    idempotency: 'event.data.id',
+    triggers: [{ event: 'order' }],
+    cancelOn: [{ event: 'cancel', match: 'data.id' }],
+  },
   ({ event, step }) =>
-    runFlow(event.data as Start, settings, (name, work) =>
-      step.run(name, () =>
-        work().catch((error: Error) => {
-          throw new NonRetriableError(error.message);
-        }),
-      ),
-    ),
+    runFlow(event.data as Start, settings, (name, work) => step.run(name, () => work().catch(giveUp))).catch(giveUp),
 );
 
 createServer(serve({ client: inngest, functions: [order] })).listen(Number(process.env.PORT), '127.0.0.1');

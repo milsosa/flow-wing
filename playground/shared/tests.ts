@@ -36,7 +36,17 @@ async function runPlainly(kind: string, refuses?: string) {
 const count = (calls: readonly string[], what: string) => calls.filter((call) => call === what).length;
 /** What was done, and is not undone. */
 const leftOver = (calls: readonly string[], refuses?: string) =>
-  [...new Set(calls)].filter((what) => what !== refuses && calls.includes(what) && count(calls, `undo ${what}`) === 0 && !what.startsWith('undo '));
+  [...new Set(calls)].filter(
+    (what) =>
+      what !== refuses && calls.includes(what) && count(calls, `undo ${what}`) === 0 && !what.startsWith('undo '),
+  );
+
+/** What a change of the code may lead to, on every platform. */
+const usual = {
+  'and the old version is gone': /^(stops|waits)$/,
+  'a step added that the run has not reached, without a new version': 'carries on',
+  'without a new version': /^(stops|waits)$/,
+};
 
 export function testPlatform(name: string, open: () => Promise<Platform>, expected: Expected = {}) {
   const { limits = {}, patience = 15_000, waits = 4000, skip = [] } = expected;
@@ -56,9 +66,9 @@ export function testPlatform(name: string, open: () => Promise<Platform>, expect
     await app!.ready.catch(() => {}); // it may have been killed again
   };
   const test = (title: string, run: () => Promise<string>) => {
-    const [, limit = 'right'] = Object.entries(limits).find(([part]) => title.includes(part)) ?? [];
+    const [, limit = 'right'] = Object.entries({ ...usual, ...limits }).find(([part]) => title.includes(part)) ?? [];
     const options = { skip: skip.some((part) => title.includes(part)) };
-    it(limit === 'right' ? title : `${title}: ${String(limit)}`, options, async () => {
+    it(limit === 'right' ? title : `${title}: ${limit}`, options, async () => {
       const verdict = await run();
       if (process.env.SHOW_ALL) console.log(`${title}: ${verdict}`);
       if (typeof limit === 'string') assert.equal(verdict, limit);
@@ -96,12 +106,16 @@ export function testPlatform(name: string, open: () => Promise<Platform>, expect
         ['order', undefined, []],
         ['order', 'ship', []],
         ...points(order).map((at) => ['order', undefined, [at]] as [string, undefined, KillPoint[]]),
-        ...points(['ship', 'undo charge', 'undo reserve']).map((at) => ['order', 'ship', [at]] as [string, string, KillPoint[]]),
+        ...points(['ship', 'undo charge', 'undo reserve']).map(
+          (at) => ['order', 'ship', [at]] as [string, string, KillPoint[]],
+        ),
         ['order', 'ship', ['after charge', 'after undo charge', 'before undo reserve']],
         ['trip', undefined, []],
         ...points(tripSteps).map((at) => ['trip', undefined, [at]] as [string, undefined, KillPoint[]]),
         ['trip', 'breakfast', []],
-        ...points(['breakfast', 'undo bag', 'undo seat', 'undo room']).map((at) => ['trip', 'breakfast', [at]] as [string, string, KillPoint[]]),
+        ...points(['breakfast', 'undo bag', 'undo seat', 'undo room']).map(
+          (at) => ['trip', 'breakfast', [at]] as [string, string, KillPoint[]],
+        ),
       ];
       for (const [kind, refuses, killAt] of cases) {
         const title = `${kind}${refuses ? ` that fails at ${refuses}` : ''}, ${killAt.length ? `killed ${killAt.join(' and ')}` : 'not killed'}`;
@@ -115,7 +129,8 @@ export function testPlatform(name: string, open: () => Promise<Platform>, expect
           if (world.deathsOf(run.id) !== killAt.length) return `was not killed${story}`;
           if (!ended) return `stays open${story}`;
           if ('output' in plain.ended !== 'output' in ended) return `ends with ${JSON.stringify(ended)}${story}`;
-          if ('output' in ended && 'output' in plain.ended && ended.output !== plain.ended.output) return `ends with ${ended.output}`;
+          if ('output' in ended && 'output' in plain.ended && ended.output !== plain.ended.output)
+            return `ends with ${ended.output}`;
           if ('error' in ended && !ended.error.includes(`no ${refuses}`)) return `ends with ${ended.error}${story}`;
           const skipped = plain.calls.filter((what) => !calls.includes(what));
           if (skipped.length) return `skips ${skipped.sort().join(', ')}`;
@@ -123,24 +138,54 @@ export function testPlatform(name: string, open: () => Promise<Platform>, expect
           // Only what was done but not saved yet may run again. In a trip, that can be one step of each flow
           const unsaved = killAt.filter((at) => at.startsWith('after ')).map((at) => at.slice(6));
           const needless = repeated.filter((what) => !unsaved.includes(what));
-          if (needless.length > (kind === 'trip' && killAt.length ? 1 : 0)) return `repeats ${needless.sort().join(', ')}`;
+          if (needless.length > (kind === 'trip' && killAt.length ? 1 : 0))
+            return `repeats ${needless.sort().join(', ')}`;
           return 'right';
         });
       }
     });
 
+    describe('a failed step would work after the crash', () => {
+      // Others were undone because of the failure, so the run has to stay failed
+      for (const at of [
+        'before undo charge',
+        'after undo charge',
+        'before undo reserve',
+        'after undo reserve',
+      ] as const) {
+        test(`order, killed ${at}`, async () => {
+          const run = begin('order', { refuses: 'ship', recovers: true, killAt: [at] });
+          await platform.start(run).catch(() => {});
+          const ended = await end(run);
+          const calls = world.callsOf(run.id);
+          if (!ended) return 'stays open';
+          if ('output' in ended) return `ends with ${ended.output}: ${calls.join(', ')}`;
+          const left = leftOver(calls, 'ship');
+          return left.length ? `never undoes ${left.join(', ')}` : count(calls, 'ship') > 1 ? 'repeats ship' : 'right';
+        });
+      }
+    });
+
     describe('the code changes while a run is open', () => {
-      for (const guard of ['version', 'places', 'none'] as const) {
+      for (const guard of ['version', 'gone', 'places', 'none'] as const) {
         for (const change of Object.keys(changes)) {
-          const how = { version: 'with a new version', places: 'without a new version', none: 'nothing checks' }[guard];
+          const how = {
+            version: 'with a new version',
+            gone: 'and the old version is gone',
+            places: 'without a new version',
+            none: 'nothing checks',
+          }[guard];
           test(`${change}, ${how}`, async () => {
             await restart({ DEPLOYED: 'first', GUARD: guard });
             const run = begin('order', { refuses: 'ship', killAt: ['before ship'] });
-            world.killApp = () => void restart({ DEPLOYED: change });
+            let before = 0;
+            world.killApp = () => {
+              before = world.callsOf(run.id).length;
+              void restart({ DEPLOYED: change });
+            };
             try {
               await platform.start(run).catch(() => {});
               await waitForDeaths(run, 1);
-              const before = world.callsOf(run.id).length;
               await app!.ready.catch(() => {});
               const ended = await end(run, guard === 'version' ? patience : waits);
               const calls = world.callsOf(run.id);
@@ -171,7 +216,11 @@ export function testPlatform(name: string, open: () => Promise<Platform>, expect
         const calls = world.callsOf(run.id);
         const twice = [...new Set(calls)].filter((what) => count(calls, what) > 1 && !allowed.includes(what));
         if (!ended) return `stays open: ${calls.join(', ')}`;
-        return twice.length ? `runs ${twice.join(', ')} twice` : 'output' in ended ? 'right' : `ends with ${ended.error}`;
+        return twice.length
+          ? `runs ${twice.join(', ')} twice`
+          : 'output' in ended
+            ? 'right'
+            : `ends with ${ended.error}`;
       };
       test('the same run is started twice', async () => {
         const run = begin('order', { slow: 'charge' });

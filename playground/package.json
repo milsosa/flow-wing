@@ -6,6 +6,17 @@
   "engines": {
     "node": ">=22.18"
   },
+  "scripts": {
+    "build:library": "npm --prefix .. run build",
+    "typecheck": "tsc -p .",
+    "test": "node --test --test-force-exit --test-concurrency=3 --no-warnings 'platforms/*/*.test.ts'",
+    "test:sqlite": "node --test-force-exit --no-warnings platforms/sqlite/sqlite.test.ts",
+    "test:dbos": "node --test-force-exit --no-warnings platforms/dbos/dbos.test.ts",
+    "test:inngest": "node --test-force-exit --no-warnings platforms/inngest/inngest.test.ts",
+    "test:restate": "node --test-force-exit --no-warnings platforms/restate/restate.test.ts",
+    "test:cloudflare": "node --test-force-exit --no-warnings platforms/cloudflare/cloudflare.test.ts",
+    "test:aws": "node --test-force-exit --no-warnings platforms/aws/aws.test.ts"
+  },
   "dependencies": {
     "@aws/durable-execution-sdk-js": "^3.3.0",
     "@aws/durable-execution-sdk-js-testing": "^1.4.2",

@@ -19,26 +19,41 @@ interface Entry {
   readonly called: number;
 }
 
+export interface CatchUpOptions {
+  readonly signal?: AbortSignal;
+  /**
+   * How many steps of this run are saved already, if the platform can tell. Needed when a flow has a race with something that isn't a
+   * step, such as a `timeout` around a flow: no other step ends before these are back.
+   */
+  readonly savedSteps?: number;
+}
+
 /**
  * Steps end one at a time, and each is saved with its place in that order. When the run is carried on, the saved steps end in the same
  * order, and not before the flow has called as many steps as then. So whatever a flow does next, it does again.
  *
  * The signal counts only when all saved steps are back. Otherwise a flow would stop before it knows what it has to undo.
- * @example placeOrder(order, { context, ...catchUp((name, work) => DBOS.runStep(work, { name }), signal) })
+ * @example placeOrder(order, { context, ...catchUp((name, work) => DBOS.runStep(work, { name }), { signal }) })
  */
-export function catchUp(saveWith: SaveWith, signal?: AbortSignal): { saveWith: SaveWith; signal: AbortSignal } {
+export function catchUp(
+  saveWith: SaveWith,
+  { signal, savedSteps = 0 }: CatchUpOptions = {},
+): { saveWith: SaveWith; signal: AbortSignal } {
   const calls = new Set<Call>();
   const heldSignal = new AbortController();
   let called = 0;
   let ended = 0;
   let someoneEnds = false;
+  /** How many saved steps have come back. */
+  let back = 0;
+  let stillSaved = savedSteps;
 
   const next = () => {
     const open = [...calls];
     if (someoneEnds || open.some(({ state }) => state === 'asking')) return;
     const saved = open.filter(({ state }) => state === 'saved').sort((a, b) => a.saved!.ended - b.saved!.ended)[0];
-    if (!saved && open.some(({ state }) => state === 'working')) releaseSignal();
-    const call = saved ?? open.find(({ state }) => state === 'done');
+    if (!saved && back >= stillSaved && open.some(({ state }) => state === 'working')) releaseSignal();
+    const call = saved ?? (back < stillSaved ? undefined : open.find(({ state }) => state === 'done'));
     if (!call || (saved && called < saved.saved!.called)) return;
     someoneEnds = call.ending = true;
     call.end();
@@ -72,10 +87,15 @@ export function catchUp(saveWith: SaveWith, signal?: AbortSignal): { saveWith: S
       if (call.state === 'asking') {
         call.saved = entry;
         await turnOf(call, 'saved');
+        back++;
         ended = entry.ended;
       }
       if (entry.error !== undefined) throw new Error(entry.error);
       return entry.output;
+    } catch (error) {
+      // The platform refuses to carry on, so don't wait for what will never come
+      if (call.state === 'asking') stillSaved = 0;
+      throw error;
     } finally {
       calls.delete(call);
       // The flow first has the time to call what follows from this step

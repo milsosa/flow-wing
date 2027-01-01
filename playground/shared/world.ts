@@ -16,6 +16,8 @@ const times: Record<string, number> = { seat: 60, breakfast: 300 };
 export interface Plan {
   /** The service that says no, each time. */
   readonly refuses?: string;
+  /** It says no only until the app was killed. */
+  readonly recovers?: boolean;
   /** Kills the app once at each, `before` the service does the work or `after` it, when the app doesn't know yet. */
   readonly killAt?: readonly KillPoint[];
   /** The service that takes a second. */
@@ -38,14 +40,15 @@ export class World {
     const what = url.searchParams.get('what') ?? '';
     void (async () => {
       if (url.pathname === '/cancelled') return response.end(JSON.stringify(this.cancelled.has(run)));
-      const { refuses, killAt = [], slow } = this.plans.get(run) ?? {};
+      const { refuses, recovers, killAt = [], slow } = this.plans.get(run) ?? {};
       if (this.killOnce(run, `before ${what}`, killAt)) return;
       this.asked.push(`${run} ${what}`);
       await sleep(what === slow ? 1000 : (times[what] ?? 5));
       this.calls.push({ run, what, at: Date.now() });
       if (this.killOnce(run, `after ${what}`, killAt)) return;
-      response.statusCode = what === refuses ? 409 : 200;
-      response.end(what === refuses ? `no ${what}` : `${what} ok`);
+      const no = what === refuses && !(recovers && this.deathsOf(run));
+      response.statusCode = no ? 409 : 200;
+      response.end(no ? `no ${what}` : `${what} ok`);
     })();
   });
 

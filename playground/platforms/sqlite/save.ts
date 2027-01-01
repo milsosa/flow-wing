@@ -1,9 +1,11 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { SaveWith } from 'flow-wing';
 
+export const countSavedSteps = (db: DatabaseSync, runId: string) =>
+  Number(db.prepare("SELECT count(*) AS steps FROM steps WHERE run = ? AND name <> 'version'").get(runId)!.steps);
+
 /** Keeps each step of a run in SQLite, under its name. */
 export function saveIn(db: DatabaseSync, runId: string): SaveWith {
-  db.exec('CREATE TABLE IF NOT EXISTS steps (run TEXT, name TEXT, result TEXT, PRIMARY KEY (run, name))');
   const find = db.prepare('SELECT result FROM steps WHERE run = ? AND name = ?');
   const add = db.prepare('INSERT INTO steps VALUES (?, ?, ?)');
 

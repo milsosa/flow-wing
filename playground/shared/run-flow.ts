@@ -11,9 +11,9 @@ export interface AppSettings {
   readonly DEPLOYED: string;
   /**
    * How a run finds out that the code has changed. `none`: the platform is on its own. `version`: the run saves the version that it
-   * started with, and the app still has the old flow. `places`: someone changed the flow but not its version.
+   * started with, and the app still has the old flow. `gone`: the same, but the app doesn't have the old flow any more. `places`: someone changed the flow but not its version.
    */
-  readonly GUARD: 'none' | 'version' | 'places';
+  readonly GUARD: 'none' | 'version' | 'gone' | 'places';
 }
 
 export interface Start {
@@ -27,7 +27,7 @@ export async function runFlow(
   { id, kind }: Start,
   settings: AppSettings,
   saveInPlatform: SaveWith,
-  { anyOrder = false } = {},
+  { anyOrder = false, savedSteps = 0 } = {},
 ): Promise<string> {
   const { WORLD, DEPLOYED, GUARD } = settings;
   const context: Services = {
@@ -42,11 +42,16 @@ export async function runFlow(
   // `WITHOUT_ORDER` shows what happens without it
   const inOrder = anyOrder && !process.env.WITHOUT_ORDER;
   const saveWith = GUARD === 'places' ? checkPlaces(saveInPlatform) : saveInPlatform;
-  const options = { context, ...(inOrder ? catchUp(saveWith, signal) : { saveWith: stopWhenCancelled(saveWith, signal) }) };
+  const options = {
+    context,
+    ...(inOrder ? catchUp(saveWith, { signal, savedSteps }) : { saveWith: stopWhenCancelled(saveWith, signal) }),
+  };
   const deployed = flowFor(kind, DEPLOYED);
 
-  if (GUARD !== 'version') return deployed(undefined, options);
-  const versions: Record<number, typeof first> = kind === 'trip' || DEPLOYED === 'first' ? { 1: deployed } : { 1: first, 2: deployed };
+  if (GUARD === 'none' || GUARD === 'places') return deployed(undefined, options);
+  const versions: Record<number, typeof first> =
+    kind === 'trip' || DEPLOYED === 'first' ? { 1: deployed } : { 1: first, 2: deployed };
+  if (GUARD === 'gone' && versions[2]) delete versions[1];
   const flow = await flowOfRun(versions, saveInPlatform);
   return flow(undefined, options);
 }

@@ -9,7 +9,8 @@ export async function flowOfRun<Flow>(versions: Record<number, Flow>, saveWith: 
   const newest = Math.max(...Object.keys(versions).map(Number));
   const version = (await saveWith('version', async () => newest)) as number;
   const flow = versions[version];
-  if (!flow) throw new Error(`This run started with version ${version} of the flow, which the app doesn't have any more`);
+  if (!flow)
+    throw new Error(`This run started with version ${version} of the flow, which the app doesn't have any more`);
   return flow;
 }
 
@@ -26,7 +27,9 @@ export function checkPlaces(saveWith: SaveWith): SaveWith {
     if (changed) throw changed;
     const saved = (await saveWith(`step ${++place}`, async () => ({ name, output: await work() }))) as Saved;
     if (saved.name !== name) {
-      changed ??= new Error(`The flow has changed since this run started: it did "${saved.name}", and now it is "${name}"`);
+      changed ??= new Error(
+        `The flow has changed since this run started: it did "${saved.name}", and now it is "${name}"`,
+      );
     }
     if (changed) throw changed;
     return saved.output;

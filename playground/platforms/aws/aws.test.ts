@@ -5,7 +5,6 @@ import { LocalDurableTestRunner } from '@aws/durable-execution-sdk-js-testing';
 import type { App, Ended } from '../../shared/platform.ts';
 import { runFlow, type AppSettings, type Start } from '../../shared/run-flow.ts';
 import { testPlatform } from '../../shared/tests.ts';
-import { saveIn } from './save-in.ts';
 
 interface Life {
   readonly settings: AppSettings;
@@ -29,28 +28,36 @@ testPlatform(
           runFlow(
             input,
             mine.settings,
-            saveIn((name, work) =>
+            (name, work) =>
               mine.dead
                 ? never
-                : durable.step(name, async () => {
-                    const output = await work().catch(async (error: unknown) => {
-                      if (mine.dead) await never;
-                      throw error;
-                    });
-                    return mine.dead ? never : output;
-                  }, { retryStrategy: () => ({ shouldRetry: false }) }),
-            ),
+                : durable.step(
+                    name,
+                    async () => {
+                      const output = await work().catch(async (error: unknown) => {
+                        if (mine.dead) await never;
+                        throw error;
+                      });
+                      return mine.dead ? never : output;
+                    },
+                    { retryStrategy: () => ({ shouldRetry: false }) },
+                  ),
             { anyOrder: true },
           ),
         )(event, context);
         return Promise.race([answer, mine.death.then(() => ({ Status: 'PENDING' }) as Awaited<typeof answer>)]);
       };
-      const runner = new LocalDurableTestRunner({ handlerFunction: handler as ReturnType<typeof withDurableExecution> });
+      const runner = new LocalDurableTestRunner({
+        handlerFunction: handler as ReturnType<typeof withDurableExecution>,
+      });
       const state: { runner: LocalDurableTestRunner; ended?: Ended } = { runner };
       runs.set(run.id, state);
       void runner.run({ payload: run }).then(
         (result) => {
-          state.ended = result.getStatus() === 'SUCCEEDED' ? { output: String(result.getResult()) } : { error: String(result.getError().errorMessage) };
+          state.ended =
+            result.getStatus() === 'SUCCEEDED'
+              ? { output: String(result.getResult()) }
+              : { error: String(result.getError().errorMessage) };
         },
         (error: Error) => (state.ended = { error: error.message }),
       );
@@ -75,5 +82,14 @@ testPlatform(
       ended: async ({ id }) => runs.get(id)?.ended,
       close: () => LocalDurableTestRunner.teardownTestEnvironment(),
     };
+  },
+  {
+    limits: {
+      // Shipping had begun, so for AWS that step was reached. It notices only after it has run the new one
+      'not reached, nothing checks': 'never undoes reserve, charge',
+      'nothing checks': 'stops', // it compares the name and the place of each step
+    },
+    // The simulator has nothing for these
+    skip: ['two at once', 'started twice', 'two apps', 'by the platform'],
   },
 );

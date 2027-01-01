@@ -1,0 +1,51 @@
+# Playground
+
+Runs the same two flows on platforms that carry on after a crash, and checks that they do. It isn't part of the npm package.
+
+```sh
+npm ci && npm run build   # in the repository, because the playground uses the built library
+cd playground && npm ci
+npm run test:sqlite       # or dbos, inngest, restate, cloudflare, aws
+npm test                  # all of them, which takes several minutes
+```
+
+DBOS needs Postgres. It is expected at `postgresql://postgres:postgres@127.0.0.1:5432/postgres`, or at `POSTGRES_URL`:
+
+```sh
+docker run --rm -p 5432:5432 -e POSTGRES_PASSWORD=postgres postgres:16
+```
+
+The others bring what they need with `npm ci`. `SHOW_LOGS=1` shows what the platform and the app write.
+
+## What is tested
+
+The flows are in `shared/flows.ts`, and the tests in `shared/tests.ts`. The services that a flow calls live in the process of the tests.
+They kill the app in the middle of a call, and it starts again.
+
+- **Crashes:** before and after every step and every undo, with one step after the other and with two flows at once.
+- **A failed step that would work after the crash:** the run has to stay failed, because other steps were undone.
+- **Changed code:** six changes while a run is open, each with a saved version, without one, and after the old flow was removed.
+- **Two at once:** a run that is started twice, and two apps that find the same open run.
+- **Cancelling:** while the app is down, and with the platform's own way.
+
+A platform lists its known limits in its test file. When one of them changes, its test fails.
+
+## How real it is
+
+| Platform   | What runs                                        | The crash                   |
+| ---------- | ------------------------------------------------ | --------------------------- |
+| SQLite     | the store in `platforms/sqlite`                  | the process is killed       |
+| DBOS       | DBOS with a real Postgres                        | the process is killed       |
+| Inngest    | its dev server                                   | the process is killed       |
+| Restate    | its server                                       | the process is killed       |
+| Cloudflare | its local runtime, which has to be woken up      | the process is killed       |
+| AWS        | its local simulator, in the process of the tests | imitated, nothing is killed |
+
+Cloudflare and AWS have not been tried with a real account.
+
+## What a flow needs besides `saveWith`
+
+- **A version** (`flowOfRun` in `shared/versions.ts`), so that an open run keeps the flow that it started with.
+- **The same order again** (`catchUp` in `shared/catch-up.ts`) on DBOS, Cloudflare, AWS and in your own store. It also makes a cancelled run undo
+  the steps that were saved before a crash, and a failed step stay failed.
+- **An adapter for steps at once** on Restate (`platforms/restate/save-in.ts`).

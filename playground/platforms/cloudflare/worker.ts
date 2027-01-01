@@ -9,7 +9,7 @@ interface Env extends AppSettings {
 
 export class Order extends WorkflowEntrypoint<Env, Start> {
   override run({ payload }: WorkflowEvent<Start>, step: WorkflowStep) {
-    return runFlow(payload, this.env, cloudflare(step));
+    return runFlow(payload, this.env, cloudflare(step), { anyOrder: true });
   }
 }
 

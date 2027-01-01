@@ -16,7 +16,9 @@ export function saveIn(ctx: Context): SaveWith {
     waiting = true;
     await nextTick(); // the flow may call more steps at the same time
     while (running.size) {
-      const ended = await RestatePromise.race([...running.values()].map((step) => step.ended)).catch((error: Error) => ({ error }));
+      const ended = await RestatePromise.race([...running.values()].map((step) => step.ended)).catch(
+        (error: Error) => ({ error }),
+      );
       // Without a call, it's the run that was cancelled, and so are all its steps
       const calls = 'call' in ended ? [ended.call] : [...running.keys()];
       for (const call of calls) {
