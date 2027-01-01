@@ -133,6 +133,18 @@ const loadUser = async (id: string, { signal }: Scope) => {
 };
 ```
 
+### Stopping the app
+
+A new version of your app stops the old one, maybe in the middle of an order. `shutdown` is on each `flow` that `createFlow` makes:
+
+```ts
+process.once('SIGTERM', () => flow.shutdown().then(() => process.exit()));
+```
+
+- New runs fail, and open ones get 5 seconds to end. `shutdown({ timeout: 20_000 })` gives them longer.
+- Then the rest is cancelled and undone, and `shutdown` waits for that.
+- A run with a [`journal`](saving.md) is not cancelled, or each new version would undo it. It carries on when the app starts again.
+
 ## Undoing
 
 Most flows don't need this. If a step only reads, there is nothing to undo, and if all the writes go to one database, a

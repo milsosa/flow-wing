@@ -2,13 +2,15 @@ import { makeGroup } from './internal/group.ts';
 import { combineHooks } from './internal/hooks.ts';
 import { withInnerSteps } from './internal/inner-steps.ts';
 import type { StartStep } from './internal/inner-steps.ts';
+import { OpenRuns, trackRun } from './internal/open-runs.ts';
+import type { ShutdownOptions } from './internal/open-runs.ts';
 import { checkOptions, stepDefaults } from './internal/options.ts';
 import { sortPlugins, plugins } from './internal/plugins.ts';
 import type { PluginList } from './internal/plugins.ts';
 import { callStep } from './internal/run-step.ts';
 import type { Hooks } from './types/hooks.ts';
 import { journalPlace, startJournal } from './internal/journal.ts';
-import type { Flow, MakeFlow, MetaOption, RunOptions } from './types/flow.ts';
+import type { AppFlow, Flow, MakeFlow, MetaOption, RunOptions } from './types/flow.ts';
 import type { FlowDefaults, StepOptions } from './types/options.ts';
 import type { NoPlugins, Plugins } from './types/plugin.ts';
 import type { FlowScope, Run, Scope, Step } from './types/step.ts';
@@ -47,16 +49,19 @@ export function flow<Out, In = void, Context = unknown, const Meta = undefined>(
  *
  * await run(chargeCard, order, { retry: false }); // not safe to repeat
  */
-export function createFlow<Given extends Plugins = NoPlugins>(app: FlowDefaults<Given> = {}): MakeFlow<Given> {
+export function createFlow<Given extends Plugins = NoPlugins>(app: FlowDefaults<Given> = {}): AppFlow<Given> {
   checkOptions(app);
-  const setup = { ...app, plugins: sortPlugins(app.plugins) };
-  return (name, fn, options) => makeFlow(setup, name, fn, options);
+  const openRuns = new OpenRuns();
+  const setup = { ...app, plugins: sortPlugins(app.plugins), openRuns };
+  const makeAppFlow: MakeFlow<Given> = (name, fn, options) => makeFlow(setup, name, fn, options);
+  return Object.assign(makeAppFlow, { shutdown: (options?: ShutdownOptions) => openRuns.shutdown(options) });
 }
 
 /** What `createFlow` was given. */
 interface Setup extends StepOptions {
   readonly hooks?: Hooks | readonly Hooks[];
   readonly plugins: PluginList;
+  readonly openRuns: OpenRuns;
 }
 
 function makeFlow<In, Out, Context, Given extends Plugins, Meta>(
@@ -67,17 +72,15 @@ function makeFlow<In, Out, Context, Given extends Plugins, Meta>(
 ): Flow<In, Awaited<Out>, Context, Meta> {
   checkOptions(options);
   const startRun = (input: In, runOptions: Partial<RunOptions<Context>> = {}): Promise<Awaited<Out>> => {
-    const { signal = new AbortController().signal, path = [], id, journal } = runOptions;
+    const { path = [], id, journal } = runOptions;
     // Left out only when the flow declares no context: `Flow` requires it otherwise.
     const context = runOptions.context as Context;
     const hooks = combineHooks(runOptions.hooks, setup?.hooks);
-    const scope = { context, id, signal, path, hooks, [plugins]: setup?.plugins };
-    return callStep(
-      startRun,
-      input,
-      { ...scope, [journalPlace]: journal && startJournal(journal, path) },
-      { label: name },
-    );
+    const scope = { context, id, path, hooks, [plugins]: setup?.plugins };
+    const place = startJournal(journal, path);
+    const start = (signal: AbortSignal) =>
+      callStep(startRun, input, { ...scope, signal, [journalPlace]: place }, { label: name });
+    return trackRun(setup?.openRuns, name, { signal: runOptions.signal, path, hasJournal: place !== undefined }, start);
   };
   const runAsStep = (input: In, outerScope: Scope<Context>) => {
     const scope = {

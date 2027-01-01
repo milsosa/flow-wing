@@ -1,4 +1,5 @@
 import type { NoPlugins, OptionsWith, Plugins } from './plugin.ts';
+import type { ShutdownOptions } from '../internal/open-runs.ts';
 import type { StepInfo } from './hooks.ts';
 import type { FlowScope, Scope } from './step.ts';
 
@@ -58,8 +59,21 @@ type RunArgs<Context> = unknown extends Context
   : [options: RunOptions<Context>];
 
 /** The type of `flow`, with the options that plugins add. `NoInfer`, or a flow without `meta` would claim to have what its caller needs. */
-export type MakeFlow<Given extends Plugins = NoPlugins> = <Out, In = void, Context = unknown, const Meta = undefined>(
-  name: string,
-  fn: (input: In, scope: FlowScope<Context, Given>) => Out,
-  options?: OptionsWith<Given, In> & MetaOption<Meta>,
-) => Flow<In, Awaited<Out>, Context, NoInfer<Meta>>;
+export interface MakeFlow<Given extends Plugins = NoPlugins> {
+  <Out, In = void, Context = unknown, const Meta = undefined>(
+    name: string,
+    fn: (input: In, scope: FlowScope<Context, Given>) => Out,
+    options?: OptionsWith<Given, In> & MetaOption<Meta>,
+  ): Flow<In, Awaited<Out>, Context, NoInfer<Meta>>;
+}
+
+/** What `createFlow` returns: a `flow` for one app, which also knows the runs that are still going on. */
+export interface AppFlow<Given extends Plugins = NoPlugins> extends MakeFlow<Given> {
+  /**
+   * Stops the app without leaving work half done. New runs fail from now on, and open ones get `timeout` to end, 5 seconds by default.
+   * Then the rest is cancelled, which undoes it, and this resolves when that is done. A run with a journal is left as it is,
+   * because it can carry on when the app starts again.
+   * @example process.once('SIGTERM', () => flow.shutdown().then(() => process.exit()))
+   */
+  readonly shutdown: (options?: ShutdownOptions) => Promise<void>;
+}

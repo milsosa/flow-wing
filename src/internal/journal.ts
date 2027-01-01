@@ -22,7 +22,8 @@ const makePlace = (journal: Journal, name: string, position: string): JournalPla
 });
 
 /** The place of a whole run, around its first flow. */
-export const startJournal = (journal: Journal, path: readonly string[]) => makePlace(journal, path.join(' > '), '');
+export const startJournal = (journal: Journal | undefined, path: readonly string[]) =>
+  journal && makePlace(journal, path.join(' > '), '');
 
 /**
  * Gives a step that is called now its place, inside the step around it, so that no two get the same one. Only the calls of that one
