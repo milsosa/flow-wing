@@ -2,7 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { SaveWith } from 'flow-wing';
 
 export const countSavedSteps = (db: DatabaseSync, runId: string) =>
-  Number(db.prepare("SELECT count(*) AS steps FROM steps WHERE run = ? AND name <> 'version'").get(runId)!.steps);
+  Number(db.prepare('SELECT count(*) AS steps FROM steps WHERE run = ?').get(runId)!.steps);
 
 /** Keeps each step of a run in SQLite, under its name. */
 export function saveIn(db: DatabaseSync, runId: string): SaveWith {

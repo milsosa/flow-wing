@@ -6,8 +6,7 @@ import { serveApp } from '../../shared/serve-app.ts';
 const settings = process.env as unknown as AppSettings;
 // Asks outside the run, because what a run asks is saved as one of its steps
 const client = await DBOSClient.create({ systemDatabaseUrl: process.env.DATABASE! });
-const countSavedSteps = async (id: string) =>
-  ((await client.listWorkflowSteps(id)) ?? []).filter(({ name }) => name !== 'version').length;
+const countSavedSteps = async (id: string) => ((await client.listWorkflowSteps(id)) ?? []).length;
 
 const order = DBOS.registerWorkflow(
   async (run: Start) => {

@@ -2,7 +2,7 @@
 import type { SaveWith } from 'flow-wing';
 import { first, flowFor, type Services } from './flows.ts';
 import { replayInOrder, stopWhenCancelled } from './replay-in-order.ts';
-import { checkPlaces, flowOfRun } from './versions.ts';
+import { stopIfStepsChanged, withVersions } from './versions.ts';
 
 /** What the tests give to the app. */
 export interface AppSettings {
@@ -41,7 +41,7 @@ export async function runFlow(
   const signal = cancelled ? AbortSignal.abort(new Error('the customer cancelled')) : new AbortController().signal;
   // `WITHOUT_ORDER` shows what happens without it
   const inOrder = anyOrder && !process.env.WITHOUT_ORDER;
-  const saveWith = GUARD === 'places' ? checkPlaces(saveInPlatform) : saveInPlatform;
+  const saveWith = GUARD === 'places' ? stopIfStepsChanged(saveInPlatform) : saveInPlatform;
   const options = {
     context,
     ...(inOrder ? replayInOrder(saveWith, { signal, savedSteps }) : { saveWith: stopWhenCancelled(saveWith, signal) }),
@@ -52,6 +52,5 @@ export async function runFlow(
   const versions: Record<number, typeof first> =
     kind === 'trip' || DEPLOYED === 'first' ? { 1: deployed } : { 1: first, 2: deployed };
   if (GUARD === 'gone' && versions[2]) delete versions[1];
-  const flow = await flowOfRun(versions, saveInPlatform);
-  return flow(undefined, options);
+  return withVersions(versions)(undefined, options);
 }
