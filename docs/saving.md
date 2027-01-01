@@ -35,11 +35,23 @@ await placeOrder(order, { context, journal });
 `work` returns normally when a step failed too, with the failure as plain data. So a step that failed stays failed after a crash,
 and the platform doesn't try it again on top of your own `retry`.
 
-DBOS only carries on a run whose steps end in the same order as before. So on DBOS, call steps one after another, and use `each` with
-`concurrency: 1`.
+DBOS and AWS durable functions only carry on a run whose steps end in the same order as before. So on these two, call steps one after
+another, and use `each` with `concurrency: 1`.
 
-Besides its `name`, a step has a `kind`, which is `step` or `undo`, and a `position`, such as `1.2`. In a journal of your own, save
-the name under the position. If you find another name there later, the code has changed since the run started, and you can stop it.
+Besides its `name`, a step has a `kind`, which is `step` or `undo`, and a `position`, such as `1.2`.
+
+## Changing a flow
+
+A run that carries on gets the code that is there now. If a step that it has done has another name or place in that code, the step can
+run again, and charge a card twice. Some platforms notice such a change and stop the run, but not all of them.
+
+So leave a flow as it is while runs of it are open. Add the changed flow next to it, as a workflow of its own on your platform, and
+start new runs with that one. Remove the old flow when its last run has ended.
+
+## Cancelling
+
+Cancel a run with its `signal` while it is working, and it undoes what it did. If the signal is aborted before the run has caught up
+after a crash, the run stops too early: it doesn't know yet what it did before the crash, so that isn't undone.
 
 ## What is saved
 
