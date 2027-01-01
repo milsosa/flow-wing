@@ -230,11 +230,14 @@ An undo is for failures. To clean up in any case, such as closing a file, use Ja
 ```ts
 const importFile = flow('importFile', async (path: string, { run }) => {
   await using file = await run(openFile, path); // closed when the flow ends, whether it worked or not
-  return run(importRows, file);
+  return await run(importRows, file); // without `await`, the file closes before its rows are imported
 });
 ```
 
 TypeScript compiles this for older versions of Node. Without TypeScript, it needs Node 24.
+
+If the run has a [journal](saving.md), let one step open the file, import the rows and close it. A journal saves the output of each
+step as plain data, and an open file can't be saved.
 
 ### If the process can crash
 

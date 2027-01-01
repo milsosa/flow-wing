@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { flow, FlowError, type Scope } from 'flow-wing';
 import { describe, it, vi } from 'vitest';
 import { inviteAll } from '../samples/failures/as-result.ts';
@@ -133,11 +134,14 @@ describe.concurrent('docs/failures.md', { timeout: 20_000 }, () => {
 
   it.each([() => 3, broken])('a file is closed in any case', async (readRows) => {
     const close = spy(async () => {});
-    const importRows = () => {
-      assert.equal(close.calls.length, 0);
+    let wasOpen = false;
+    const importRows = async () => {
+      await sleep(10);
+      wasOpen = close.calls.length === 0;
       return readRows();
     };
     await timed(() => closeFile({ openFile: () => ({ [Symbol.asyncDispose]: close }), importRows })('rows.csv'));
+    assert.ok(wasOpen, 'the file was closed while its rows were imported');
     assert.equal(close.calls.length, 1);
   });
 });
