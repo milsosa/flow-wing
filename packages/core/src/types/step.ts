@@ -1,4 +1,4 @@
-import type { outerFlowHasEnded } from '../internal/inner-steps.ts';
+import type { cancellers, outerFlowHasEnded } from '../internal/cancel.ts';
 import type { stepDefaults } from '../internal/options.ts';
 import type { PluginList, plugins } from '../internal/plugins.ts';
 import type { JournalPlace, journalPlace } from '../internal/journal.ts';
@@ -68,6 +68,8 @@ export interface Scope<Context = unknown> {
   readonly [waitForAbandonedWork]?: number | undefined;
   /** Whether a flow around the step has ended by itself, so that nobody needs the step any more. Internal. */
   readonly [outerFlowHasEnded]?: (() => boolean) | undefined;
+  /** What can cancel the step, from the outside in: the run, and each timeout or plugin around it. Internal. */
+  readonly [cancellers]?: readonly AbortController[] | undefined;
   /** Collects how to undo the steps that ran, for the step around them. Internal. */
   readonly [undoList]?: UndoList | undefined;
 }

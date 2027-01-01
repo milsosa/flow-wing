@@ -1,4 +1,5 @@
 import { makeGroup } from './internal/group.ts';
+import { withCanceller } from './internal/cancel.ts';
 import { withInnerSteps } from './internal/inner-steps.ts';
 import type { StartStep } from './internal/inner-steps.ts';
 import { checkOptions, stepDefaults } from './internal/options.ts';
@@ -78,7 +79,7 @@ function makeFlow<In, Out, Context, Given extends Plugins, Meta>(
       [plugins]: setup?.plugins,
       [journalPlace]: place,
     };
-    return callStep(startRun, input, scope, { label: name });
+    return withCanceller(scope, (runScope) => callStep(startRun, input, runScope, { label: name }));
   };
   const runAsStep = (input: In, outerScope: Scope<Context>) => {
     const scope = {

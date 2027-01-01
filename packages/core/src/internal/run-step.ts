@@ -82,8 +82,8 @@ const runWithTimeout = <Out, Context>(
   scope: Scope<Context>,
   runInner: RunInScope<Out, Context>,
 ): Promise<Out> =>
-  withTimeLimit(timeout, scope.signal, (signal) =>
-    runInner({ ...scope, signal, [waitForAbandonedWork]: timeout || scope[waitForAbandonedWork] }),
+  withTimeLimit(timeout, scope, (limitedScope) =>
+    runInner({ ...limitedScope, [waitForAbandonedWork]: timeout || scope[waitForAbandonedWork] }),
   );
 
 /** Runs a step until it ends or is cancelled. */

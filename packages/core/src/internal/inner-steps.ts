@@ -1,11 +1,10 @@
 import { undoErrorsOf, errorToRejectWith, addUndoErrors } from '../errors.ts';
 import type { FlowError } from '../errors.ts';
 import type { Scope } from '../types/step.ts';
+import { outerFlowHasEnded } from './cancel.ts';
 import { untilAborted } from './until-aborted.ts';
 import { workReporter } from './track-work.ts';
 
-/** Where a scope keeps whether a flow around it has ended by itself, and not because the run was cancelled or took too long. */
-export const outerFlowHasEnded = Symbol('outerFlowHasEnded');
 type InnerScope = Pick<Scope, 'signal' | typeof outerFlowHasEnded>;
 
 /** Starts something inside a group, or inside a plugin. */

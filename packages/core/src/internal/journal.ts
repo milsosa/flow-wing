@@ -2,7 +2,7 @@ import { FlowError, messageOf, toFlowError } from '../errors.ts';
 import type { Journal, JournalStep } from '../types/flow.ts';
 import type { StepInfo, StepReplay } from '../types/hooks.ts';
 import type { Scope } from '../types/step.ts';
-import { outerFlowHasEnded } from './inner-steps.ts';
+import { cancellers, outerFlowHasEnded } from './cancel.ts';
 import { untilAborted } from './until-aborted.ts';
 
 /** Where a scope keeps its place in the journal of the run. */
@@ -62,14 +62,15 @@ export function nextPlace(scope: PlaceInRun, label: string): JournalPlace {
 const inside = (outer: string, separator: string, own: string) => (outer ? `${outer}${separator}${own}` : own);
 
 /** What a journal saves of a step: how it ended, as plain data. */
-type StepRecord =
-  | { readonly ok: true; readonly output: unknown }
-  | {
-      readonly ok: false;
-      readonly error: { readonly name: string; readonly message: string };
-      /** It was cancelled because the flow around it ended first, such as the slower one in a race. */
-      readonly unneeded?: true;
-    };
+type StepRecord = { readonly ok: true; readonly output: unknown } | FailureRecord;
+interface FailureRecord {
+  readonly ok: false;
+  readonly error: { readonly name: string; readonly message: string };
+  /** It was cancelled because the flow around it ended first, such as the slower one in a race. */
+  readonly unneeded?: true;
+  /** It was cancelled by this one of its `cancellers`. The first one is the run. */
+  readonly cancelledBy?: number | undefined;
+}
 
 /** A step did its work, but the flow around it ended while that was being saved. So it fails like any step that is cut short. */
 export class EndedTooLate extends FlowError {
@@ -82,7 +83,7 @@ export class EndedTooLate extends FlowError {
   }
 }
 
-type JournalScope = Pick<Scope, 'path' | 'signal' | typeof outerFlowHasEnded>;
+type JournalScope = Pick<Scope, 'path' | 'signal' | typeof outerFlowHasEnded | typeof cancellers>;
 
 /** Does the work of a step through the journal of the run, if it has one. */
 export async function runWithJournal<Out>(
@@ -92,7 +93,7 @@ export async function runWithJournal<Out>(
   work: () => Promise<Out>,
   onReplay: (result: StepReplay) => void,
 ): Promise<Out> {
-  const { path, signal } = scope;
+  const { path } = scope;
   if (!journal) return work();
   /** Only known in the process that did the work. It says more than what was saved of it. */
   let originalError: unknown;
@@ -117,17 +118,26 @@ export async function runWithJournal<Out>(
     else if (scope[outerFlowHasEnded]?.()) throw new EndedTooLate(path, scope.signal.reason, record.output);
     return trustOutputType(record.output);
   }
-  const error = originalError ?? toFlowError(restoreError(record.error), path);
-  if (!recorded) {
-    if (record.unneeded) await untilCancelledAgain(signal);
-    onReplay({ ok: false, error: toFlowError(error, path) });
-  }
+  if (originalError) throw originalError;
+  const error = toFlowError(restoreError(record.error), path);
+  await cancelAgain(record, scope, error.cause);
+  onReplay({ ok: false, error });
   throw error;
 }
 
-function recordFailure(error: unknown, { path, signal, [outerFlowHasEnded]: hasEnded }: JournalScope): StepRecord {
-  const failure = { ok: false, error: describeError(error, path) } as const;
-  return hasEnded?.() && signal.aborted ? { ...failure, unneeded: true } : failure;
+function recordFailure(error: unknown, scope: JournalScope): FailureRecord {
+  const failure = { ok: false, error: describeError(error, scope.path) } as const;
+  if (!scope.signal.aborted) return failure;
+  if (scope[outerFlowHasEnded]?.()) return { ...failure, unneeded: true };
+  // The outermost one, because it also cancels the ones inside it.
+  return { ...failure, cancelledBy: scope[cancellers]?.findIndex(({ signal }) => signal.aborted) };
+}
+
+/** Brings a step that was cancelled back to where it was. Otherwise its flow could carry on, as if the step had only failed. */
+async function cancelAgain({ unneeded, cancelledBy }: FailureRecord, scope: JournalScope, reason: unknown) {
+  if (unneeded) await untilCancelledAgain(scope.signal);
+  // There is none if the timeout was taken out of the code since then.
+  scope[cancellers]?.find((_, i) => i === cancelledBy)?.abort(reason);
 }
 
 /** A step that lost a race before the crash must not win now, only because its failure is known already. */
