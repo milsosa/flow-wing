@@ -26,7 +26,7 @@ const customerServiceLimit = callsPerSecond(10);
 const invoice = flow('invoice', async (id: string, { run }) => {
   const order = await run(loadOrder, id);
   const customer = await run(loadCustomer, order, {
-    cache: ({ customerId }) => customerId, // the same customer is loaded only once
+    cache: ({ customerId }) => customerId, // a customer that was loaded before is not loaded again
     limit: customerServiceLimit, // waits for its turn
   });
   return run(sendInvoice, { order, customer });

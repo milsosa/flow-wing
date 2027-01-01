@@ -106,14 +106,14 @@ const placeOrder = flow('placeOrder', async (order: Order, { run }) => {
   a whole, so tries don't multiply, and a long flow isn't cut off.
 - A flow inside another one keeps the defaults of its own `createFlow`. One made with plain `flow` uses those of the flow around it.
 
-Options that you give to a flow count for all of it. This gives each try 1 second, and all of them together 10:
+Options that you give to a flow count for all of it. This gives each try 1 second, and all of them together 5:
 
 ```ts
 const charge = flow('charge', (order: Order, { run }) =>
   run(chargeCard, order, { timeout: 1000, retry: { attempts: 5 } }),
 );
 
-await run(charge, order, { timeout: 10_000 });
+await run(charge, order, { timeout: 5000 });
 ```
 
 ## Cancelling
