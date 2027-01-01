@@ -1,6 +1,9 @@
 export { FlowError } from './errors.ts';
 export { logTo } from './log-to.ts';
 export { createFlow, flow } from './flow.ts';
+export { createRunner } from './runner.ts';
+export type { Runner, RunnerOptions } from './runner.ts';
+export type { ShutdownOptions } from './internal/open-runs.ts';
 export { asResult } from './steps/as-result.ts';
 export { each } from './steps/each.ts';
 export { withUndo } from './steps/with-undo.ts';

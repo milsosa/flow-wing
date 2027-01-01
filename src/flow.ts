@@ -1,12 +1,10 @@
 import { makeGroup } from './internal/group.ts';
-import { combineHooks } from './internal/hooks.ts';
 import { withInnerSteps } from './internal/inner-steps.ts';
 import type { StartStep } from './internal/inner-steps.ts';
 import { checkOptions, stepDefaults } from './internal/options.ts';
 import { sortPlugins, plugins } from './internal/plugins.ts';
 import type { PluginList } from './internal/plugins.ts';
 import { callStep } from './internal/run-step.ts';
-import type { Hooks } from './types/hooks.ts';
 import { journalPlace, startJournal } from './internal/journal.ts';
 import type { Flow, MakeFlow, MetaOption, RunOptions } from './types/flow.ts';
 import type { FlowDefaults, StepOptions } from './types/options.ts';
@@ -43,7 +41,7 @@ export function flow<Out, In = void, Context = unknown, const Meta = undefined>(
  * `timeout` and `retry` count for each function called with `run`, each item of `each` and each undo, and not for a flow as a
  * whole.
  * @example
- * export const flow = createFlow({ timeout: 2000, retry: { attempts: 3 }, hooks: logTo(console) });
+ * export const flow = createFlow({ timeout: 2000, retry: { attempts: 3 } });
  *
  * await run(chargeCard, order, { retry: false }); // not safe to repeat
  */
@@ -55,7 +53,6 @@ export function createFlow<Given extends Plugins = NoPlugins>(app: FlowDefaults<
 
 /** What `createFlow` was given. */
 interface Setup extends StepOptions {
-  readonly hooks?: Hooks | readonly Hooks[];
   readonly plugins: PluginList;
 }
 
@@ -70,8 +67,7 @@ function makeFlow<In, Out, Context, Given extends Plugins, Meta>(
     const { signal = new AbortController().signal, path = [], id, journal } = runOptions;
     // Left out only when the flow declares no context: `Flow` requires it otherwise.
     const context = runOptions.context as Context;
-    const hooks = combineHooks(runOptions.hooks, setup?.hooks);
-    const scope = { context, id, signal, path, hooks, [plugins]: setup?.plugins };
+    const scope = { context, id, signal, path, hooks: runOptions.hooks, [plugins]: setup?.plugins };
     return callStep(
       startRun,
       input,
@@ -82,7 +78,6 @@ function makeFlow<In, Out, Context, Given extends Plugins, Meta>(
   const runAsStep = (input: In, outerScope: Scope<Context>) => {
     const scope = {
       ...outerScope,
-      hooks: combineHooks(outerScope.hooks, setup?.hooks),
       [stepDefaults]: setup ?? outerScope[stepDefaults],
     };
     return withInnerSteps(scope, async (startStep) => fn(input, { ...scope, run: makeRun(scope, startStep) }));

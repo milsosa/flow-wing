@@ -53,7 +53,7 @@ export type RunOptions<Context> = Partial<Pick<Scope, 'id' | 'signal' | 'path' |
 };
 
 /** The options can only be left out when the flow declares no context. */
-type RunArgs<Context> = unknown extends Context
+export type RunArgs<Context> = unknown extends Context
   ? [options?: Partial<RunOptions<Context>>]
   : [options: RunOptions<Context>];
 

@@ -213,10 +213,10 @@ describe('journal', () => {
     const note: Plugin<true> = { run: (_, step) => (calls.push('plugin'), step.execute()) };
     const hooks: Hooks = { onStart: ({ name }) => calls.push(`start ${name}`) };
     const step = () => calls.push('step');
-    const f = createFlow({ plugins: { note }, hooks })('f', (_, { run }) => run(step, undefined, { note: true }));
-    await f(undefined, { journal });
+    const f = createFlow({ plugins: { note } })('f', (_, { run }) => run(step, undefined, { note: true }));
+    await f(undefined, { journal, hooks });
     expect(calls.splice(0)).toEqual(['start f', 'plugin', 'start step', 'step']);
-    expect(await f(undefined, { journal })).toBe(4);
+    expect(await f(undefined, { journal, hooks })).toBe(4);
     expect(calls).toEqual(['start f']);
   });
 

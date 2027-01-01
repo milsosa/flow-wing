@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { describe, expect, it, vi } from 'vitest';
-import { asResult, createFlow, flow, withUndo } from '../src/index.ts';
+import { asResult, flow, withUndo } from '../src/index.ts';
 import type { Flow, Hooks, StepInfo } from '../src/index.ts';
 import { boom, failure, sleep } from './helpers.ts';
 
@@ -109,42 +109,6 @@ describe('hooks', () => {
     expect(reported).toHaveBeenCalledTimes(11);
     expect(() => reported.mock.calls[0]?.[0]()).toThrow('boom');
     reported.mockRestore();
-  });
-
-  describe('from createFlow', () => {
-    /** Hooks that write down which steps they are told about. */
-    const recordingHooks = () => {
-      const seen: string[] = [];
-      const hooks: Hooks = { onEnd: (step) => seen.push(step.path.join(' > ')) };
-      return { seen, hooks };
-    };
-    const step = () => {};
-
-    it('are told about every run, together with those of the run, and once if they are the same', async () => {
-      const app = recordingHooks();
-      const run = recordingHooks();
-      const f = createFlow({ hooks: [app.hooks] })('f', (_, { run }) => run(step));
-      await f(undefined, { hooks: [run.hooks, app.hooks] });
-      expect([app.seen, run.seen]).toEqual([
-        ['f > step', 'f'],
-        ['f > step', 'f'],
-      ]);
-      await f();
-      expect(app.seen).toHaveLength(4);
-    });
-
-    it('see only the steps inside their flow when it is a step, and nothing twice', async () => {
-      const outer = recordingHooks();
-      const own = recordingHooks();
-      const inner = createFlow({ hooks: [outer.hooks, own.hooks] })('inner', (_, { run }) => run(step));
-      const f = createFlow({ hooks: outer.hooks })('f', async (_, { run }) => {
-        await run(inner);
-        await run(step);
-      });
-      await f();
-      expect(own.seen).toEqual(['f > inner > step']);
-      expect(outer.seen).toEqual(['f > inner > step', 'f > inner', 'f > step', 'f']);
-    });
   });
 
   describe('onFail', () => {

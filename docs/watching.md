@@ -3,10 +3,10 @@
 How to see what a flow does: in your console, in your logs, or in traces and metrics.
 
 `logTo(console)` logs a line for every step when it ends. Any logger with `info` and `error` works, such as pino. Set it once for
-all flows that you make with `createFlow`, or for one run:
+all runs of your app, or for one run:
 
 ```ts
-const flow = createFlow({ hooks: logTo(console) }); // every flow made with it
+const runner = createRunner({ hooks: logTo(console) }); // every run
 
 await placeOrder(order, { hooks: logTo(console) }); // this run
 ```
@@ -43,8 +43,7 @@ await placeOrder(order, { hooks: log });
   don't need it.
 - `onRetry(step, { error, failures, delay })` is called when a try failed and the step will be tried again. `onStart` and `onEnd` are
   called once, however many tries a step needs.
-- The hooks of `createFlow` and those of the run are both told. A flow inside another one tells its own hooks only about its own
-  steps, and hooks that both flows share are told once.
+- The hooks of the [runner](running.md) and those of the run are both told.
 
 ### Reporting failures
 

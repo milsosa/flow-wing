@@ -1,5 +1,4 @@
 import type { FlowError } from '../errors.ts';
-import type { Hooks } from './hooks.ts';
 import type { NoPlugins, Plugins } from './plugin.ts';
 
 /** How a step runs. Given with `run` for one call, with a flow for all of it, or to `createFlow` as the default of every step. */
@@ -13,8 +12,6 @@ export interface StepOptions {
 
 /** What `createFlow` sets for all the flows that it makes. */
 export interface FlowDefaults<Given extends Plugins = NoPlugins> extends StepOptions {
-  /** Told about every run of these flows, together with the hooks that a run is given. */
-  readonly hooks?: Hooks | readonly Hooks[];
   /**
    * Each one adds an option to `run` and `flow`, by the name that it gets here. Experimental.
    * @example plugins: { lock: locks(redis) } // and then: run(charge, order, { lock: ({ account }) => account })

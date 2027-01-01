@@ -92,7 +92,7 @@ work only once.
 times and one for nightly jobs with more tries:
 
 ```ts
-export const flow = createFlow({ timeout: 1000, retry: { attempts: 3 }, hooks: logTo(console) });
+export const flow = createFlow({ timeout: 1000, retry: { attempts: 3 } });
 
 const placeOrder = flow('placeOrder', async (order: Order, { run }) => {
   await run(chargeCard, order, { timeout: 5000 }); // 3 tries, of 5 seconds each

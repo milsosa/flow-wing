@@ -76,7 +76,10 @@ export function casesOf({ createFlow, each, flow, withUndo }: typeof FlowWing): 
     'with timeout': { steps, call: makeFlowOf(addOne, timeout) },
     'with retry': { steps, call: makeFlowOf(addOne, retry) },
     'with withUndo': { steps, call: makeFlowOf(addOneWithUndo) },
-    'with hooks': { steps, call: makeFlowOf(addOne, { hooks: { onStart: doNothing, onEnd: doNothing } }) },
+    'with hooks': {
+      steps,
+      call: () => makeFlowOf(addOne)(undefined, { hooks: { onStart: doNothing, onEnd: doNothing } }),
+    },
     'with a plugin': { steps, call: withPlugin },
     'with a journal': {
       steps,
