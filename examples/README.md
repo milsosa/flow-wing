@@ -1,6 +1,6 @@
 # Examples
 
-They run offline, with no build step, on Node 22.18 or later:
+They run offline, on Node 22.18 or later. `npm install` also builds the library that they use:
 
 ```bash
 npm install

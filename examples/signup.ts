@@ -1,7 +1,7 @@
 // Runs offline: node examples/signup.ts
 import { setTimeout as sleep } from 'node:timers/promises';
-import { asResult, each, flow, FlowError } from '../src/index.ts';
-import type { FlowScope, Scope } from '../src/index.ts';
+import { asResult, each, flow, FlowError } from 'flow-wing';
+import type { FlowScope, Scope } from 'flow-wing';
 
 interface Context {
   log: (line: string) => void;

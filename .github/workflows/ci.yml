@@ -71,7 +71,7 @@ jobs:
       - run: npm ci
       # GitHub tests a merge commit, and its first parent is the code before the pull request, also in a stack.
       - run: git worktree add ../before HEAD^1
-      - run: node benchmarks/run.ts ../before | tee benchmarks.txt
+      - run: npm run --silent bench -- "$(ls -d ../before/packages/core ../before | head -1)" | tee benchmarks.txt
         shell: bash
       - if: always()
         run: |

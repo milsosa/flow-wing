@@ -2,17 +2,20 @@
 # Installs the packed tarball into an empty project and uses it the way a user would.
 # The unit tests run the source, so they cannot notice a package that does not load.
 set -euo pipefail
-root=$(cd "$(dirname "$0")/.." && pwd)
+package=$(cd "$(dirname "$0")/.." && pwd)
+root=$(cd "$package/../.." && pwd)
 project=$(mktemp -d)
 trap 'rm -rf "$project"' EXIT
 
-cd "$root"
+cd "$package"
 npm run build --silent
-tarball=$(npm pack --silent --ignore-scripts --pack-destination "$project")
+tarball=$(npm pack --silent --pack-destination "$project")
 
 cd "$project"
 echo '{"private":true,"type":"module"}' > package.json
 npm install --silent --no-audit --no-fund "./$tarball"
+# They come from the top of the repository
+test -s node_modules/flow-wing/README.md && test -s node_modules/flow-wing/LICENSE
 cat > index.ts <<'TS'
 import { each, flow } from 'flow-wing';
 const double = (n: number) => n * 2;

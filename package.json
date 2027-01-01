@@ -1,55 +1,24 @@
 {
-  "name": "flow-wing",
-  "version": "2.0.0",
-  "description": "Composable async flows for TypeScript. Retry, time out, cancel and trace any step. No dependencies.",
-  "keywords": [
-    "async",
-    "compose",
-    "concurrency",
-    "context",
-    "flow",
-    "parallel",
-    "resilience",
-    "retry",
-    "timeout",
-    "typescript"
-  ],
-  "homepage": "https://github.com/milsosa/flow-wing#readme",
-  "bugs": {
-    "url": "https://github.com/milsosa/flow-wing/issues"
-  },
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/milsosa/flow-wing.git"
-  },
-  "license": "MIT",
-  "author": "Milton Sosa <sosamilton19@gmail.com>",
+  "name": "repository",
+  "private": true,
   "type": "module",
-  "files": [
-    "dist"
+  "workspaces": [
+    "packages/*"
   ],
   "scripts": {
+    "prepare": "npm run build",
     "lint": "eslint .",
     "typecheck": "tsc",
-    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "build": "npm run build --workspaces",
     "test": "vitest run",
     "test:watch": "vitest",
     "pictures": "vitest run test/pictures.test.ts --update",
     "samples": "vitest run test/samples/guides.test.ts --update",
-    "test:package": "scripts/check-package.sh",
+    "test:package": "npm run test:package --workspaces --if-present",
     "test:mutations": "stryker run",
-    "bench": "node benchmarks/run.ts",
-    "check:complexity": "vitest run --coverage && scripts/quality-tool.sh crapper --use-existing-coverage --threshold 8 src",
-    "check:repeats": "scripts/quality-tool.sh dryer src",
-    "prepublishOnly": "npm run typecheck && npm test && npm run test:package"
-  },
-  "peerDependencies": {
-    "@opentelemetry/api": "^1.9.0"
-  },
-  "peerDependenciesMeta": {
-    "@opentelemetry/api": {
-      "optional": true
-    }
+    "bench": "node packages/core/benchmarks/run.ts",
+    "check:complexity": "vitest run --coverage && scripts/quality-tool.sh crapper --use-existing-coverage --threshold 8 packages/core/src",
+    "check:repeats": "scripts/quality-tool.sh dryer packages/core/src"
   },
   "devDependencies": {
     "@opentelemetry/api": "^1.10.0",
@@ -72,20 +41,5 @@
   },
   "engines": {
     "node": ">=22.12"
-  },
-  "exports": {
-    ".": {
-      "types": "./dist/index.d.ts",
-      "default": "./dist/index.js"
-    },
-    "./otel": {
-      "types": "./dist/otel.d.ts",
-      "default": "./dist/otel.js"
-    },
-    "./cloudflare": {
-      "types": "./dist/cloudflare.d.ts",
-      "default": "./dist/cloudflare.js"
-    }
-  },
-  "sideEffects": false
+  }
 }

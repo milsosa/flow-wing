@@ -2,7 +2,7 @@
   "testRunner": "vitest",
   "vitest": { "configFile": "vitest.mutation.config.js" },
   "coverageAnalysis": "perTest",
-  "mutate": ["src/**/*.ts", "!src/index.ts"],
+  "mutate": ["packages/core/src/**/*.ts", "!packages/core/src/index.ts"],
   "ignoreStatic": true,
   "ignorePatterns": ["docs", "coverage", "dist"],
   "timeoutMS": 3000,

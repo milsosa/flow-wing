@@ -6,3 +6,6 @@ coverage
 dist
 .stryker-tmp
 reports
+# Copied from the top when the package is packed
+packages/*/README.md
+packages/*/LICENSE

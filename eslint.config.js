@@ -4,7 +4,8 @@ import prettierConfig from 'eslint-config-prettier';
 
 export default tseslint.config(
   {
-    ignores: ['dist', 'node_modules'],
+    // The playground has packages and types of its own
+    ignores: ['**/dist', '**/node_modules', 'playground'],
   },
   {
     files: ['**/*.ts'],
