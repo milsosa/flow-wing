@@ -55,6 +55,7 @@ await run(loadUser, id); // stays `loadUser` in a minified build
 ```
 
 It is still a function that you can call by hand, and an undo follows its name, such as `undo loadUser`. A flow has a name already.
+In a run that is [saved](saving.md), every step needs a name.
 
 ## A flow is a step too
 

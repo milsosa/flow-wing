@@ -60,7 +60,8 @@ and does nothing new.
 
 - **Every function that you call with `run`**, with all its tries, and every undo. A flow itself is not saved, only the steps in it.
   So work that should survive a crash goes into a step.
-- **Under a name of its own**, also in a loop: `pay > charge`, then `pay > charge #2`.
+- **Under a name of its own**, also in a loop: `pay > charge`, then `pay > charge #2`. So with a journal, a step without a name fails.
+  Use a function that has one, or [`named`](steps.md).
 - **As no longer needed**, when the flow around it ended first. So the slower step in a `Promise.race` can't win after a crash.
   One exception: a step that was being saved just as it lost can still win then.
 - **As plain data.** An output has to be the same when it comes back, so a `Date` or a class usually doesn't work. An error keeps its

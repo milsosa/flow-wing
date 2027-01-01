@@ -7,7 +7,7 @@ import { isInSavedRun, journalPlace, mark, markOf, plugins, stepDefaults } from 
 import { sortPlugins } from './internal/plugins.ts';
 import type { PluginList } from './internal/plugins.ts';
 import { callStep } from './internal/run-step.ts';
-import { startJournal } from './internal/journal.ts';
+import { startJournal, stepNameIn } from './internal/journal.ts';
 import type { Flow, MakeFlow, MetaOption, RunOptions } from './types/flow.ts';
 import type { FlowDefaults, StepOptions } from './types/options.ts';
 import type { NoPlugins, Plugins } from './types/plugin.ts';
@@ -95,7 +95,7 @@ function makeRun<Context, Given extends Plugins>(startStep: StartStep<Context>):
   function run<In, Out>(step: Step<In, Out, Context>, input: In, options?: StepOptions): Promise<Awaited<Out>>;
   function run<In, Out>(step: Step<In | undefined, Out, Context>, input?: In, options?: StepOptions) {
     checkOptions(options);
-    return startStep((scope) => callStep(step, input, scope, { label: step.name || 'step', options }));
+    return startStep((scope) => callStep(step, input, scope, { label: stepNameIn(scope, step.name), options }));
   }
   return run;
 }

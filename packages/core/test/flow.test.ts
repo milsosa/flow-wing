@@ -51,6 +51,11 @@ describe('flow', () => {
 
   it('calls a step without a name "step"', async () => {
     expect((await failure(flow('f', (_, { run }) => run(() => boom()))())).path).toEqual(['f', 'step']);
+    const byHand = withUndo(
+      () => boom(),
+      () => {},
+    );
+    expect((await failure(flow('f', (_, scope) => byHand(undefined, scope))())).path).toEqual(['f', 'step']);
   });
 
   it('names itself for an error in its own code', async () => {
