@@ -31,8 +31,7 @@ a step of another flow. Everything else in it is ordinary code.
 
 What stays with you are the decisions that only you can make, such as how long is too long, and whether a step is safe to repeat.
 
-Other libraries can retry, time out and cancel too. [Where it fits](#where-it-fits) says why to choose this one, and when to choose
-another.
+[Where it fits](#where-it-fits) says when to use it, and when something else is a better fit.
 
 ## Try it
 
@@ -102,6 +101,13 @@ It makes that work reliable, but it doesn't replace the architecture between you
 fine. If they should keep working while another one is down, or if several react to the same event, let them talk through events or
 a queue. A flow then fits inside each handler.
 
+It fits code that you already have:
+
+- **Your code stays as it is.** Steps are the functions you already have, and errors are thrown and caught as usual.
+- **Protection is set once.** A step that differs says so where it is called.
+- **You can start with one flow.** There are no dependencies to add, and the rest of the application doesn't change.
+- **The same flow runs in more than one place:** in plain Node.js, in a test, or on a platform that saves its steps.
+
 Something else is a better fit when:
 
 - **Two or three simple steps are enough.** Use plain `await`.
@@ -109,24 +115,6 @@ Something else is a better fit when:
 
 If the work has to survive a crash, or waits for days, run the flow on a platform that saves its steps, such as Cloudflare Workflows
 or DBOS. The flow stays the same: see [Carrying on after a crash](docs/saving.md).
-
-### Compared to other libraries
-
-These libraries solve many of the same problems, and some of them do more. They differ most in how you write a flow:
-
-| Library                                              | What it does                                                                                                                                                         | Choose it when                                                                                      |
-| ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| [awaitly](https://github.com/jagreehal/awaitly)      | Async functions made of steps, with retries, time limits and undo. Runs can carry on after a crash, wait for a person, or stream.                                    | You want every possible error of a flow in its types, and a result object instead of thrown errors. |
-| [kompensa](https://github.com/sirelves/kompensa)     | Retries, time limits, undo, parallel steps and cancelling. Has idempotency keys, locks across servers, and runs that carry on after a crash, with Postgres or Redis. | You want all of that ready to use, and like a flow as a chain of named steps.                       |
-| [Effect](https://effect.website)                     | A whole ecosystem: typed errors, retries, concurrency, cancelling, resources and streams, and also HTTP APIs, SQL and durable workflows.                             | You want one foundation for the whole application.                                                  |
-| [cockatiel](https://github.com/connor4312/cockatiel) | Retries, circuit breakers, time limits, fallbacks, and a limit for calls at the same time. They combine into one policy.                                             | You want to protect single calls. It works inside a step of a flow too.                             |
-
-Choose flow-wing when you want to keep plain async functions and thrown errors:
-
-- **Your code stays as it is.** Steps are the functions you already have, and errors are thrown and caught as usual.
-- **Protection is set once.** A step that differs says so where it is called.
-- **You can start with one flow.** There are no dependencies to add, and the rest of the application doesn't change.
-- **The same flow runs in more than one place:** in plain Node.js, in a test, or on a platform that saves its steps.
 
 ## A real use
 
