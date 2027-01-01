@@ -122,7 +122,7 @@ await run(charge, order, { timeout: 10_000 });
 await signup(email, { signal: AbortSignal.timeout(5000) });
 ```
 
-The flow rejects at once, or as soon as it has [undone](#undoing) what was finished, and the error names the step that was running.
+The flow rejects at once, or as soon as it has [undone](#undoing) its steps, and the error names the step that was running.
 JavaScript can't stop a function from outside, so that step carries on in the background unless it uses `signal`. Pass it on
 wherever you can:
 
@@ -163,6 +163,9 @@ What to know when you write an undo:
   [saves its steps](saving.md). Clean up leftovers with a regular job if they matter.
 - **It also runs for the step that failed**, because an upload that timed out may still have arrived. So it must be safe to run
   when there is nothing to undo.
+- **It waits until the step has really ended.** JavaScript can't stop a function, so an upload that was cut short may still finish,
+  and deleting it before that would leave it there. After the flow gives up on
+  the step, the step gets the closest `timeout` around it once more, or 30 seconds without one. Then the undo runs anyway. A step that passes `signal` on ends at once.
 - It gets the step's input, and a scope with the step's `output`, which is `undefined` if the step failed.
 - Its options are the third argument of `withUndo`. An undo often deserves more tries than its step. Without options it gets the
   defaults, but not the `timeout` and `retry` of its step.
