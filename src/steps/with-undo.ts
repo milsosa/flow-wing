@@ -3,6 +3,7 @@ import { wrapStep } from '../internal/wrap-step.ts';
 import { checkOptions, mergeOptions } from '../internal/options.ts';
 import { callStep } from '../internal/run-step.ts';
 import { nextSavePoint } from '../internal/saving.ts';
+import { makeWorkTracker, workReporter } from '../internal/track-work.ts';
 import { passUndosTo, rollBack, undoList } from '../internal/undo.ts';
 import type { StepOptions } from '../types/options.ts';
 import type { Scope, Step, Undo } from '../types/step.ts';
@@ -12,6 +13,9 @@ import type { Scope, Step, Undo } from '../types/step.ts';
  *
  * It also runs when the step itself failed or was cut short, because it may still have done its work: `output` is undefined
  * then. So it must be safe to run when there is nothing to undo.
+ *
+ * It waits until the step has really stopped working. After the flow gave up on the step, that is at most the closest `timeout`
+ * around it once more, or 30 seconds without one.
  *
  * The options are for the undo, which often needs more tries than the step.
  * @example const charge = withUndo(chargeCard, refundCard, { retry: { attempts: 10 } })
@@ -25,8 +29,11 @@ export function withUndo<In, Out, Context, UndoContext = Context>(
   return wrapStep<In, Out, Context & UndoContext>(step, async (input, scope, call): Promise<Awaited<Out>> => {
     const label = `undo ${call.label}`;
     const savedAs = nextSavePoint(scope, label);
-    const makeUndo = (output?: Awaited<Out>) => () =>
-      callStep(
+    const { reportWork, waitUntilEnded } = makeWorkTracker(scope[workReporter]);
+    const makeUndo = (output?: Awaited<Out>) => async () => {
+      // A step that was cut short may still do its work, and then there is nothing to undo yet.
+      await waitUntilEnded();
+      return callStep(
         withScope(undo, (undoScope: Scope<UndoContext>) => ({ ...undoScope, output })),
         input,
         // Undoing has to work after the run was cancelled, so it gets a signal of its own.
@@ -43,10 +50,11 @@ export function withUndo<In, Out, Context, UndoContext = Context>(
           },
         },
       );
+    };
     let output: Awaited<Out>;
     try {
       // This undo covers the whole step, so the undos of the steps inside it are not needed once it's done.
-      output = await callStep(step, input, { ...scope, [undoList]: undefined }, call);
+      output = await callStep(step, input, { ...scope, [undoList]: undefined, [workReporter]: reportWork }, call);
     } catch (cause) {
       // At once, and not when the flow fails, because the flow may carry on.
       throw await rollBack([makeUndo()], cause, scope.path);

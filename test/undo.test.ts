@@ -1,5 +1,5 @@
-import { describe, expect, expectTypeOf, it, vi } from 'vitest';
-import { asResult, each, flow, withUndo } from '../src/index.ts';
+import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
+import { asResult, createFlow, each, flow, withUndo } from '../src/index.ts';
 import type { FlowError, FlowScope, Scope, Step } from '../src/index.ts';
 import { boom, failure, sleep } from './helpers.ts';
 
@@ -297,6 +297,105 @@ describe('what a failed step had finished is undone, also when the flow carries 
     );
     await flow('f', (_, { run }) => Promise.race([sleep(5), run(slow)]))();
     await sleep(100);
-    expect(log).toEqual(['release', 'hold']); // JavaScript can't stop `hold`, but its undo ran
+    expect(log).toEqual(['hold', 'release']);
+  });
+});
+
+describe('an undo waits until its step has really ended', () => {
+  /** An upload that ignores its signal, so it carries on after the flow gave up on it. */
+  const setupUpload = (upload = () => sleep(30)) => {
+    const log: string[] = [];
+    const save = withUndo(
+      () => upload().then(() => log.push('uploaded')),
+      () => log.push('deleted'),
+    );
+    return { log, save };
+  };
+
+  it('after a timeout, of its own or from the defaults', async () => {
+    const { log, save } = setupUpload();
+    await failure(flow('f', (_, { run }) => run(save, undefined, { timeout: 20 }))());
+    await failure(createFlow({ timeout: 20 })('f', (_, { run }) => run(save))());
+    expect(log).toEqual(['uploaded', 'deleted', 'uploaded', 'deleted']);
+  });
+
+  it('after the run was cancelled', async () => {
+    const { log, save } = setupUpload();
+    await failure(flow('f', (_, { run }) => run(save))(undefined, { signal: AbortSignal.timeout(5) }));
+    expect(log).toEqual(['uploaded', 'deleted']);
+  });
+
+  it('with every try, also when a later one worked', async () => {
+    const uploads = vi.fn(() => sleep(1)).mockImplementationOnce(() => sleep(60));
+    const { log, save } = setupUpload(uploads);
+    const retry = { attempts: 2, delay: 0 };
+    const f = flow('f', async (_, { run }) => {
+      await run(save, undefined, { timeout: 40, retry });
+      log.push('next');
+      boom();
+    });
+    await failure(f());
+    expect(log).toEqual(['uploaded', 'next', 'uploaded', 'deleted']);
+  });
+
+  it('with the steps inside a flow, each as long as its own timeout allows', async () => {
+    const log: string[] = [];
+    const upload = flow('upload', (_, { run }) =>
+      run(() => sleep(40).then(() => log.push('uploaded')), undefined, { timeout: 30 }),
+    );
+    for (const step of [upload, asResult(upload)] as Step<void, unknown>[]) {
+      const save = withUndo(step, () => log.push('deleted'));
+      await failure(createFlow({ timeout: 10 })('f', (_, { run }) => run(save).then(boom))());
+      expect(log.splice(0)).toEqual(['uploaded', 'deleted']);
+    }
+  });
+
+  describe('but not forever', () => {
+    beforeEach(() => void vi.useFakeTimers());
+    afterEach(() => void vi.useRealTimers());
+
+    it.each([
+      ['the timeout of the step once more', { timeout: 1000 }, 2000],
+      ['30 seconds without one', { timeout: false }, 31_000],
+    ] as const)('at most %s', async (_, options, undoneAfter) => {
+      const { log, save } = setupUpload(() => new Promise(() => {}));
+      const stop = new AbortController();
+      setTimeout(() => stop.abort(), 1000);
+      const failed = failure(flow('f', (_, { run }) => run(save, undefined, options))(undefined, stop));
+      await vi.advanceTimersByTimeAsync(undoneAfter - 1);
+      expect(log).toEqual([]);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(log).toEqual(['deleted']);
+      await failed;
+    });
+
+    it('and not again when the flow fails long after the step was given up on', async () => {
+      const upload = vi.fn(async () => {}).mockImplementationOnce(() => new Promise(() => {}));
+      const { log, save } = setupUpload(upload);
+      const f = flow('f', async (_, { run }) => {
+        await run(save, undefined, { timeout: 1000, retry: { attempts: 2, delay: 0 } });
+        await run(() => sleep(5000));
+        log.push('fails');
+        boom();
+      });
+      const failed = failure(f());
+      await vi.advanceTimersByTimeAsync(6010);
+      expect(log).toEqual(['uploaded', 'fails', 'deleted']);
+      await failed;
+    });
+
+    it('with the timeout of the flow around it, for a step without one, and for the code of the flow', async () => {
+      const hang = () => new Promise(() => {});
+      for (const inner of [flow('inner', (_, { run }) => run(hang)), flow('inner', hang)]) {
+        const log: string[] = [];
+        const save = withUndo(inner, () => log.push('deleted'));
+        const failed = failure(flow('f', (_, { run }) => run(save, undefined, { timeout: 1000 }))());
+        await vi.advanceTimersByTimeAsync(1999);
+        expect(log).toEqual([]);
+        await vi.advanceTimersByTimeAsync(1);
+        expect(log).toEqual(['deleted']);
+        await failed;
+      }
+    });
   });
 });

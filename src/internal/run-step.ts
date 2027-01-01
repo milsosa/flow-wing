@@ -13,7 +13,7 @@ import type { SavePoint } from './saving.ts';
 import { withTimeLimit } from './timers.ts';
 import { undoOnFailure } from './undo.ts';
 import { untilAborted } from './until-aborted.ts';
-import { workReporter } from './track-work.ts';
+import { waitForAbandonedWork, workReporter } from './track-work.ts';
 
 /** How a step is called, next to its input. */
 export interface StepCall {
@@ -52,7 +52,11 @@ export async function callStep<In, Out, Context>(
         runTries(options.retry, stepScope, () =>
           runInsidePlugins({ method: 'attempt', info, options }, stepScope, (tryScope) =>
             withTimeLimit(options.timeout, tryScope.signal, (signal) =>
-              callFunction(step, input, { ...tryScope, signal }),
+              callFunction(step, input, {
+                ...tryScope,
+                signal,
+                [waitForAbandonedWork]: options.timeout || tryScope[waitForAbandonedWork],
+              }),
             ),
           ),
         ),
@@ -73,6 +77,6 @@ const callFunction = <In, Out, Context>(
     signal.throwIfAborted();
     // Async, so that it never throws, and a query builder that is only like a promise becomes a real one.
     const running = (async () => stepFunctionOf(step)(input, innerScope))();
-    reportWork?.(running);
+    reportWork?.(running, scope);
     return await (isGroup(step) ? running : untilAborted(running, signal));
   });

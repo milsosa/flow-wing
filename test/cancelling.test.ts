@@ -108,7 +108,10 @@ describe('cancelling', () => {
   });
 
   it('fails the run with the reason, whatever the flow does while a step is still being undone', async () => {
-    const slowUndo = withUndo(ignoresSignal, () => sleep(5));
+    const slowUndo = withUndo(
+      () => sleep(1),
+      () => sleep(5),
+    );
     for (const end of [() => 'done', boom]) {
       const controller = new AbortController();
       const f = flow('f', (_, { run }) => {

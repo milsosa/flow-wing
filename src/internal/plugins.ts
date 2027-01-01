@@ -74,10 +74,7 @@ const runInsidePlugin = <Out, Context>(
   undoOnFailure(outerScope, (scope) =>
     withInnerSteps(scope, async (startStep) => {
       scope.signal.throwIfAborted(); // or a cancelled run would still take a lock, or a turn
-      const { reportWork, trackExecution, waitUntilEnded } = makeWorkTracker(
-        scope[workReporter],
-        options.timeout || undefined,
-      );
+      const { reportWork, trackExecution, waitUntilEnded } = makeWorkTracker(scope[workReporter]);
       const step: PluginStep<Out> = {
         ...info,
         signal: scope.signal,
