@@ -164,8 +164,11 @@ What to know when you write an undo:
 - **It also runs for the step that failed**, because an upload that timed out may still have arrived. So it must be safe to run
   when there is nothing to undo.
 - **It waits until the step has really ended.** JavaScript can't stop a function, so an upload that was cut short may still finish,
-  and deleting it before that would leave it there. After the flow gives up on
-  the step, the step gets the closest `timeout` around it once more, or 30 seconds without one. Then the undo runs anyway. A step that passes `signal` on ends at once.
+  and deleting it before that would leave it there. A step that passes `signal` on ends at once. Any other gets the closest
+  `timeout` around it once more, counted from when the flow gave up on it, or 5 seconds without one. To change that, set a
+  `timeout` for the step, or [once](#set-it-once) for all of them.
+- **After that it runs anyway**, and the step may still finish later. If a step can take longer, give it a longer `timeout`, or let
+  the service refuse work that was already undone.
 - It gets the step's input, and a scope with the step's `output`, which is `undefined` if the step failed.
 - Its options are the third argument of `withUndo`. An undo often deserves more tries than its step. Without options it gets the
   defaults, but not the `timeout` and `retry` of its step.

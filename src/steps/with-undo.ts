@@ -15,7 +15,7 @@ import type { Scope, Step, Undo } from '../types/step.ts';
  * then. So it must be safe to run when there is nothing to undo.
  *
  * It waits until the step has really stopped working. After the flow gave up on the step, that is at most the closest `timeout`
- * around it once more, or 30 seconds without one.
+ * around it once more, or 5 seconds without one.
  *
  * The options are for the undo, which often needs more tries than the step.
  * @example const charge = withUndo(chargeCard, refundCard, { retry: { attempts: 10 } })

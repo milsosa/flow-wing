@@ -35,8 +35,11 @@ function keepUntilSettled<Value>(unsettled: Map<Promise<unknown>, Value>, promis
   promise.then(remove, remove);
 }
 
+/** Without a `timeout`. Docker ends a process 10 seconds after it asks it to stop, so this leaves time for the undos. */
+const longestWaitWithoutTimeout = 5000;
+
 /** Tells how much longer to wait. The time starts when the flow gives up on the work, so a failure much later doesn't wait again. */
-function makeCountdown({ signal, [waitForAbandonedWork]: longestWait = 30_000 }: WorkScope) {
+function makeCountdown({ signal, [waitForAbandonedWork]: longestWait = longestWaitWithoutTimeout }: WorkScope) {
   let givenUpAt: number | undefined;
   signal.addEventListener('abort', () => (givenUpAt = performance.now()));
   return () => {
