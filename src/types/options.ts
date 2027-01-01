@@ -19,7 +19,7 @@ export interface FlowDefaults<Given extends Plugins = NoPlugins> extends StepOpt
    * Each one adds an option to `run` and `flow`, by the name that it gets here. Experimental.
    * @example plugins: { lock: locks(redis) } // and then: run(charge, order, { lock: ({ account }) => account })
    */
-  readonly plugins?: Given & { readonly timeout?: never; readonly retry?: never };
+  readonly plugins?: Given & { readonly timeout?: never; readonly retry?: never; readonly meta?: never };
 }
 
 /** Decides after each failure: returns how many milliseconds to wait before the next try, or `false` to give up. */

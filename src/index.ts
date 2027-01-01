@@ -6,7 +6,7 @@ export { each } from './steps/each.ts';
 export { withUndo } from './steps/with-undo.ts';
 export { withCodec } from './with-codec.ts';
 
-export type { Flow, Journal, JournalStep, MakeFlow, RunOptions } from './types/flow.ts';
+export type { Flow, Journal, JournalStep, MakeFlow, MetaOption, RunOptions } from './types/flow.ts';
 export type { EachOptions, FlowDefaults, Result, RetryFunction, RetryOptions, StepOptions } from './types/options.ts';
 export type { Codec } from './with-codec.ts';
 export type { Logger } from './log-to.ts';

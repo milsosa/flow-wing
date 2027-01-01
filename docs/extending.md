@@ -153,3 +153,28 @@ It is always the same, from the outside in:
 7. Your function.
 
 For another order, [put one flow inside another](failures.md#set-it-once).
+
+## Offering flows to others
+
+A flow can carry facts about itself as `meta`, for code that offers flows to others, such as an MCP server with its list of tools.
+flow-wing makes no use of it. The code that reads it decides what it has to hold, and a flow without that is a type error:
+
+```ts
+interface ToolMeta {
+  readonly description: string;
+  readonly destructive: boolean;
+}
+
+const describe = ({ meta }: { readonly meta: ToolMeta }) => ({
+  description: meta.description,
+  annotations: { destructiveHint: meta.destructive },
+});
+
+const refund = flow('refund', refundOrder, { meta: { description: 'Refunds an order', destructive: true } });
+
+server.registerTool(
+  refund.name,
+  { ...describe(refund), inputSchema: { orderId: z.string() } },
+  async (input, { signal }) => ({ content: [{ type: 'text', text: await refund(input, { signal }) }] }),
+);
+```

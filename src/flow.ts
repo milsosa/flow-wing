@@ -8,7 +8,7 @@ import type { PluginList } from './internal/plugins.ts';
 import { callStep } from './internal/run-step.ts';
 import type { Hooks } from './types/hooks.ts';
 import { journalPlace, startJournal } from './internal/journal.ts';
-import type { Flow, MakeFlow, RunOptions } from './types/flow.ts';
+import type { Flow, MakeFlow, MetaOption, RunOptions } from './types/flow.ts';
 import type { FlowDefaults, StepOptions } from './types/options.ts';
 import type { NoPlugins, Plugins } from './types/plugin.ts';
 import type { FlowScope, Run, Scope, Step } from './types/step.ts';
@@ -28,11 +28,11 @@ import type { FlowScope, Run, Scope, Step } from './types/step.ts';
  *
  * const user = await signup('jane@example.com', { context: { db } });
  */
-export function flow<Out, In = void, Context = unknown>(
+export function flow<Out, In = void, Context = unknown, const Meta = undefined>(
   name: string,
   fn: (input: In, scope: FlowScope<Context>) => Out,
-  options?: StepOptions,
-): Flow<In, Awaited<Out>, Context> {
+  options?: StepOptions & MetaOption<Meta>,
+): Flow<In, Awaited<Out>, Context, NoInfer<Meta>> {
   return makeFlow(undefined, name, fn, options);
 }
 
@@ -59,12 +59,12 @@ interface Setup extends StepOptions {
   readonly plugins: PluginList;
 }
 
-function makeFlow<In, Out, Context, Given extends Plugins>(
+function makeFlow<In, Out, Context, Given extends Plugins, Meta>(
   setup: Setup | undefined,
   name: string,
   fn: (input: In, scope: FlowScope<Context, Given>) => Out,
-  options: StepOptions | undefined,
-): Flow<In, Awaited<Out>, Context> {
+  options: (StepOptions & MetaOption<Meta>) | undefined,
+): Flow<In, Awaited<Out>, Context, Meta> {
   checkOptions(options);
   const startRun = (input: In, runOptions: Partial<RunOptions<Context>> = {}): Promise<Awaited<Out>> => {
     const { signal = new AbortController().signal, path = [], id, journal } = runOptions;
@@ -87,7 +87,9 @@ function makeFlow<In, Out, Context, Given extends Plugins>(
     };
     return withInnerSteps(scope, async (startStep) => fn(input, { ...scope, run: makeRun(scope, startStep) }));
   };
-  return makeGroup(name, startRun, runAsStep, { options, plugins: setup?.plugins });
+  const group = makeGroup(name, startRun, runAsStep, { options, plugins: setup?.plugins });
+  // Left out only when its type is `undefined`: `Meta` is inferred from it.
+  return Object.assign(group, { meta: options?.meta as Meta });
 }
 
 /** Makes the `run` that the function of a flow calls its steps with. */

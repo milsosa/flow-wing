@@ -3,8 +3,15 @@ import type { StepInfo } from './hooks.ts';
 import type { FlowScope, Scope } from './step.ts';
 
 /** An async function. Call it with its input, or let another flow `run` it as a step. */
-export interface Flow<In, Out, Context = unknown> {
+export interface Flow<In, Out, Context = unknown, Meta = unknown> {
   (input: In, ...args: RunArgs<Context>): Promise<Out>;
+  /** What the flow was given as `meta`. Running it makes no use of this. */
+  readonly meta: Meta;
+}
+
+/** Facts about a flow for those who offer it to others, such as a list of tools. They decide what it has to hold. */
+export interface MetaOption<Meta> {
+  readonly meta?: Meta;
 }
 
 /** A step that a journal records. Every one in a run has a name and a position of its own, which stay the same after a crash. */
@@ -50,9 +57,9 @@ type RunArgs<Context> = unknown extends Context
   ? [options?: Partial<RunOptions<Context>>]
   : [options: RunOptions<Context>];
 
-/** The type of `flow`, with the options that plugins add. */
-export type MakeFlow<Given extends Plugins = NoPlugins> = <Out, In = void, Context = unknown>(
+/** The type of `flow`, with the options that plugins add. `NoInfer`, or a flow without `meta` would claim to have what its caller needs. */
+export type MakeFlow<Given extends Plugins = NoPlugins> = <Out, In = void, Context = unknown, const Meta = undefined>(
   name: string,
   fn: (input: In, scope: FlowScope<Context, Given>) => Out,
-  options?: OptionsWith<Given, In>,
-) => Flow<In, Awaited<Out>, Context>;
+  options?: OptionsWith<Given, In> & MetaOption<Meta>,
+) => Flow<In, Awaited<Out>, Context, NoInfer<Meta>>;
