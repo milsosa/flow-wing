@@ -98,7 +98,7 @@ describe('hooks', () => {
 
   it("can't break a step: what they throw is reported on its own", async () => {
     const reported = vi.spyOn(globalThis, 'queueMicrotask').mockImplementation(() => {});
-    const hooks: Hooks = { onStart: boom, runInside: boom, onEnd: boom, onFail: boom };
+    const hooks: Hooks = { onStart: boom, around: boom, onEnd: boom, onFail: boom };
     expect(await flow('f', (_, { run }) => run(() => 1))(undefined, { hooks })).toBe(1);
     expect(reported).toHaveBeenCalledTimes(6);
     expect((await failure(flow('f', () => Promise.reject('sold out'))(undefined, { hooks }))).message).toBe(
@@ -189,9 +189,9 @@ describe('hooks', () => {
     });
   });
 
-  it('runInside covers the undos of what had finished inside a failed step', async () => {
+  it('around covers the undos of what had finished inside a failed step', async () => {
     const storage = new AsyncLocalStorage<string>();
-    const hooks: Hooks = { runInside: ({ name }, call) => storage.run(name, call) };
+    const hooks: Hooks = { around: ({ name }, call) => storage.run(name, call) };
     const seen: (string | undefined)[] = [];
     const hold = withUndo(
       function hold() {},
@@ -203,16 +203,16 @@ describe('hooks', () => {
     expect(seen).toEqual(['both', 'undo hold']);
   });
 
-  it('runInside can not fail a step, skip it or run it twice', async () => {
+  it('around can not fail a step, skip it or run it twice', async () => {
     const step = vi.fn(() => 1);
-    for (const runInside of [() => {}, (_: unknown, call: () => void) => (call(), call())]) {
-      expect(await flow('f', (_, { run }) => run(step))(undefined, { hooks: { runInside } })).toBe(1);
+    for (const around of [() => {}, (_: unknown, call: () => void) => (call(), call())]) {
+      expect(await flow('f', (_, { run }) => run(step))(undefined, { hooks: { around } })).toBe(1);
     }
     expect(step).toHaveBeenCalledTimes(2);
   });
 
-  it('runInside can be async without failing on its own when the step does', async () => {
-    const hooks: Hooks = { runInside: async (_, call) => call() };
+  it('around can be async without failing on its own when the step does', async () => {
+    const hooks: Hooks = { around: async (_, call) => call() };
     await flow('f', (_, { run }) => run(asResult(boom)))(undefined, { hooks }); // Vitest fails on an unhandled rejection
   });
 

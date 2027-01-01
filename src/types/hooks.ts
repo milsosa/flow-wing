@@ -21,9 +21,9 @@ export interface Hooks {
   readonly onFail?: (step: StepInfo, error: FlowError) => void;
   /**
    * Makes something active while the step runs, such as a trace span in an `AsyncLocalStorage`. It has to call `call`.
-   * @example runInside: (step, call) => storage.run(step.name, call)
+   * @example around: (step, call) => storage.run(step.name, call)
    */
-  readonly runInside?: (step: StepInfo, call: () => void) => void;
+  readonly around?: (step: StepInfo, call: () => void) => void;
 }
 
 /** The step that hooks are told about. */

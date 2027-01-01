@@ -39,11 +39,17 @@ await placeOrder(order, { hooks: log });
 - Hooks only watch. They can't change, delay or fail a step, so a flow does the same with or without them.
 - A hook that throws is a bug in the hook. It surfaces as an uncaught exception, which **stops the process** unless you handle
   those. If that's too strict for your logger, catch its errors in the hook.
-- `runInside(step, call)` is for tools that keep track of what is running, such as tracing with `AsyncLocalStorage`. Most hooks
-  don't need it.
 - A step that needed three tries is reported once. To log each failed try, do it in `shouldRetry`.
 - The hooks of `createFlow` and those of the run are both told. A flow inside another one tells its own hooks only about its own
   steps, and hooks that both flows share are told once.
+- `around(step, call)` keeps something active while the step runs, such as a trace or a request id. It has to call `call`:
+
+```ts
+const currentStep = new AsyncLocalStorage<string>();
+
+const hooks: Hooks = { around: (step, call) => currentStep.run(step.name, call) };
+// any code that a step calls can now ask for currentStep.getStore()
+```
 
 ### Reporting failures
 

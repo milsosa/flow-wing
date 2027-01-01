@@ -19,7 +19,7 @@ export async function runWithHooks<Out>(
   const start = performance.now();
   callHooks(hooks, (hook) => hook.onStart?.(step));
   try {
-    const value = await runInsideHooks(hooks, step, execute);
+    const value = await runAroundHooks(hooks, step, execute);
     const result = { ok: true, value, ms: performance.now() - start } as const;
     callHooks(hooks, (hook) => hook.onEnd?.(step, result));
     return value;
@@ -42,16 +42,16 @@ function callHooks(hooks: readonly Hooks[], call: (hook: Hooks) => void) {
   for (const hook of hooks) callSafely(() => call(hook));
 }
 
-/** Runs the step inside the `runInside` of every hook. The first hook is the closest to the step. */
-const runInsideHooks = <Out>(hooks: readonly Hooks[], step: StepInfo, execute: () => Promise<Out>): Promise<Out> =>
-  hooks.reduce((runInner, hook) => () => runInsideHook(hook, step, runInner), execute)();
+/** Runs the step inside the `around` of every hook. The first hook is the closest to the step. */
+const runAroundHooks = <Out>(hooks: readonly Hooks[], step: StepInfo, execute: () => Promise<Out>): Promise<Out> =>
+  hooks.reduce((runInner, hook) => () => runAroundHook(hook, step, runInner), execute)();
 
 /** The step runs once, whatever the hook does. */
-function runInsideHook<Out>(hook: Hooks, step: StepInfo, execute: () => Promise<Out>): Promise<Out> {
+function runAroundHook<Out>(hook: Hooks, step: StepInfo, execute: () => Promise<Out>): Promise<Out> {
   let result: Promise<Out> | undefined;
   const executeOnce = () => (result ??= execute());
   // The hook doesn't get the promise, or an async one would fail on its own when the step does.
-  callSafely(() => hook.runInside?.(step, () => void executeOnce()));
+  callSafely(() => hook.around?.(step, () => void executeOnce()));
   return executeOnce();
 }
 

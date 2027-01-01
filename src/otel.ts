@@ -35,7 +35,7 @@ export function openTelemetry({ spanName = ({ name }) => name }: TelemetryOption
     onStart: (step) => {
       spans.set(step, tracer.startSpan(spanName(step), { attributes: attributesOf(step) }));
     },
-    runInside: (step, call) => {
+    around: (step, call) => {
       const span = spans.get(step);
       return span ? context.with(trace.setSpan(context.active(), span), call) : call();
     },
