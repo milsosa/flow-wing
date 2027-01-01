@@ -220,13 +220,13 @@ it('measures every step: how often it runs, fails or is cancelled, and how long 
   ]);
 });
 
-it('reports only the one error if `spanName` throws, and the step works as before', async () => {
-  const reported = vi.spyOn(globalThis, 'queueMicrotask').mockImplementation(() => {});
+it('logs only the one error if `spanName` throws, and the step works as before', async () => {
+  const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
   const hooks = openTelemetry({ spanName: boom });
   expect(await flow('named', () => 1)(undefined, { hooks })).toBe(1);
-  expect(reported).toHaveBeenCalledTimes(1);
+  expect(logged).toHaveBeenCalledTimes(1);
   await failure(flow('named', () => Promise.reject('sold out'))(undefined, { hooks }));
-  expect(reported).toHaveBeenCalledTimes(2);
-  expect(() => reported.mock.calls[0]?.[0]()).toThrow('boom');
-  reported.mockRestore();
+  expect(logged).toHaveBeenCalledTimes(2);
+  expect(logged).toHaveBeenLastCalledWith('A hook failed:', new Error('boom'));
+  logged.mockRestore();
 });

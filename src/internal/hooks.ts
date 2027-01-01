@@ -38,7 +38,7 @@ function callFailureHooks(hooks: readonly Hooks[], step: StepInfo, cause: unknow
   if (!handled && !cancelled) callHooks(hooks, (hook) => hook.onFail?.(step, error));
 }
 
-function callHooks(hooks: readonly Hooks[], call: (hook: Hooks) => void) {
+function callHooks(hooks: readonly Hooks[], call: (hook: Hooks) => unknown) {
   for (const hook of hooks) callSafely(() => call(hook));
 }
 
@@ -55,14 +55,16 @@ function runInsideHook<Out>(hook: Hooks, step: StepInfo, execute: () => Promise<
   return executeOnce();
 }
 
-/** Calls a hook. If it throws, the error surfaces on its own, as it does for the listeners of an `EventTarget`. */
+/** Calls a hook. If it throws, or is async and fails later, the error is logged, and the run goes on as if nothing had happened. */
 function callSafely<Out>(callHook: () => Out): Out | undefined {
   try {
-    return callHook();
+    const result = callHook();
+    if (result instanceof Promise) result.catch(logHookError);
+    return result;
   } catch (error) {
-    queueMicrotask(() => {
-      throw error;
-    });
+    logHookError(error);
     return undefined;
   }
 }
+
+const logHookError = (error: unknown) => console.error('A hook failed:', error);
