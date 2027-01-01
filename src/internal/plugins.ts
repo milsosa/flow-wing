@@ -2,7 +2,7 @@ import type { StepInfo } from '../types/hooks.ts';
 import type { StepOptions } from '../types/options.ts';
 import type { Plugin, Plugins, PluginStep } from '../types/plugin.ts';
 import type { Scope } from '../types/step.ts';
-import { trustOutputType } from './saving.ts';
+import { trustOutputType } from './journal.ts';
 import { withInnerSteps } from './inner-steps.ts';
 import { undoOnFailure } from './undo.ts';
 import { makeWorkTracker, workReporter } from './track-work.ts';
@@ -76,9 +76,9 @@ const runInsidePlugin = <Out, Context>(
       scope.signal.throwIfAborted(); // or a cancelled run would still take a lock, or a turn
       const { reportWork, trackExecution, waitUntilEnded } = makeWorkTracker(scope[workReporter]);
       const startExecution = (stop: AbortSignal | undefined) =>
-        startStep((stepSignal) => {
-          const signal = stop ? AbortSignal.any([stepSignal, stop]) : stepSignal;
-          return execute({ ...scope, signal, [workReporter]: reportWork });
+        startStep((inner) => {
+          const signal = stop ? AbortSignal.any([inner.signal, stop]) : inner.signal;
+          return execute({ ...scope, ...inner, signal, [workReporter]: reportWork });
         });
       const step: PluginStep<Out> = {
         ...info,

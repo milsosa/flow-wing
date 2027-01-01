@@ -4,8 +4,12 @@ import type { Scope } from '../types/step.ts';
 import { untilAborted } from './until-aborted.ts';
 import { workReporter } from './track-work.ts';
 
+/** Where a scope keeps whether a flow around it has ended by itself, and not because the run was cancelled or took too long. */
+export const outerFlowHasEnded = Symbol('outerFlowHasEnded');
+type InnerScope = Pick<Scope, 'signal' | typeof outerFlowHasEnded>;
+
 /** Starts something inside a group, or inside a plugin. */
-export type StartStep = <Out>(call: (signal: AbortSignal) => Promise<Out>) => Promise<Out>;
+export type StartStep = <Out>(call: (scope: InnerScope) => Promise<Out>) => Promise<Out>;
 
 /** Runs the code of a group or a plugin. The steps that it starts never outlive it: they are cancelled, and undo their work. */
 export async function withInnerSteps<Out, Context>(
@@ -13,7 +17,7 @@ export async function withInnerSteps<Out, Context>(
   code: (startStep: StartStep) => Promise<Out>,
 ): Promise<Out> {
   const { signal, path } = scope;
-  const innerSteps = new InnerSteps(signal);
+  const innerSteps = new InnerSteps(scope);
   try {
     const running = code((call) => innerSteps.start(call));
     scope[workReporter]?.(running, scope);
@@ -35,14 +39,17 @@ class InnerSteps {
   private readonly parentSignal: AbortSignal;
   private readonly onParentAbort = () => this.cancelAll(this.parentSignal.reason);
   private ended: { readonly reason: unknown } | undefined;
+  private endedByItself = false;
+  private readonly hasEnded: () => boolean;
   readonly undoErrors: FlowError[] = [];
 
-  constructor(parentSignal: AbortSignal) {
-    this.parentSignal = parentSignal;
-    parentSignal.addEventListener('abort', this.onParentAbort);
+  constructor({ signal, [outerFlowHasEnded]: outerHasEnded }: InnerScope) {
+    this.parentSignal = signal;
+    this.hasEnded = () => this.endedByItself || (outerHasEnded?.() ?? false);
+    signal.addEventListener('abort', this.onParentAbort);
   }
 
-  start<Out>(call: (signal: AbortSignal) => Promise<Out>): Promise<Out> {
+  start<Out>(call: (scope: InnerScope) => Promise<Out>): Promise<Out> {
     if (this.ended) {
       const tooLate = Promise.reject<Out>(this.ended.reason);
       tooLate.catch(() => {}); // as for the others, the caller may not get to wait for it
@@ -51,7 +58,7 @@ class InnerSteps {
     const controller = new AbortController();
     this.controllers.add(controller); // before the call, because the step may cancel the run at once
     // Kept as the promise that the caller gets, so that `cancelAndWait` also handles its failure when the caller doesn't.
-    const step = call(controller.signal)
+    const step = call({ signal: controller.signal, [outerFlowHasEnded]: this.hasEnded })
       .catch((error: unknown) => {
         this.undoErrors.push(...undoErrorsOf(error));
         throw error;
@@ -86,6 +93,7 @@ class InnerSteps {
   /** Cancels the ones that are still running, and waits until they have undone their work. */
   async cancelAndWait(reason: unknown) {
     this.parentSignal.removeEventListener('abort', this.onParentAbort);
+    this.endedByItself ||= !this.ended;
     this.cancelAll(reason);
     await Promise.allSettled(this.running);
   }

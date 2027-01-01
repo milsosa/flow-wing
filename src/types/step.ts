@@ -1,6 +1,7 @@
+import type { outerFlowHasEnded } from '../internal/inner-steps.ts';
 import type { stepDefaults } from '../internal/options.ts';
 import type { PluginList, plugins } from '../internal/plugins.ts';
-import type { SavePoint, savePoint } from '../internal/saving.ts';
+import type { JournalPlace, journalPlace } from '../internal/journal.ts';
 import type { undoList, UndoList } from '../internal/undo.ts';
 import type { ReportWork, waitForAbandonedWork, workReporter } from '../internal/track-work.ts';
 import type { Hooks } from './hooks.ts';
@@ -51,14 +52,16 @@ export interface Scope<Context = unknown> {
   readonly hooks?: Hooks | readonly Hooks[] | undefined;
   /** Options of the steps that don't set their own. Internal. */
   readonly [stepDefaults]?: StepOptions | undefined;
-  /** How the steps are saved. Internal. */
-  readonly [savePoint]?: SavePoint | undefined;
+  /** Where the step is in the journal of the run. Internal. */
+  readonly [journalPlace]?: JournalPlace | undefined;
   /** The plugins of the app. Internal. */
   readonly [plugins]?: PluginList | undefined;
   /** Told about the work inside a step that has an undo, or a plugin around it. Internal. */
   readonly [workReporter]?: ReportWork | undefined;
   /** How long an undo or a plugin waits for work that was given up on. Internal. */
   readonly [waitForAbandonedWork]?: number | undefined;
+  /** Whether a flow around the step has ended by itself, so that nobody needs the step any more. Internal. */
+  readonly [outerFlowHasEnded]?: (() => boolean) | undefined;
   /** Collects how to undo the steps that ran, for the step around them. Internal. */
   readonly [undoList]?: UndoList | undefined;
 }

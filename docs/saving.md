@@ -4,7 +4,7 @@ A flow lives in memory, so it is gone when its process dies. That is fine for wo
 that must finish, or that waits for days, run the flow on a platform that saves the output of each step. After a crash, the platform
 starts the run again, and the steps that were done give back their saved output.
 
-The flow stays the same. The run says with `saveWith` how its steps are saved:
+The flow stays the same. The run gets a `journal`, which remembers what each step did:
 
 ```ts
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from 'cloudflare:workers';
@@ -14,29 +14,40 @@ import { cloudflare } from 'flow-wing/cloudflare';
 export class OrderWorkflow extends WorkflowEntrypoint<Env, Order> {
   async run({ payload }: WorkflowEvent<Order>, step: WorkflowStep) {
     const context = { db: this.env.DB }; // whatever your steps need
-    return placeOrder(payload, { context, saveWith: cloudflare(step) });
+    return placeOrder(payload, { context, journal: cloudflare(step) });
   }
 }
 ```
 
-`cloudflare` also turns off the retries of the platform, because flow-wing already tries again.
-
-For any other platform, `saveWith` is one function. It gets a name and the work, and returns the output:
+For any other platform, a journal is an object with one method. It does the work and saves what that returns, or returns what it
+saved for this step before:
 
 ```ts
 // DBOS, which saves to your Postgres database
-await placeOrder(order, { context, saveWith: (name, work) => DBOS.runStep(work, { name }) });
+const journal: Journal = { record: ({ name }, work) => DBOS.runStep(work, { name }) };
+await placeOrder(order, { context, journal });
 ```
+
+`work` returns normally when a step failed too, with the failure as plain data. So a step that failed stays failed after a crash,
+and the platform doesn't try it again on top of your own `retry`.
+
+DBOS only carries on a run whose steps end in the same order as before. So on DBOS, call steps one after another, and use `each` with
+`concurrency: 1`.
+
+Besides its `name`, a step has a `kind`, which is `step` or `undo`, and a `position`, such as `1.2`. In a journal of your own, save
+the name under the position. If you find another name there later, the code has changed since the run started, and you can stop it.
 
 ## What is saved
 
 - **Every function that you call with `run`**, with all its tries, and every undo. A flow itself is not saved, only the steps in it.
   So work that should survive a crash goes into a step.
 - **Under a name of its own**, also in a loop: `pay > charge`, then `pay > charge #2`.
+- **As no longer needed**, when the flow around it ended first. So the slower step in a `Promise.race` can't win after a crash.
 - **As plain data.** An output has to be the same when it comes back, so a `Date` or a class usually doesn't work. An error keeps its
-  message, but not its class, so check what is wrong inside the step.
+  name and message, but not its class, so check for `error.cause.name`, or inside the step.
 
-A saved step doesn't run again, so its plugins and hooks aren't called either.
+A saved step doesn't run again, so its plugins and hooks aren't called either. Its undo is known again, because the flow itself runs
+again. So if a later step fails after a crash, the steps from before the crash are undone too.
 
 ## What your steps need
 

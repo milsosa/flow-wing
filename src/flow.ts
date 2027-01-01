@@ -7,7 +7,7 @@ import { sortPlugins, plugins } from './internal/plugins.ts';
 import type { PluginList } from './internal/plugins.ts';
 import { callStep } from './internal/run-step.ts';
 import type { Hooks } from './types/hooks.ts';
-import { savePoint, makeSavePoint } from './internal/saving.ts';
+import { journalPlace, startJournal } from './internal/journal.ts';
 import type { Flow, MakeFlow, RunOptions } from './types/flow.ts';
 import type { FlowDefaults, StepOptions } from './types/options.ts';
 import type { NoPlugins, Plugins } from './types/plugin.ts';
@@ -67,7 +67,7 @@ function makeFlow<In, Out, Context, Given extends Plugins>(
 ): Flow<In, Awaited<Out>, Context> {
   checkOptions(options);
   const startRun = (input: In, runOptions: Partial<RunOptions<Context>> = {}): Promise<Awaited<Out>> => {
-    const { signal = new AbortController().signal, path = [], id, saveWith } = runOptions;
+    const { signal = new AbortController().signal, path = [], id, journal } = runOptions;
     // Left out only when the flow declares no context: `Flow` requires it otherwise.
     const context = runOptions.context as Context;
     const hooks = combineHooks(runOptions.hooks, setup?.hooks);
@@ -75,7 +75,7 @@ function makeFlow<In, Out, Context, Given extends Plugins>(
     return callStep(
       startRun,
       input,
-      { ...scope, [savePoint]: saveWith && makeSavePoint(saveWith, path) },
+      { ...scope, [journalPlace]: journal && startJournal(journal, path) },
       { label: name },
     );
   };
@@ -96,7 +96,7 @@ function makeRun<Context, Given extends Plugins>(scope: Scope<Context>, startSte
   function run<In, Out>(step: Step<In, Out, Context>, input: In, options?: StepOptions): Promise<Awaited<Out>>;
   function run<In, Out>(step: Step<In | undefined, Out, Context>, input?: In, options?: StepOptions) {
     checkOptions(options);
-    return startStep((signal) => callStep(step, input, { ...scope, signal }, { label: step.name || 'step', options }));
+    return startStep((inner) => callStep(step, input, { ...scope, ...inner }, { label: step.name || 'step', options }));
   }
   return run;
 }
