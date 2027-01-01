@@ -76,4 +76,4 @@ In the right column, `a` and `b` are steps, and `run` comes from the flow around
 | callback tasks                                            | `(input) => promisify(load)(input)`, with `promisify` from `node:util` |
 | `TaskError` (VError) with `err.cause()`                   | `FlowError` with `error.cause`, which is not a function                |
 | `VError.info(err)`, with the task and the flow            | `error.path`, such as `['summary', 'loadUser']`                        |
-| `DEBUG=flow-wing*`                                        | `createFlow({ hooks: logTo(console) })`                                |
+| `DEBUG=flow-wing*`                                        | `createRunner({ hooks: logTo(console) })`                              |
