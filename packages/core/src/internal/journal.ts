@@ -113,8 +113,8 @@ export async function runWithJournal<Out>(
     throw toFlowError(error, path);
   }
   if (record.ok) {
-    if (!recorded) onReplay({ ok: true, value: record.output });
-    else if (scope[outerFlowHasEnded]?.()) throw new EndedTooLate(path, scope.signal.reason, record.output);
+    if (recorded) throwIfEndedTooLate(record.output, scope);
+    else onReplay({ ok: true, value: record.output });
     return trustOutputType(record.output);
   }
   const error = originalError ?? toFlowError(restoreError(record.error), path);
@@ -123,6 +123,10 @@ export async function runWithJournal<Out>(
     onReplay({ ok: false, error: toFlowError(error, path) });
   }
   throw error;
+}
+
+function throwIfEndedTooLate(output: unknown, { path, signal, [outerFlowHasEnded]: hasEnded }: JournalScope) {
+  if (hasEnded?.()) throw new EndedTooLate(path, signal.reason, output);
 }
 
 function recordFailure(error: unknown, { path, signal, [outerFlowHasEnded]: hasEnded }: JournalScope): StepRecord {
