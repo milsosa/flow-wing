@@ -1,0 +1,79 @@
+// AWS's own simulator of durable functions, which runs in the process of the tests. So nothing is really killed here: a dead app
+// never goes on with what it was doing, and its invocation ends without an answer.
+import { withDurableExecution } from '@aws/durable-execution-sdk-js';
+import { LocalDurableTestRunner } from '@aws/durable-execution-sdk-js-testing';
+import type { App, Ended } from '../../shared/platform.ts';
+import { runFlow, type AppSettings, type Start } from '../../shared/run-flow.ts';
+import { testPlatform } from '../../shared/tests.ts';
+import { saveIn } from './save-in.ts';
+
+interface Life {
+  readonly settings: AppSettings;
+  readonly death: Promise<void>;
+  dead: boolean;
+}
+
+testPlatform(
+  'AWS durable functions, their local simulator',
+  async () => {
+    await LocalDurableTestRunner.setupTestEnvironment({ skipTime: false });
+    const runs = new Map<string, { runner: LocalDurableTestRunner; ended?: Ended }>();
+    let life: Life;
+    const never = new Promise<never>(() => {});
+
+    const start = async (run: Start) => {
+      if (runs.has(run.id)) return; // on AWS, the name of the execution does this
+      const handler = (...[event, context]: Parameters<ReturnType<typeof withDurableExecution>>) => {
+        const mine = life;
+        const answer = withDurableExecution((input: Start, durable) =>
+          runFlow(
+            input,
+            mine.settings,
+            saveIn((name, work) =>
+              mine.dead
+                ? never
+                : durable.step(name, async () => {
+                    const output = await work().catch(async (error: unknown) => {
+                      if (mine.dead) await never;
+                      throw error;
+                    });
+                    return mine.dead ? never : output;
+                  }, { retryStrategy: () => ({ shouldRetry: false }) }),
+            ),
+            { anyOrder: true },
+          ),
+        )(event, context);
+        return Promise.race([answer, mine.death.then(() => ({ Status: 'PENDING' }) as Awaited<typeof answer>)]);
+      };
+      const runner = new LocalDurableTestRunner({ handlerFunction: handler as ReturnType<typeof withDurableExecution> });
+      const state: { runner: LocalDurableTestRunner; ended?: Ended } = { runner };
+      runs.set(run.id, state);
+      void runner.run({ payload: run }).then(
+        (result) => {
+          state.ended = result.getStatus() === 'SUCCEEDED' ? { output: String(result.getResult()) } : { error: String(result.getError().errorMessage) };
+        },
+        (error: Error) => (state.ended = { error: error.message }),
+      );
+    };
+    const open = () => [...runs.values()].filter(({ ended }) => !ended).map(({ runner }) => runner);
+    return {
+      startApp(settings): App {
+        const { promise: death, resolve: die } = Promise.withResolvers<void>();
+        const mine: Life = { settings, death, dead: false };
+        life = mine;
+        return {
+          ready: Promise.all(open().map((runner) => runner.resumeExecution())),
+          async kill() {
+            mine.dead = true;
+            const paused = Promise.all(open().map((runner) => runner.pauseExecution()));
+            die();
+            await paused;
+          },
+        };
+      },
+      start,
+      ended: async ({ id }) => runs.get(id)?.ended,
+      close: () => LocalDurableTestRunner.teardownTestEnvironment(),
+    };
+  },
+);

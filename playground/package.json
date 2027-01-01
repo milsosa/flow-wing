@@ -1,0 +1,28 @@
+{
+  "name": "flow-wing-playground",
+  "private": true,
+  "description": "Tries flow-wing on real platforms. Not part of the npm package.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "dependencies": {
+    "@aws/durable-execution-sdk-js": "^3.3.0",
+    "@aws/durable-execution-sdk-js-testing": "^1.4.2",
+    "@dbos-inc/dbos-sdk": "^5.9.0",
+    "@restatedev/restate-sdk": "^1.19.1",
+    "@restatedev/restate-sdk-clients": "^1.19.1",
+    "@restatedev/restate-server": "^1.8.2",
+    "flow-wing": "file:..",
+    "inngest": "^4.28.1",
+    "inngest-cli": "^1.60.0",
+    "pg": "^8.23.1",
+    "wrangler": "^4.177.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261229.1",
+    "@types/node": "^24.19.5",
+    "@types/pg": "^8.23.1",
+    "typescript": "^7.1.2"
+  }
+}
