@@ -98,11 +98,13 @@ ok        sendInvoice (130 ms)
 Use it **inside one process**, where one piece of work makes several calls that can fail or hang: a web request that asks a few
 services, a background job, a script, or the handler of one message from a queue.
 
+It makes that work reliable, but it doesn't replace the architecture between your services. Calling a few of them from one flow is
+fine. If they should keep working while another one is down, or if several react to the same event, let them talk through events or
+a queue. A flow then fits inside each handler.
+
 Something else is a better fit when:
 
 - **Two or three simple steps are enough.** Use plain `await`.
-- **The steps belong to different services.** Let them talk through your queue or event bus. Each service can still use a flow
-  inside its own handler.
 - **All the writes go to one database.** Use a transaction.
 
 If the work has to survive a crash, or waits for days, run the flow on a platform that saves its steps, such as Cloudflare Workflows

@@ -4,6 +4,9 @@ A flow lives in memory, so it is gone when its process dies. That is fine for wo
 that must finish, or that waits for days, run the flow on a platform that saves the output of each step. After a crash, the platform
 starts the run again, and the steps that were done give back their saved output.
 
+This makes one flow in one service reliable. Between services that should work without each other, it doesn't replace events or a
+queue: see [Where it fits](../README.md#where-it-fits).
+
 The flow stays the same. The run, or the [runner](running.md) of your app, gets a `journal`, which remembers what each step did:
 
 <!-- docs/samples/saving/cloudflare.ts -->
