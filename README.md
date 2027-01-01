@@ -112,21 +112,21 @@ or DBOS. The flow stays the same: see [Carrying on after a crash](docs/saving.md
 
 ### Compared to other libraries
 
-Retries, time limits and cancelling exist in other libraries too. Choose flow-wing for how they come together:
+These libraries solve many of the same problems, and some of them do more. They differ most in how you write a flow:
+
+| Library                                              | What it does                                                                                                                                                         | Choose it when                                                                                      |
+| ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| [awaitly](https://github.com/jagreehal/awaitly)      | Async functions made of steps, with retries, time limits and undo. Runs can carry on after a crash, wait for a person, or stream.                                    | You want every possible error of a flow in its types, and a result object instead of thrown errors. |
+| [kompensa](https://github.com/sirelves/kompensa)     | Retries, time limits, undo, parallel steps and cancelling. Has idempotency keys, locks across servers, and runs that carry on after a crash, with Postgres or Redis. | You want all of that ready to use, and like a flow as a chain of named steps.                       |
+| [Effect](https://effect.website)                     | A whole ecosystem: typed errors, retries, concurrency, cancelling, resources and streams, and also HTTP APIs, SQL and durable workflows.                             | You want one foundation for the whole application.                                                  |
+| [cockatiel](https://github.com/connor4312/cockatiel) | Retries, circuit breakers, time limits, fallbacks, and a limit for calls at the same time. They combine into one policy.                                             | You want to protect single calls. It works inside a step of a flow too.                             |
+
+Choose flow-wing when you want to keep plain async functions and thrown errors:
 
 - **Your code stays as it is.** Steps are the functions you already have, and errors are thrown and caught as usual.
 - **Protection is set once.** A step that differs says so where it is called.
 - **You can start with one flow.** There are no dependencies to add, and the rest of the application doesn't change.
 - **The same flow runs in more than one place:** in plain Node.js, in a test, or on a platform that saves its steps.
-
-Each of these is a good choice for something else:
-
-| Library                                              | Choose it when                                                                                      |
-| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| [awaitly](https://github.com/jagreehal/awaitly)      | You want the errors of a flow in its types. A run returns a result object instead of throwing.      |
-| [kompensa](https://github.com/sirelves/kompensa)     | You want a flow as a chain of named steps, with locks and saved runs in Postgres or Redis included. |
-| [Effect](https://effect.website)                     | You want one way to handle errors, concurrency and resources in the whole application.              |
-| [cockatiel](https://github.com/connor4312/cockatiel) | You want to protect single calls, for example with a circuit breaker.                               |
 
 ## A real use
 
