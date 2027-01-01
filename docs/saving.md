@@ -49,6 +49,32 @@ the name under the position. If you find another name there later, the code has 
 A saved step doesn't run again, so its plugins and hooks aren't called either. Its undo is known again, because the flow itself runs
 again. So if a later step fails after a crash, the steps from before the crash are undone too.
 
+## Encrypting what is saved
+
+Outputs can hold private data, and errors too. `withCodec` turns everything into something else before the platform saves it, and
+back when a run carries on:
+
+```ts
+const encryption: Codec = {
+  async encode(value) {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const text = new TextEncoder().encode(JSON.stringify(value));
+    const secret = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, text);
+    return Buffer.concat([iv, new Uint8Array(secret)]).toString('base64');
+  },
+  async decode(payload) {
+    const bytes = Buffer.from(String(payload), 'base64');
+    const text = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes.subarray(0, 12) }, key, bytes.subarray(12));
+    return JSON.parse(new TextDecoder().decode(text));
+  },
+};
+
+await placeOrder(order, { context, journal: withCodec(cloudflare(step), encryption) });
+```
+
+Names of steps stay readable, so keep private data out of them. The input of the run goes to the platform without flow-wing, so
+encrypt that before you start the run.
+
 ## What your steps need
 
 - **Safe to repeat.** If the process dies after the work and before its output is saved, the step runs again. So send an id with a
