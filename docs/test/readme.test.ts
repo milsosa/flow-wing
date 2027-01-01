@@ -3,9 +3,9 @@ import { readFileSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { flow, type FlowScope, type Result } from 'flow-wing';
 import { expect, it, vi } from 'vitest';
-import { holdOffers } from '../../docs/samples/readme/hold-trip.ts';
-import { runWithOptions } from '../../docs/samples/readme/run-options.ts';
-import { setOnce } from '../../docs/samples/readme/set-once.ts';
+import { holdOffers } from '../samples/readme/hold-trip.ts';
+import { runWithOptions } from '../samples/readme/run-options.ts';
+import { setOnce } from '../samples/readme/set-once.ts';
 import { never, recorder, spy } from './helpers.ts';
 
 it('set once, and two steps that differ', async () => {
@@ -26,7 +26,7 @@ it('set once, and two steps that differ', async () => {
 it('the example to try prints what the text shows', async () => {
   const shown = recorder();
   for (const method of ['info', 'error', 'log'] as const) vi.spyOn(console, method).mockImplementation(shown[method]);
-  await import('../../docs/samples/readme/try-it.ts');
+  await import('../samples/readme/try-it.ts');
   vi.restoreAllMocks();
   const withoutTimes = (text: string) => text.replace(/\(\d+ ms\)/g, '(… ms)').trim();
   const saved = readFileSync('docs/samples/readme/try-it.txt', 'utf8');

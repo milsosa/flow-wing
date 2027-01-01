@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { describe, it } from 'vitest';
-import { limitAndCache } from '../../docs/samples/extending/limit-and-cache.ts';
-import { lockAccounts } from '../../docs/samples/extending/lock.ts';
-import { offerRefund } from '../../docs/samples/extending/meta.ts';
-import { importCustomer } from '../../docs/samples/extending/with-context.ts';
+import { limitAndCache } from '../samples/extending/limit-and-cache.ts';
+import { lockAccounts } from '../samples/extending/lock.ts';
+import { offerRefund } from '../samples/extending/meta.ts';
+import { importCustomer } from '../samples/extending/with-context.ts';
 import { locks } from '../../packages/core/test/standalone-plugins.ts';
 import { spy } from './helpers.ts';
 

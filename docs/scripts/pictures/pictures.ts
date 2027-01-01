@@ -1,7 +1,7 @@
 // What each picture shows. The flows are real, and only the work inside their steps is simulated.
-import { onOrderPlaced } from '../../examples/orders/order.ts';
-import { InMemory, Refused } from '../../examples/orders/services.ts';
-import type { Outcome } from '../../examples/orders/services.ts';
+import { onOrderPlaced } from '../../../examples/orders/order.ts';
+import { InMemory, Refused } from '../../../examples/orders/services.ts';
+import type { Outcome } from '../../../examples/orders/services.ts';
 import { each, flow, withUndo } from 'flow-wing';
 import type { Scope } from 'flow-wing';
 import { Film } from './film.ts';

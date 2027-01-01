@@ -17,13 +17,5 @@
       "cloudflare:workers": ["./docs/samples/saving/cloudflare-workers.ts"]
     }
   },
-  "include": [
-    "packages/*/src",
-    "packages/*/test",
-    "packages/*/benchmarks",
-    "docs/samples",
-    "test",
-    "examples",
-    "scripts"
-  ]
+  "include": ["packages/*/src", "packages/*/test", "packages/*/benchmarks", "docs", "examples"]
 }

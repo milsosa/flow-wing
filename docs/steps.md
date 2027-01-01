@@ -22,7 +22,7 @@ const file = await publishPhoto(photo);
 
 Between the steps it is ordinary code, so variables, `if`, `for` and `try` work as everywhere.
 
-![Three steps, one after the other: each one gets the answer of the one before it](one-by-one.svg)
+![Three steps, one after the other: each one gets the answer of the one before it](pictures/one-by-one.svg)
 
 ## Calling a step
 
@@ -125,7 +125,7 @@ const createReport = flow('createReport', async (id: string, { run }) => {
 });
 ```
 
-![Three steps start at once, and the next step waits for the slowest](at-once.svg)
+![Three steps start at once, and the next step waits for the slowest](pictures/at-once.svg)
 
 If one of them fails and ends the flow, the others are cancelled. To carry on without it, see
 [Failures](failures.md#carrying-on).
@@ -144,7 +144,7 @@ run at once:
 const photos = await run(each(resize, { concurrency: 2 }), files); // two at a time. Without it, all at once
 ```
 
-![Five photos, two at a time](each.svg)
+![Five photos, two at a time](pictures/each.svg)
 
 It takes a `timeout` and `retry` too, and they count for each item: `each(resize, { concurrency: 2, timeout: 5000 })`. Options on
 `run` count for the whole list.
@@ -187,4 +187,4 @@ const checkout = flow('checkout', async (payment: Payment, { run }) =>
 
 [examples/checkout.ts](../examples/checkout.ts) puts all of this together:
 
-![The checkout example: check the stock and add up at once, branch on the payment, and turn every failure into an answer for the customer](checkout.svg)
+![The checkout example: check the stock and add up at once, branch on the payment, and turn every failure into an answer for the customer](pictures/checkout.svg)

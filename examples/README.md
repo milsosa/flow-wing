@@ -24,10 +24,10 @@ node examples/orders/demo.ts
 [orders/order.ts](orders/order.ts) handles an "order placed" message: reserve stock, charge the card, ship the parcel, and
 publish how it ended. Every one of those calls can fail, hang, answer too late or be cut off by a crash.
 
-[The tests](../test/orders/orders.test.ts) run it through all of that and check that every order ends in one of three ways:
+[The tests](test/orders/orders.test.ts) run it through all of that and check that every order ends in one of three ways:
 shipped and charged once, cancelled with nothing left behind, or reported to a person. These are two of them:
 
-![Two orders. In the first, the bank is asked twice and the order is shipped. In the second, the courier refuses and everything is undone](../docs/order.svg)
+![Two orders. In the first, the bank is asked twice and the order is shipped. In the second, the courier refuses and everything is undone](../docs/pictures/order.svg)
 
 It uses well-known patterns, and the library only provides the first three:
 

@@ -2,15 +2,15 @@ import assert from 'node:assert/strict';
 import { setTimeout as sleep } from 'node:timers/promises';
 import type { FlowError } from 'flow-wing';
 import { describe, it } from 'vitest';
-import { atOnce } from '../../docs/samples/steps/at-once.ts';
-import { payWith } from '../../docs/samples/steps/choose.ts';
-import { signUp } from '../../docs/samples/steps/context.ts';
-import { resizeEach } from '../../docs/samples/steps/each.ts';
-import { flowInFlow } from '../../docs/samples/steps/flow-in-flow.ts';
-import { CardDeclined, checkOut } from '../../docs/samples/steps/match-failure.ts';
-import { loadWithName } from '../../docs/samples/steps/named.ts';
-import { publish } from '../../docs/samples/steps/publish-photo.ts';
-import { runSteps } from '../../docs/samples/steps/run.ts';
+import { atOnce } from '../samples/steps/at-once.ts';
+import { payWith } from '../samples/steps/choose.ts';
+import { signUp } from '../samples/steps/context.ts';
+import { resizeEach } from '../samples/steps/each.ts';
+import { flowInFlow } from '../samples/steps/flow-in-flow.ts';
+import { CardDeclined, checkOut } from '../samples/steps/match-failure.ts';
+import { loadWithName } from '../samples/steps/named.ts';
+import { publish } from '../samples/steps/publish-photo.ts';
+import { runSteps } from '../samples/steps/run.ts';
 import { inFlow, near, never, spy, timed } from './helpers.ts';
 
 describe.concurrent('docs/steps.md', { timeout: 20_000 }, () => {

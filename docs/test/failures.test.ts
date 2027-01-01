@@ -1,19 +1,19 @@
 import assert from 'node:assert/strict';
 import { flow, FlowError, type Scope } from 'flow-wing';
 import { describe, it, vi } from 'vitest';
-import { inviteAll } from '../../docs/samples/failures/as-result.ts';
-import { cancelSignup } from '../../docs/samples/failures/cancel.ts';
-import { closeFile } from '../../docs/samples/failures/close-file.ts';
-import { calls, placeOrder } from '../../docs/samples/failures/defaults.ts';
-import { chargeCard as chargeWithKey } from '../../docs/samples/failures/idempotency-key.ts';
-import { limitAllTries } from '../../docs/samples/failures/limit-for-all-tries.ts';
-import { otherService } from '../../docs/samples/failures/other-service.ts';
-import { passSignal } from '../../docs/samples/failures/pass-signal.ts';
-import { limitTime } from '../../docs/samples/failures/time-limit.ts';
-import { tryAgain } from '../../docs/samples/failures/try-again.ts';
-import { undoUploads } from '../../docs/samples/failures/undo.ts';
-import { callsSoFar, waitAsTold } from '../../docs/samples/failures/when-server-says.ts';
-import { CardDeclined, whichErrors } from '../../docs/samples/failures/which-errors.ts';
+import { inviteAll } from '../samples/failures/as-result.ts';
+import { cancelSignup } from '../samples/failures/cancel.ts';
+import { closeFile } from '../samples/failures/close-file.ts';
+import { calls, placeOrder } from '../samples/failures/defaults.ts';
+import { chargeCard as chargeWithKey } from '../samples/failures/idempotency-key.ts';
+import { limitAllTries } from '../samples/failures/limit-for-all-tries.ts';
+import { otherService } from '../samples/failures/other-service.ts';
+import { passSignal } from '../samples/failures/pass-signal.ts';
+import { limitTime } from '../samples/failures/time-limit.ts';
+import { tryAgain } from '../samples/failures/try-again.ts';
+import { undoUploads } from '../samples/failures/undo.ts';
+import { callsSoFar, waitAsTold } from '../samples/failures/when-server-says.ts';
+import { CardDeclined, whichErrors } from '../samples/failures/which-errors.ts';
 import { inFlow, near, never, spy, timed } from './helpers.ts';
 
 const broken = () => {

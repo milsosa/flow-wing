@@ -1,8 +1,8 @@
 // Runs one order through a world where chosen calls go wrong, then looks at what is left behind.
 import { vi } from 'vitest';
-import { onOrderPlaced } from '../../examples/orders/order.ts';
-import { InMemory, Refused } from '../../examples/orders/services.ts';
-import type { Services } from '../../examples/orders/services.ts';
+import { onOrderPlaced } from '../../orders/order.ts';
+import { InMemory, Refused } from '../../orders/services.ts';
+import type { Services } from '../../orders/services.ts';
 
 export const calls = [
   'claim order',

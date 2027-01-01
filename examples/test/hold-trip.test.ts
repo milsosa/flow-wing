@@ -21,7 +21,7 @@ The customer closes the page, so the flight is released
 
 it('is drawn with the code it has now', () => {
   const example = readFileSync('examples/hold-trip.ts', 'utf8');
-  const picture = readFileSync('docs/hold-trip.svg', 'utf8');
+  const picture = readFileSync('docs/pictures/hold-trip.svg', 'utf8');
   const lines = [...picture.matchAll(/monospace"[^>]*>([^<]+)</g)].map(([, line = '']) =>
     line.replace(/^\w+: /, '').replace('&gt;', '>'),
   );
