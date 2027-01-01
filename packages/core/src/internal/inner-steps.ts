@@ -26,7 +26,7 @@ export async function withInnerSteps<Out, Context>(
     const running = code((call) => innerSteps.start(call));
     scope[workReporter]?.(running, scope);
     // When the run is cancelled, the inner steps are too. Let them clean up: their errors say more precisely where.
-    const output = await untilAborted(running, signal, () => innerSteps.waitForFirstError());
+    const output = await untilAborted(running, signal, () => innerSteps.waitUntilEnded());
     const allCameBack = innerSteps.allCameBack();
     await innerSteps.endUnneeded();
     if (!allCameBack) signal.throwIfAborted();
@@ -94,12 +94,6 @@ class InnerSteps {
     for (const controller of this.controllers) controller.abort(reason);
   }
 
-  /** Waits for the ones that are still running, and returns the first error among them. */
-  async waitForFirstError(): Promise<unknown> {
-    await this.waitUntilEnded();
-    return this.firstError;
-  }
-
   /**
    * Whether a flow inside a cancelled one got back all its steps from the journal. Then it ends as it did before, so that the flow
    * around it gets to its next step, which may have to be undone too.
@@ -125,8 +119,11 @@ class InnerSteps {
     this.isClosed = true;
   }
 
-  /** With a journal, the code still gets back what was saved, one step after the other, because all of it may have to be undone. */
-  private async waitUntilEnded() {
+  /**
+   * Waits for the ones that are still running. With a journal, the code still gets back what was saved, one step after the other,
+   * because all of it may have to be undone.
+   */
+  async waitUntilEnded() {
     do {
       await Promise.allSettled(this.running);
       if (hasJournal(this.scope)) await nextTask(); // the code may start another one now
