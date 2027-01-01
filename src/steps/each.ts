@@ -25,8 +25,8 @@ export function each<Item, Out, Context>(
       // Workers share one queue, so each item is taken once.
       const worker = async () => {
         for (const [index, item] of queue) {
-          results[index] = await startStep((signal) =>
-            callStep(step, item, { ...scope, signal }, { label: `[${index}]`, options: stepOptions }),
+          results[index] = await startStep((inner) =>
+            callStep(step, item, { ...scope, ...inner }, { label: `[${index}]`, options: stepOptions }),
           );
         }
       };

@@ -219,10 +219,10 @@ describe('a plugin', () => {
     const elsewhere: Plugin<string> = { run: async (value, step) => step.resolveWith(value) };
     const onStart = vi.fn();
     const step = vi.fn(() => 'here');
-    const f = createFlow({ plugins: { elsewhere }, hooks: { onStart } })('f', (_, { run }) =>
+    const f = createFlow({ plugins: { elsewhere } })('f', (_, { run }) =>
       run(step, undefined, { elsewhere: 'elsewhere' }),
     );
-    expect(await f()).toBe('elsewhere');
+    expect(await f(undefined, { hooks: { onStart } })).toBe('elsewhere');
     expect(onStart).toHaveBeenCalledOnce(); // for the flow
     expect(step).not.toHaveBeenCalled();
   });

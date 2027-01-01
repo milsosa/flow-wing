@@ -1,5 +1,5 @@
 import { toFlowError } from '../errors.ts';
-import type { Hooks, StepInfo, StepResult } from '../types/hooks.ts';
+import type { Hooks, StepInfo, StepReplay, StepResult, StepRetry } from '../types/hooks.ts';
 
 type GivenHooks = Hooks | readonly Hooks[] | undefined;
 
@@ -8,18 +8,44 @@ export const combineHooks = (...given: GivenHooks[]): readonly Hooks[] => [
   ...new Set(given.flat().filter((hooks) => hooks !== undefined)),
 ];
 
-/** Runs a step, and tells the hooks when it starts and how it ends. */
+/** The hooks that want to know about this step. */
+const hooksFor = (step: StepInfo, given: GivenHooks) =>
+  combineHooks(given).filter((hook) => callSafely(() => hook.when?.(step) ?? true));
+
+/** Tells the hooks that a step didn't run, because the journal knew how it ended. */
+export const tellReplay = (step: StepInfo, given: GivenHooks, result: StepReplay) =>
+  callHooks(hooksFor(step, given), (hook) => hook.onReplay?.(step, result));
+
+/** Hooks that can join or leave while a run is going on. `runInside` isn't one of them: what is running already can't be put inside. */
+export type Watcher = Omit<Hooks, 'runInside'>;
+
+/** Hooks that pass on everything to the watchers that are there at that moment. */
+export function passOnTo(watchers: ReadonlySet<Watcher>): Hooks {
+  const tell = (step: StepInfo, call: (hook: Hooks) => void) => callHooks(hooksFor(step, [...watchers]), call);
+  return {
+    onStart: (step) => tell(step, (hook) => hook.onStart?.(step)),
+    onRetry: (step, retry) => tell(step, (hook) => hook.onRetry?.(step, retry)),
+    onEnd: (step, result) => tell(step, (hook) => hook.onEnd?.(step, result)),
+    onReplay: (step, result) => tell(step, (hook) => hook.onReplay?.(step, result)),
+    onFail: (step, error) => tell(step, (hook) => hook.onFail?.(step, error)),
+  };
+}
+
+export type TellRetry = (retry: StepRetry) => void;
+
+/** Runs a step, and tells the hooks when it starts, when it is tried again and how it ends. */
 export async function runWithHooks<Out>(
   step: StepInfo,
   givenHooks: GivenHooks,
   handled: boolean,
-  execute: () => Promise<Out>,
+  execute: (tellRetry: TellRetry) => Promise<Out>,
 ): Promise<Out> {
-  const hooks = combineHooks(givenHooks).filter((hook) => callSafely(() => hook.when?.(step) ?? true));
+  const hooks = hooksFor(step, givenHooks);
+  const tellRetry: TellRetry = (retry) => callHooks(hooks, (hook) => hook.onRetry?.(step, retry));
   const start = performance.now();
   callHooks(hooks, (hook) => hook.onStart?.(step));
   try {
-    const value = await runInsideHooks(hooks, step, execute);
+    const value = await runInsideHooks(hooks, step, () => execute(tellRetry));
     const result = { ok: true, value, ms: performance.now() - start } as const;
     callHooks(hooks, (hook) => hook.onEnd?.(step, result));
     return value;

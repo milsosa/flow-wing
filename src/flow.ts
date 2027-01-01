@@ -1,14 +1,12 @@
 import { makeGroup } from './internal/group.ts';
-import { combineHooks } from './internal/hooks.ts';
 import { withInnerSteps } from './internal/inner-steps.ts';
 import type { StartStep } from './internal/inner-steps.ts';
 import { checkOptions, stepDefaults } from './internal/options.ts';
 import { sortPlugins, plugins } from './internal/plugins.ts';
 import type { PluginList } from './internal/plugins.ts';
 import { callStep } from './internal/run-step.ts';
-import type { Hooks } from './types/hooks.ts';
-import { savePoint, makeSavePoint } from './internal/saving.ts';
-import type { Flow, MakeFlow, RunOptions } from './types/flow.ts';
+import { journalPlace, startJournal } from './internal/journal.ts';
+import type { Flow, MakeFlow, MetaOption, RunOptions } from './types/flow.ts';
 import type { FlowDefaults, StepOptions } from './types/options.ts';
 import type { NoPlugins, Plugins } from './types/plugin.ts';
 import type { FlowScope, Run, Scope, Step } from './types/step.ts';
@@ -28,11 +26,11 @@ import type { FlowScope, Run, Scope, Step } from './types/step.ts';
  *
  * const user = await signup('jane@example.com', { context: { db } });
  */
-export function flow<Out, In = void, Context = unknown>(
+export function flow<Out, In = void, Context = unknown, const Meta = undefined>(
   name: string,
   fn: (input: In, scope: FlowScope<Context>) => Out,
-  options?: StepOptions,
-): Flow<In, Awaited<Out>, Context> {
+  options?: StepOptions & MetaOption<Meta>,
+): Flow<In, Awaited<Out>, Context, NoInfer<Meta>> {
   return makeFlow(undefined, name, fn, options);
 }
 
@@ -43,7 +41,7 @@ export function flow<Out, In = void, Context = unknown>(
  * `timeout` and `retry` count for each function called with `run`, each item of `each` and each undo, and not for a flow as a
  * whole.
  * @example
- * export const flow = createFlow({ timeout: 2000, retry: { attempts: 3 }, hooks: logTo(console) });
+ * export const flow = createFlow({ timeout: 2000, retry: { attempts: 3 } });
  *
  * await run(chargeCard, order, { retry: false }); // not safe to repeat
  */
@@ -55,39 +53,43 @@ export function createFlow<Given extends Plugins = NoPlugins>(app: FlowDefaults<
 
 /** What `createFlow` was given. */
 interface Setup extends StepOptions {
-  readonly hooks?: Hooks | readonly Hooks[];
   readonly plugins: PluginList;
 }
 
-function makeFlow<In, Out, Context, Given extends Plugins>(
+function makeFlow<In, Out, Context, Given extends Plugins, Meta>(
   setup: Setup | undefined,
   name: string,
   fn: (input: In, scope: FlowScope<Context, Given>) => Out,
-  options: StepOptions | undefined,
-): Flow<In, Awaited<Out>, Context> {
+  options: (StepOptions & MetaOption<Meta>) | undefined,
+): Flow<In, Awaited<Out>, Context, Meta> {
   checkOptions(options);
   const startRun = (input: In, runOptions: Partial<RunOptions<Context>> = {}): Promise<Awaited<Out>> => {
-    const { signal = new AbortController().signal, path = [], id, saveWith } = runOptions;
+    const { signal = new AbortController().signal, path = [], id = crypto.randomUUID(), journal } = runOptions;
     // Left out only when the flow declares no context: `Flow` requires it otherwise.
     const context = runOptions.context as Context;
-    const hooks = combineHooks(runOptions.hooks, setup?.hooks);
-    const scope = { context, id, signal, path, hooks, [plugins]: setup?.plugins };
-    return callStep(
-      startRun,
-      input,
-      { ...scope, [savePoint]: saveWith && makeSavePoint(saveWith, path) },
-      { label: name },
-    );
+    const place = startJournal(journal, { ...runOptions, id, path });
+    const scope = {
+      context,
+      id,
+      idempotencyKey: place.idempotencyKey,
+      signal,
+      path,
+      hooks: runOptions.hooks,
+      [plugins]: setup?.plugins,
+      [journalPlace]: place,
+    };
+    return callStep(startRun, input, scope, { label: name });
   };
   const runAsStep = (input: In, outerScope: Scope<Context>) => {
     const scope = {
       ...outerScope,
-      hooks: combineHooks(outerScope.hooks, setup?.hooks),
       [stepDefaults]: setup ?? outerScope[stepDefaults],
     };
     return withInnerSteps(scope, async (startStep) => fn(input, { ...scope, run: makeRun(scope, startStep) }));
   };
-  return makeGroup(name, startRun, runAsStep, { options, plugins: setup?.plugins });
+  const group = makeGroup(name, startRun, runAsStep, { options, plugins: setup?.plugins });
+  // Left out only when its type is `undefined`: `Meta` is inferred from it.
+  return Object.assign(group, { meta: options?.meta as Meta });
 }
 
 /** Makes the `run` that the function of a flow calls its steps with. */
@@ -96,7 +98,7 @@ function makeRun<Context, Given extends Plugins>(scope: Scope<Context>, startSte
   function run<In, Out>(step: Step<In, Out, Context>, input: In, options?: StepOptions): Promise<Awaited<Out>>;
   function run<In, Out>(step: Step<In | undefined, Out, Context>, input?: In, options?: StepOptions) {
     checkOptions(options);
-    return startStep((signal) => callStep(step, input, { ...scope, signal }, { label: step.name || 'step', options }));
+    return startStep((inner) => callStep(step, input, { ...scope, ...inner }, { label: step.name || 'step', options }));
   }
   return run;
 }

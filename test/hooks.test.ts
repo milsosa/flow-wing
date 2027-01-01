@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { describe, expect, it, vi } from 'vitest';
-import { asResult, createFlow, flow, withUndo } from '../src/index.ts';
+import { asResult, flow, withUndo } from '../src/index.ts';
 import type { Flow, Hooks, StepInfo } from '../src/index.ts';
 import { boom, failure, sleep } from './helpers.ts';
 
@@ -39,15 +39,39 @@ describe('hooks', () => {
     const error = await failure(f(2, { hooks: { onStart, onEnd } }));
     expect(onEnd.mock.calls).toEqual([
       [
-        { name: 'double', path: ['f', 'double'], kind: 'step', input: 2, signal },
+        {
+          name: 'double',
+          path: ['f', 'double'],
+          kind: 'step',
+          id: expect.any(String),
+          idempotencyKey: expect.any(String),
+          input: 2,
+          signal,
+        },
         { ok: true, value: 4, ms: expect.any(Number) },
       ],
       [
-        { name: 'boom', path: ['f', 'boom'], kind: 'step', input: 4, signal },
+        {
+          name: 'boom',
+          path: ['f', 'boom'],
+          kind: 'step',
+          id: expect.any(String),
+          idempotencyKey: expect.any(String),
+          input: 4,
+          signal,
+        },
         { ok: false, error, handled: false, ms: expect.any(Number) },
       ],
       [
-        { name: 'f', path: ['f'], kind: 'step', input: 2, signal },
+        {
+          name: 'f',
+          path: ['f'],
+          kind: 'step',
+          id: expect.any(String),
+          idempotencyKey: expect.any(String),
+          input: 2,
+          signal,
+        },
         { ok: false, error, handled: false, ms: expect.any(Number) },
       ],
     ]);
@@ -124,42 +148,6 @@ describe('hooks', () => {
     logged.mockRestore();
   });
 
-  describe('from createFlow', () => {
-    /** Hooks that write down which steps they are told about. */
-    const recordingHooks = () => {
-      const seen: string[] = [];
-      const hooks: Hooks = { onEnd: (step) => seen.push(step.path.join(' > ')) };
-      return { seen, hooks };
-    };
-    const step = () => {};
-
-    it('are told about every run, together with those of the run, and once if they are the same', async () => {
-      const app = recordingHooks();
-      const run = recordingHooks();
-      const f = createFlow({ hooks: [app.hooks] })('f', (_, { run }) => run(step));
-      await f(undefined, { hooks: [run.hooks, app.hooks] });
-      expect([app.seen, run.seen]).toEqual([
-        ['f > step', 'f'],
-        ['f > step', 'f'],
-      ]);
-      await f();
-      expect(app.seen).toHaveLength(4);
-    });
-
-    it('see only the steps inside their flow when it is a step, and nothing twice', async () => {
-      const outer = recordingHooks();
-      const own = recordingHooks();
-      const inner = createFlow({ hooks: [outer.hooks, own.hooks] })('inner', (_, { run }) => run(step));
-      const f = createFlow({ hooks: outer.hooks })('f', async (_, { run }) => {
-        await run(inner);
-        await run(step);
-      });
-      await f();
-      expect(own.seen).toEqual(['f > inner > step']);
-      expect(outer.seen).toEqual(['f > inner > step', 'f > inner', 'f > step', 'f']);
-    });
-  });
-
   describe('onFail', () => {
     /** Runs a flow, and returns the steps that onFail was told about. */
     const failuresToldTo = async (f: Flow<void, unknown>, signal = new AbortController().signal) => {
@@ -227,6 +215,33 @@ describe('hooks', () => {
   it('runInside can be async without failing on its own when the step does', async () => {
     const hooks: Hooks = { runInside: async (_, call) => call() };
     await flow('f', (_, { run }) => run(asResult(boom)))(undefined, { hooks }); // Vitest fails on an unhandled rejection
+  });
+
+  it('onRetry tells why and when a step is tried again, between one start and one end', async () => {
+    const seen: unknown[] = [];
+    const hooks: Hooks = {
+      when: ({ name }) => name === 'flaky',
+      onStart: () => seen.push('start'),
+      onRetry: ({ path }, { error, failures, delay }) => seen.push([path, error.message, failures, delay]),
+      onEnd: (_, { ok }) => seen.push(ok),
+    };
+    let tries = 0;
+    const flaky = async () => (++tries % 3 === 0 ? 'ok' : Promise.reject(new Error(`busy ${tries}`)));
+    const f = flow('f', async (attempts: number, { run }) =>
+      run(flaky, undefined, { retry: { attempts, delay: (failures) => failures } }),
+    );
+    await f(3, { hooks });
+    expect(seen.splice(0)).toEqual([
+      'start',
+      [['f', 'flaky'], 'f > flaky: busy 1', 1, 1],
+      [['f', 'flaky'], 'f > flaky: busy 2', 2, 2],
+      true,
+    ]);
+    await failure(f(2, { hooks }));
+    expect(seen).toEqual(['start', [['f', 'flaky'], 'f > flaky: busy 4', 1, 1], false]); // the last failure is no retry
+    await flow('f', (_, { run }) => run(flaky, undefined, { retry: { attempts: 2, delay: 0 } }))(undefined, {
+      hooks: { onEnd() {} },
+    });
   });
 
   it('ms is how long the step took', async () => {

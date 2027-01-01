@@ -10,14 +10,18 @@ JavaScript gives us good building blocks for this, such as `async`/`await` and `
 them. The happy path stays the code you read, and what protects it has a fixed place beside it:
 
 ```ts
-// Set once: every step of the flows made with it gets a time limit, retries and a log line
-const flow = createFlow({ timeout: 2000, retry: { attempts: 3 }, hooks: logTo(console) });
+// Set once: every step of the flows made with it gets a time limit and retries
+const flow = createFlow({ timeout: 2000, retry: { attempts: 3 } });
 
 const sendInvoice = flow('sendInvoice', async (order: Order, { run }) => {
   const customer = await run(loadCustomer, order);
   const pdf = await run(createPdf, { order, customer }, { timeout: 10_000 }); // needs more time
   await run(sendEmail, { to: customer.email, pdf }, { retry: false }); // the customer should get one email
 });
+
+// Set once too: every run is logged
+const runner = createRunner({ hooks: logTo(console) });
+await runner.run(sendInvoice, order);
 ```
 
 A **step** is any function, such as `loadCustomer`. A **flow** is an async function that calls its steps with `run`, and it can be
@@ -38,7 +42,7 @@ Save this as `invoice.ts`, and run it with `node invoice.ts`:
 
 ```ts
 import { setTimeout as sleep } from 'node:timers/promises';
-import { asResult, createFlow, logTo, type Scope } from 'flow-wing';
+import { asResult, createFlow, createRunner, logTo, type Scope } from 'flow-wing';
 
 interface Order {
   id: number;
@@ -55,7 +59,8 @@ const loadTaxRate = async () => {
 const loadLogo = (_: Order, { signal }: Scope) => sleep(5000, 'logo.png', { signal });
 const sendEmail = async ({ to, text }: { to: string; text: string }) => console.log(`To ${to}: ${text}`);
 
-const flow = createFlow({ timeout: 1000, retry: { attempts: 3 }, hooks: logTo(console) });
+const flow = createFlow({ timeout: 1000, retry: { attempts: 3 } });
+const runner = createRunner({ hooks: logTo(console) });
 
 const sendInvoice = flow('sendInvoice', async (order: Order, { run }) => {
   const [customer, taxRate, logo] = await Promise.all([
@@ -68,7 +73,7 @@ const sendInvoice = flow('sendInvoice', async (order: Order, { run }) => {
 });
 
 // In a worker, this is the handler of one message from the queue
-await sendInvoice({ id: 42, email: 'jane@example.com' });
+await runner.run(sendInvoice, { id: 42, email: 'jane@example.com' });
 ```
 
 The email is sent although one service failed and another was too slow, and the log says what happened:
@@ -170,16 +175,17 @@ To handle what goes wrong:
 | `asResult(step)`                    | turns a failure into a value, so the flow carries on      | [Failures](docs/failures.md#carrying-on)       |
 | `withUndo(step, undo)`              | undoes the step if the flow fails later                   | [Failures](docs/failures.md#undoing)           |
 
-To see what a flow does, and to add your own parts:
+To run flows in an app, see what they do, and add your own parts:
 
 | You write                               | It does                                         | More                                       |
 | --------------------------------------- | ----------------------------------------------- | ------------------------------------------ |
+| `createRunner({ hooks, journal })`      | runs the flows of your app, and can stop them   | [Running](docs/running.md)                 |
 | `hooks: logTo(console)`                 | logs a line for every step                      | [Watching](docs/watching.md)               |
 | `openTelemetry()` from `flow-wing/otel` | makes traces and metrics                        | [Watching](docs/watching.md#opentelemetry) |
 | `plugins: { lock, limit, … }`           | adds options of your own to steps, experimental | [Extending](docs/extending.md)             |
-| `saveWith: cloudflare(step)`            | saves each step, to carry on after a crash      | [Saving](docs/saving.md)                   |
+| `journal: cloudflare(step)`             | saves each step, to carry on after a crash      | [Saving](docs/saving.md)                   |
 
-A flow is an async function, so you call it. The second argument is optional, unless a step needs a context:
+A flow is an async function, so in a test or a script you can call it without a runner. The second argument is optional, unless a step needs a context:
 
 ```ts
 const user = await signup('jane@example.com', {
@@ -188,6 +194,8 @@ const user = await signup('jane@example.com', {
   hooks: logTo(console), // watches every step
 });
 ```
+
+`runner.run(signup, 'jane@example.com', options)` takes the same options.
 
 If it fails, it rejects with a `FlowError`. Its `path` and message name the step, `signup > createUser: no connection`, and
 `cause` is the original error.

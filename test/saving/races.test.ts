@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flow, withUndo } from '../../src/index.ts';
 import type { FlowScope, Scope } from '../../src/index.ts';
 import { sleep } from '../helpers.ts';
-import { Journal, runAgain } from './run-again.ts';
+import { SavedRun, runAgain } from './run-again.ts';
 
 interface World {
   readonly work: (name: string, ms: number) => Promise<string>;
@@ -69,7 +69,7 @@ describe.each(Object.entries(flows))('a race: %s', (name, start) => {
     const crashes = Array.from({ length: 144 }, (_, i) => [1 + (i % 12), 1 + Math.floor(i / 12)] as const);
 
     const scenario = async ([first, second]: (typeof crashes)[number]) => {
-      const journal = new Journal();
+      const savedRun = new SavedRun();
       const told: string[] = [];
       let failed = false;
       let runs = 0;
@@ -94,11 +94,11 @@ describe.each(Object.entries(flows))('a race: %s', (name, start) => {
         };
         const save = async (entry: string) => {
           await alive();
-          await journal.save(entry);
+          await savedRun.save(entry);
           failed ||= entry.includes('busy');
           await alive();
         };
-        return Promise.race([runAgain(start, undefined, { context }, { entries: [...journal.entries], save }), death]);
+        return Promise.race([runAgain(start, undefined, { context }, { entries: [...savedRun.entries], save }), death]);
       };
 
       const where = `crash at ${first}, then at ${second}`;
