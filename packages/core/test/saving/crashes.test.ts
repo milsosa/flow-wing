@@ -69,7 +69,8 @@ class World {
 describe.each(['nothing', 'book flight', 'book hotel', 'charge', 'send tickets'])(
   'a trip where %s is refused',
   (refused) => {
-    it('ends the same after any two crashes, and repeats only what was not saved', async () => {
+    // Thousands of runs, so it may take a while.
+    it('ends the same after any two crashes, and repeats only what was not saved', { timeout: 60_000 }, async () => {
       const calm = new World(refused);
       const { result, points } = await calm.run();
       expect(result).toMatch(refused === 'nothing' ? 'send tickets ok' : `${refused} refused`);

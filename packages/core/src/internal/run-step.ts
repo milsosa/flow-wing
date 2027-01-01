@@ -8,7 +8,7 @@ import { callWrapped, isWrapped } from './wrap-step.ts';
 import { stepDefaults, mergeOptions } from './options.ts';
 import { canRunInside, runInsidePlugins, plugins } from './plugins.ts';
 import { runTries } from './run-tries.ts';
-import { runWithJournal, journalPlace, nextPlace } from './journal.ts';
+import { hasJournal, journalPlace, nextPlace, runWithJournal } from './journal.ts';
 import type { JournalPlace } from './journal.ts';
 import { withTimeLimit } from './timers.ts';
 import { undoOnFailure } from './undo.ts';
@@ -94,7 +94,7 @@ const callFunction = <In, Out, Context>(
 ): Promise<Awaited<Out>> =>
   undoOnFailure(scope, async (innerScope): Promise<Awaited<Out>> => {
     const { signal, [workReporter]: reportWork } = scope;
-    signal.throwIfAborted();
+    if (!isGroup(step) || !hasJournal(scope)) signal.throwIfAborted();
     // Async, so that it never throws, and a query builder that is only like a promise becomes a real one.
     const running = (async () => stepFunctionOf(step)(input, innerScope))();
     reportWork?.(running, scope);
