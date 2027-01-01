@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import { flow } from 'flow-wing';
 import { describe, it, vi } from 'vitest';
-import { OrderWorkflow } from '../../docs/samples/saving/cloudflare.ts';
-import { runOnDbos } from '../../docs/samples/saving/dbos.ts';
-import { runEncrypted } from '../../docs/samples/saving/encrypt.ts';
-import { waitForDays } from '../../docs/samples/saving/wait-for-days.ts';
+import { OrderWorkflow } from '../samples/saving/cloudflare.ts';
+import { runOnDbos } from '../samples/saving/dbos.ts';
+import { runEncrypted } from '../samples/saving/encrypt.ts';
+import { waitForDays } from '../samples/saving/wait-for-days.ts';
 import { spy } from './helpers.ts';
 
-// Cloudflare's own module only exists there. What the adapter does with it is tested in test/cloudflare.test.ts
+// Cloudflare's own module only exists there. What the adapter does with it is tested in packages/core/test/cloudflare.test.ts
 vi.mock('cloudflare:workflows', () => ({ NonRetryableError: class extends Error {} }));
 
 /** Stands for a platform that saves steps, and keeps their names. */

@@ -159,7 +159,7 @@ const offers = await holdTrip('Lisbon', { signal }); // aborted when the custome
 `hold`, `release` and the others are plain functions that call a service. This is what the flow does when the hotel is full,
 with each line of code above the calls it makes:
 
-![The flight and the hotel are searched at once. Then both are held, the hotel turns out to be full, and the flight is released](docs/hold-trip.svg)
+![The flight and the hotel are searched at once. Then both are held, the hotel turns out to be full, and the flight is released](docs/pictures/hold-trip.svg)
 
 Run it with a real web server: [examples/hold-trip.ts](examples/hold-trip.ts).
 
@@ -224,7 +224,7 @@ It needs Node 22.12 or later, and works in the browser too. To run a `.ts` file 
 - [Steps](docs/steps.md), [failures](docs/failures.md), [watching a run](docs/watching.md),
   [plugins](docs/extending.md) and [carrying on after a crash](docs/saving.md)
 - [Examples](examples/README.md), from a signup to a message handler that is tested against crashes and repeated messages
-- [Coming from version 1](MIGRATION.md)
+- [Coming from version 1](docs/migration.md)
 
 To work on flow-wing itself, [install pnpm](https://pnpm.io/installation) and run `pnpm install`. Then `pnpm test`,
 `pnpm typecheck` and `pnpm lint` check the source, `pnpm test:package` checks the built package, `pnpm bench` measures what a

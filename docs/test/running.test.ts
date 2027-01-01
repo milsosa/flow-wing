@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { createRunner, flow } from 'flow-wing';
 import { describe, it } from 'vitest';
-import { db, lines, start } from '../../docs/samples/running/runner.ts';
-import { stopWith } from '../../docs/samples/running/shutdown.ts';
-import { showProgress } from '../../docs/samples/running/watch.ts';
+import { db, lines, start } from '../samples/running/runner.ts';
+import { stopWith } from '../samples/running/shutdown.ts';
+import { showProgress } from '../samples/running/watch.ts';
 
 /** A flow with two steps, which waits between them until it is told to go on. */
 const waiting = () => {

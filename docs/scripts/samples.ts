@@ -2,12 +2,11 @@
 // Shown is what stands between `// #region` and `// #endregion`, or the whole file. The rest are its stand-ins.
 import { readFileSync } from 'node:fs';
 
-const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+const read = (path: string) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 
 export const guides = [
   'README.md',
-  'MIGRATION.md',
-  ...['steps', 'failures', 'watching', 'running', 'extending', 'saving'].map((name) => `docs/${name}.md`),
+  ...['steps', 'failures', 'watching', 'running', 'extending', 'saving', 'migration'].map((name) => `docs/${name}.md`),
 ];
 
 /** The part of a sample that readers see. */

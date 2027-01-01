@@ -1,5 +1,5 @@
 // A production-style order: every call can fail, hang, answer too late, or be cut off by a crash.
-// test/orders runs it through every one of those failures, alone and in pairs.
+// examples/test/orders runs it through every one of those failures, alone and in pairs.
 import { createFlow, withUndo } from 'flow-wing';
 import type { FlowError, FlowScope, Scope } from 'flow-wing';
 import { Refused } from './services.ts';

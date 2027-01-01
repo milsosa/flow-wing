@@ -56,7 +56,7 @@ After that the step fails, and its `signal` tells it to stop. An answer that com
 await run(callBank, payment, { timeout: 2000, retry: { attempts: 3 } }); // 3 tries, of 2 seconds each
 ```
 
-![One try takes too long, one fails, and the third works](retry.svg)
+![One try takes too long, one fails, and the third works](pictures/retry.svg)
 
 | Option        | It says                                                                                                    |
 | ------------- | ---------------------------------------------------------------------------------------------------------- |
@@ -191,7 +191,7 @@ const publishPhoto = flow('publishPhoto', async (photo: Photo, { run }) => {
 });
 ```
 
-![Saving the record fails, so the preview is deleted, and then the photo](undo.svg)
+![Saving the record fails, so the preview is deleted, and then the photo](pictures/undo.svg)
 
 If saving fails, or the run is cancelled, the flow deletes the preview, then the photo, and only then rejects.
 

@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { flow, type FlowError } from 'flow-wing';
 import { describe, it } from 'vitest';
-import { logInStep } from '../../docs/samples/watching/log-in-step.ts';
-import { logOne, logWith } from '../../docs/samples/watching/log-to.ts';
-import { trace } from '../../docs/samples/watching/open-telemetry.ts';
-import { ownHook } from '../../docs/samples/watching/own-hook.ts';
-import { reportTo } from '../../docs/samples/watching/report-failures.ts';
-import { someSteps } from '../../docs/samples/watching/some-steps.ts';
+import { logInStep } from '../samples/watching/log-in-step.ts';
+import { logOne, logWith } from '../samples/watching/log-to.ts';
+import { trace } from '../samples/watching/open-telemetry.ts';
+import { ownHook } from '../samples/watching/own-hook.ts';
+import { reportTo } from '../samples/watching/report-failures.ts';
+import { someSteps } from '../samples/watching/some-steps.ts';
 import { recorder, spy } from './helpers.ts';
 
 /** An order whose card is declined. */
@@ -62,7 +62,7 @@ describe.concurrent('docs/watching.md', () => {
     assert.equal(shown.lines.length, 2);
   });
 
-  // What it records is tested in test/otel.test.ts
+  // What it records is tested in packages/core/test/otel.test.ts
   it('OpenTelemetry', async () => {
     await assert.rejects(trace(placeOrder, 1), /declined/);
   });

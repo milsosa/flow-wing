@@ -83,7 +83,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # GitHub tests a merge commit, and its first parent is the code before the pull request, also in a stack.
       - run: git worktree add ../before HEAD^1
-      - run: pnpm --silent bench "$(ls -d ../before/packages/core ../before | head -1)" | tee benchmarks.txt
+      - run: pnpm --silent bench ../before/packages/core | tee benchmarks.txt
         shell: bash
       - if: always()
         run: |

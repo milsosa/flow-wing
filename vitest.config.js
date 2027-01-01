@@ -14,7 +14,7 @@ export default defineConfig({
     ],
   },
   test: {
-    include: ['{packages/*/test,test}/**/*.test.ts'],
+    include: ['{packages/*,docs,examples}/test/**/*.test.ts'],
     coverage: { provider: 'istanbul', include: ['packages/*/src/**/*.ts'], reporter: ['lcov', 'text-summary'] },
     reporters: ['default', ...(process.env.GITHUB_ACTIONS ? [['github-actions', { jobSummary: { title } }]] : [])],
   },
