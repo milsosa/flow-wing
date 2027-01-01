@@ -10,6 +10,8 @@ export const journalPlace = Symbol('journalPlace');
 export interface JournalPlace extends Pick<JournalStep, 'name' | 'position'> {
   /** Missing when nothing is saved. Its steps are counted anyway, for their idempotency keys. */
   readonly journal: Journal | undefined;
+  /** Whether it's part of a run with a journal, also in a flow that a step calls by hand, which isn't saved on its own. */
+  readonly isInSavedRun: boolean;
   readonly idempotencyKey: string;
   /** How often it called each step so far. */
   readonly callCounts: Map<string, number>;
@@ -19,12 +21,15 @@ export interface JournalPlace extends Pick<JournalStep, 'name' | 'position'> {
 
 type PlaceInRun = Pick<Scope, 'id' | 'path' | typeof journalPlace>;
 
+export const isInSavedRun = (scope: Pick<Scope, typeof journalPlace>) => scope[journalPlace]?.isInSavedRun ?? false;
+
 /** The place of a whole run, around its first flow. A flow that a step calls by hand counts as one more call of that step. */
 export const startJournal = (
   journal: Journal | undefined,
   { id, path, [journalPlace]: outer }: PlaceInRun,
 ): JournalPlace => ({
   journal,
+  isInSavedRun: journal !== undefined || isInSavedRun({ [journalPlace]: outer }),
   name: path.join(' > '),
   position: '',
   idempotencyKey: outer?.idempotencyKey ?? [id, ...path].join(' > '),
@@ -45,6 +50,7 @@ export function nextPlace(scope: PlaceInRun, label: string): JournalPlace {
   const ownName = count === 1 ? label : `${label} #${count}`;
   return {
     journal: outer.journal,
+    isInSavedRun: outer.isInSavedRun,
     name: inside(outer.name, ' > ', ownName),
     position: inside(outer.position, '.', `${outer.calls}`),
     idempotencyKey: `${outer.idempotencyKey} > ${ownName}`,
