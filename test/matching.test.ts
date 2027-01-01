@@ -37,7 +37,7 @@ const startPay = (payment: Payment, log: string[] = []) => pay(payment, { contex
 describe('ts-pattern with run()', () => {
   it('routes to steps and flows, sharing the context, and infers the union of outputs', async () => {
     expectTypeOf(pay).toEqualTypeOf<
-      Flow<Payment, 'in review' | 'refused' | number | { charged: number } | null, Context>
+      Flow<Payment, 'in review' | 'refused' | number | { charged: number } | null, Context, undefined>
     >();
     const log: string[] = [];
     expect(await startPay({ type: 'card', number: '1', amount: 5 }, log)).toEqual({ charged: 5 });

@@ -1,5 +1,5 @@
 import { describe, expect, expectTypeOf, it, vi } from 'vitest';
-import { flow, withUndo } from '../src/index.ts';
+import { createFlow, flow, withUndo } from '../src/index.ts';
 import type { Flow, FlowScope, Scope } from '../src/index.ts';
 import { boom, failure, sleep } from './helpers.ts';
 
@@ -12,18 +12,35 @@ describe('flow', () => {
       const doubled = await run(double, n);
       return { label: `${doubled}` };
     });
-    expectTypeOf(f).toEqualTypeOf<Flow<number, { label: string }>>();
+    expectTypeOf(f).toEqualTypeOf<Flow<number, { label: string }, unknown, undefined>>();
     expect(f.name).toBe('label');
     expect(await f(2)).toEqual({ label: '4' });
   });
 
   it('needs no input if its function takes none, and neither do its steps', async () => {
     const load = flow('load', async (_, { run }) => (await run(now)) + 1);
-    expectTypeOf(load).toEqualTypeOf<Flow<void, number>>();
+    expectTypeOf(load).toEqualTypeOf<Flow<void, number, unknown, undefined>>();
     const outer = flow('outer', (_, { run }) => run(load));
     expect([await load(), await load(undefined, { signal: AbortSignal.timeout(1000) }), await outer()]).toEqual([
       8, 8, 8,
     ]);
+  });
+
+  it('has the `meta` that it was given, with its own type, so that an adapter can ask for what it needs', async () => {
+    const meta = { description: 'Refunds an order', destructive: true, scopes: ['refunds'] };
+    const refund = flow('refund', (id: string) => id, { meta, timeout: 1000 });
+    expect(refund.meta).toBe(meta);
+    expect(await refund('a1')).toBe('a1');
+    expect(createFlow({ timeout: 1000 })('f', () => {}, { meta: 'x' }).meta).toBe('x');
+    expect(flow('f', () => {}).meta).toBeUndefined();
+
+    const describe = <In, Out>(f: Flow<In, Out, unknown, { description: string }>) => f.meta.description;
+    expect(describe(refund)).toBe('Refunds an order');
+    // @ts-expect-error this flow has no description
+    expect(() => describe(flow('f', () => {}))).toThrow(TypeError);
+    // @ts-expect-error every flow already has this option
+    createFlow({ plugins: { meta: {} } });
+    expectTypeOf(refund).toExtend<Flow<string, string>>();
   });
 
   it('can be a step of another flow, and is named in the path', async () => {

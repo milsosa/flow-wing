@@ -1,6 +1,6 @@
 /**
  * Settles like `output`, unless the run is cancelled first: JavaScript can't stop a running function. Then it rejects with
- * the reason, or with an error that says more, if `moreExact` finds one.
+ * the reason, or with an error that says more, if `findExactError` finds one.
  */
 export function untilAborted<Out>(
   output: Promise<Out>,

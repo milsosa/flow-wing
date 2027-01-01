@@ -1,0 +1,6 @@
+ok        sendInvoice > loadCustomer (2 ms)
+handled   sendInvoice > loadLogo (101 ms): took longer than 100 ms
+ok        sendInvoice > loadTaxRate (128 ms)
+To jane@example.com: Jane, invoice 42, tax 19%, without logo
+ok        sendInvoice > sendEmail (0 ms)
+ok        sendInvoice (130 ms)

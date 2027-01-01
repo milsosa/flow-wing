@@ -14,6 +14,8 @@ For something special around one step, you need neither. Put the step in a small
 
 A plugin adds an option that any step can use, such as a limit, a lock or a cache. The app names it in `createFlow`:
 
+<!-- docs/samples/extending/limit-and-cache.ts -->
+
 ```ts
 const flow = createFlow({
   retry: { attempts: 3 },
@@ -26,7 +28,7 @@ const customerServiceLimit = callsPerSecond(10);
 const invoice = flow('invoice', async (id: string, { run }) => {
   const order = await run(loadOrder, id);
   const customer = await run(loadCustomer, order, {
-    cache: ({ customerId }) => customerId, // the same customer is loaded only once
+    cache: ({ customerId }) => customerId, // a customer that was loaded before is not loaded again
     limit: customerServiceLimit, // waits for its turn
   });
   return run(sendInvoice, { order, customer });
@@ -48,6 +50,8 @@ without its plugin is a type error, and so is a value of another type.
 `each` doesn't take them. To give each item its own option, put the step in a small flow. Here a plugin named `lock` lets only one
 withdrawal at a time touch an account:
 
+<!-- docs/samples/extending/lock.ts -->
+
 ```ts
 const withdrawAll = flow('withdrawAll', (withdrawals: Withdrawal[], { run }) =>
   run(each(flow('withdrawOne', withdraw, { lock: ({ account }) => account })), withdrawals),
@@ -55,6 +59,8 @@ const withdrawAll = flow('withdrawAll', (withdrawals: Withdrawal[], { run }) =>
 ```
 
 A flow that declares a context names the plugins too, so that TypeScript knows their options:
+
+<!-- docs/samples/extending/with-context.ts -->
 
 ```ts
 const plugins = { limit: limits() };
@@ -71,6 +77,8 @@ flow-wing has no plugins of its own. Their API is **experimental** and can still
 ### Writing one
 
 A plugin is a plain object, so its package doesn't need flow-wing to run. These are the limit and the cache from above:
+
+<!-- docs/samples/extending/plugins.ts -->
 
 ```ts
 import type { Plugin } from 'flow-wing'; // only a type, nothing is loaded
@@ -144,7 +152,7 @@ step, and:
 
 It is always the same, from the outside in:
 
-1. [`saveWith`](saving.md): a saved output is used, and nothing below runs.
+1. The [`journal`](saving.md): what it recorded is used, and nothing below runs.
 2. `asResult` turns the failure into a value, and the undo runs, once everything below has given up.
 3. The `run` of plugins, and inside it the hooks.
 4. `retry`.
@@ -153,3 +161,30 @@ It is always the same, from the outside in:
 7. Your function.
 
 For another order, [put one flow inside another](failures.md#set-it-once).
+
+## Offering flows to others
+
+A flow can carry facts about itself as `meta`, for code that offers flows to others, such as an MCP server with its list of tools.
+flow-wing makes no use of it. The code that reads it decides what it has to hold, and a flow without that is a type error:
+
+<!-- docs/samples/extending/meta.ts -->
+
+```ts
+interface ToolMeta {
+  readonly description: string;
+  readonly destructive: boolean;
+}
+
+const describe = ({ meta }: { readonly meta: ToolMeta }) => ({
+  description: meta.description,
+  annotations: { destructiveHint: meta.destructive },
+});
+
+const refund = flow('refund', refundOrder, { meta: { description: 'Refunds an order', destructive: true } });
+
+server.registerTool(
+  refund.name,
+  { ...describe(refund), inputSchema: { orderId: z.string() } },
+  async (input, { signal }) => ({ content: [{ type: 'text', text: await refund(input, { signal }) }] }),
+);
+```

@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { createFlow, withUndo } from '../../src/index.ts';
 import type { FlowScope, Scope } from '../../src/index.ts';
-import { Journal, runAgain } from './run-again.ts';
+import { SavedRun, runAgain } from './run-again.ts';
 
 /** The services of a travel agency. Every call can be repeated. */
 type Agency = (what: string) => Promise<string>;
@@ -23,11 +23,11 @@ const bookTrip = flow('bookTrip', async (_, { run }: FlowScope<Agency>) => {
   return run(sendTickets);
 });
 
-/** What the outside world looks like. It outlives a crash, as the journal does. */
+/** What the outside world looks like. It outlives a crash, as the saved run does. */
 class World {
   readonly calls: string[] = [];
   readonly state = new Map<string, string>();
-  readonly journal = new Journal();
+  readonly savedRun = new SavedRun();
   readonly refused: string;
 
   constructor(refused: string) {
@@ -53,10 +53,10 @@ class World {
       await alive();
       return `${what} ok`;
     };
-    const { entries } = this.journal;
+    const { entries } = this.savedRun;
     const save = async (entry: string) => {
       await alive();
-      await this.journal.save(entry);
+      await this.savedRun.save(entry);
       await alive();
     };
     const ended = runAgain(bookTrip, undefined, { context }, { entries: [...entries], save }).catch(

@@ -2,7 +2,8 @@ import { ownSettingsOf, withScope } from '../internal/group.ts';
 import { wrapStep } from '../internal/wrap-step.ts';
 import { checkOptions, mergeOptions } from '../internal/options.ts';
 import { callStep } from '../internal/run-step.ts';
-import { nextSavePoint } from '../internal/saving.ts';
+import { outerFlowHasEnded } from '../internal/inner-steps.ts';
+import { nextPlace } from '../internal/journal.ts';
 import { makeWorkTracker, workReporter } from '../internal/track-work.ts';
 import { passUndosTo, rollBack, undoList } from '../internal/undo.ts';
 import type { StepOptions } from '../types/options.ts';
@@ -28,28 +29,23 @@ export function withUndo<In, Out, Context, UndoContext = Context>(
   checkOptions(options);
   return wrapStep<In, Out, Context & UndoContext>(step, async (input, scope, call): Promise<Awaited<Out>> => {
     const label = `undo ${call.label}`;
-    const savedAs = nextSavePoint(scope, label);
+    const place = nextPlace(scope, label);
     const { reportWork, waitUntilEnded } = makeWorkTracker(scope[workReporter]);
-    const makeUndo = (output?: Awaited<Out>) => async () => {
+    const undoStep = async (output?: Awaited<Out>) => {
       // A step that was cut short may still do its work, and then there is nothing to undo yet.
       await waitUntilEnded();
-      return callStep(
-        withScope(undo, (undoScope: Scope<UndoContext>) => ({ ...undoScope, output })),
-        input,
-        // Undoing has to work after the run was cancelled, so it gets a signal of its own.
-        { ...scope, signal: new AbortController().signal, [undoList]: undefined },
-        {
-          label,
-          savedAs,
-          kind: 'undo',
-          // It takes the same lock as its step, but has a timeout and tries of its own.
-          options: {
-            ...mergeOptions(ownSettingsOf(step).options, call.options),
-            timeout: options?.timeout,
-            retry: options?.retry,
-          },
-        },
-      );
+      const undoWithOutput = withScope(undo, (ownScope: Scope<UndoContext>) => ({ ...ownScope, output }));
+      // Undoing has to work after the run was cancelled, so it gets a signal of its own.
+      const undoScope = {
+        ...scope,
+        signal: new AbortController().signal,
+        [undoList]: undefined,
+        [outerFlowHasEnded]: undefined,
+      };
+      // It takes the same lock as its step, but has a timeout and tries of its own.
+      const stepOptions = mergeOptions(ownSettingsOf(step).options, call.options);
+      const undoOptions = { ...stepOptions, timeout: options?.timeout, retry: options?.retry };
+      return callStep(undoWithOutput, input, undoScope, { label, place, kind: 'undo', options: undoOptions });
     };
     let output: Awaited<Out>;
     try {
@@ -57,9 +53,9 @@ export function withUndo<In, Out, Context, UndoContext = Context>(
       output = await callStep(step, input, { ...scope, [undoList]: undefined, [workReporter]: reportWork }, call);
     } catch (cause) {
       // At once, and not when the flow fails, because the flow may carry on.
-      throw await rollBack([makeUndo()], cause, scope.path);
+      throw await rollBack([() => undoStep()], cause, scope.path);
     }
-    passUndosTo([makeUndo(output)], scope[undoList]);
+    passUndosTo([() => undoStep(output)], scope[undoList]);
     return output;
   });
 }

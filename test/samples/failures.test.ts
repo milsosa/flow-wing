@@ -1,0 +1,143 @@
+import assert from 'node:assert/strict';
+import { flow, FlowError, type Scope } from 'flow-wing';
+import { describe, it, vi } from 'vitest';
+import { inviteAll } from '../../docs/samples/failures/as-result.ts';
+import { cancelSignup } from '../../docs/samples/failures/cancel.ts';
+import { closeFile } from '../../docs/samples/failures/close-file.ts';
+import { calls, placeOrder } from '../../docs/samples/failures/defaults.ts';
+import { chargeCard as chargeWithKey } from '../../docs/samples/failures/idempotency-key.ts';
+import { limitAllTries } from '../../docs/samples/failures/limit-for-all-tries.ts';
+import { otherService } from '../../docs/samples/failures/other-service.ts';
+import { passSignal } from '../../docs/samples/failures/pass-signal.ts';
+import { limitTime } from '../../docs/samples/failures/time-limit.ts';
+import { tryAgain } from '../../docs/samples/failures/try-again.ts';
+import { undoUploads } from '../../docs/samples/failures/undo.ts';
+import { callsSoFar, waitAsTold } from '../../docs/samples/failures/when-server-says.ts';
+import { CardDeclined, whichErrors } from '../../docs/samples/failures/which-errors.ts';
+import { inFlow, near, never, spy, timed } from './helpers.ts';
+
+const broken = () => {
+  throw new Error('no connection');
+};
+
+describe.concurrent('docs/failures.md', { timeout: 20_000 }, () => {
+  it('another service', async () => {
+    assert.equal(await otherService(broken, () => 2)('EUR'), 2);
+  });
+
+  it('a failure as a value', async () => {
+    const sendInvite = (guest: string) => (guest === 'luis' ? broken() : guest);
+    const { results, invited } = await inFlow((run) => inviteAll(run, ['ana', 'luis', 'eva'], sendInvite));
+    assert.deepEqual(invited, [
+      { ok: true, value: 'ana' },
+      { ok: true, value: 'eva' },
+    ]);
+    assert.ok(results[1]?.ok === false && results[1].error instanceof FlowError);
+  });
+
+  it('a time limit', async () => {
+    const { ms } = await timed(() => inFlow((run) => limitTime(run, never, 1)));
+    near(ms, 2000);
+  });
+
+  it('three tries of two seconds each', async () => {
+    const callBank = spy(never);
+    const { ms } = await timed(() => inFlow((run) => tryAgain(run, callBank, 1)));
+    assert.equal(callBank.calls.length, 3);
+    assert.ok(ms >= 6280 && ms < 6900, `${ms} ms`); // the waits are 100 to 200 and 200 to 400
+  });
+
+  it('a declined card is not tried again, something else is', async () => {
+    for (const [error, tries] of [
+      [new CardDeclined(), 1],
+      [new Error('no connection'), 3],
+    ] as const) {
+      const callBank = spy(() => Promise.reject(error));
+      await assert.rejects(inFlow((run) => whichErrors(run, callBank, 1)));
+      assert.equal(callBank.calls.length, tries);
+    }
+  });
+
+  it('waits as long as the server says', async () => {
+    const { ms, error } = await timed(() => inFlow((run) => waitAsTold(run, '1')));
+    assert.equal(error, undefined);
+    near(ms, 1000);
+    assert.equal(callsSoFar(), 2);
+    await assert.rejects(inFlow((run) => waitAsTold(run, 'unknown')));
+    assert.equal(callsSoFar(), 3);
+  });
+
+  it('defaults', async () => {
+    const { ms, error } = await timed(() => placeOrder({ id: 1 }));
+    assert.deepEqual(calls, { chargeCard: 3, shipParcel: 1 });
+    assert.ok(ms > 1280 && ms < 1900, `${ms} ms`);
+    assert.equal((error as FlowError).message, 'placeOrder > shipParcel: took longer than 1000 ms');
+  });
+
+  it('an idempotency key, which stays the same when a charge is tried again', async () => {
+    const keys: (string | null)[] = [];
+    const bank = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_, request) => {
+      keys.push(new Headers(request?.headers).get('Idempotency-Key'));
+      if (keys.length === 1) throw new Error('no connection');
+      return new Response();
+    });
+    const charge = flow('charge', async (order: { id: string }, { run }) => {
+      await run(chargeWithKey, order, { retry: { attempts: 2, delay: 0 } });
+      await run(chargeWithKey, order);
+    });
+    await charge({ id: 'o1' }, { id: 'o1' });
+    bank.mockRestore();
+    assert.deepEqual(keys, ['o1 > charge > chargeCard', 'o1 > charge > chargeCard', 'o1 > charge > chargeCard #2']);
+  });
+
+  it('a limit for all tries together', async () => {
+    const chargeCard = spy(never);
+    const { ms, error } = await timed(() => inFlow((run) => limitAllTries(run, chargeCard, { id: 1 })));
+    near(ms, 5000);
+    assert.match((error as FlowError).message, /longer than 5000 ms/);
+    assert.ok(chargeCard.calls.length > 1);
+  });
+
+  it('cancelling', async () => {
+    const signup = flow('signup', (email: string, { run }) => run(never, email));
+    const { ms, error } = await timed(() => cancelSignup(signup, 'jane@example.com'));
+    near(ms, 5000);
+    assert.deepEqual((error as FlowError).path, ['signup', 'never']);
+  });
+
+  it('passes the signal on', async () => {
+    const fetch = spy<[url: string, options: { signal: AbortSignal }], Promise<Response>>(
+      async () => new Response('jane'),
+    );
+    const loadUser = passSignal(fetch);
+    let given: AbortSignal | undefined;
+    const load = (id: string, scope: Scope) => loadUser(id, { ...scope, signal: (given = scope.signal) });
+    assert.equal(await inFlow((run) => run(load, '1')), 'jane');
+    assert.ok(given);
+    assert.equal(fetch.calls[0]?.[1].signal, given);
+  });
+
+  it('undoing, the last one first', async () => {
+    const did: string[] = [];
+    const does = (name: string) => () => void did.push(name);
+    const publishPhoto = undoUploads({
+      uploadPhoto: does('upload photo'),
+      deletePhoto: does('delete photo'),
+      uploadPreview: does('upload preview'),
+      deletePreview: does('delete preview'),
+      saveRecord: broken,
+    });
+    await assert.rejects(publishPhoto({ name: 'beach' }));
+    assert.deepEqual(did, ['upload photo', 'upload preview', 'delete preview', 'delete photo']);
+  });
+
+  it.each([() => 3, broken])('a file is closed in any case', async (readRows) => {
+    const close = spy(async () => {});
+    const importRows = () => {
+      assert.equal(close.calls.length, 0);
+      return readRows();
+    };
+    await timed(() => closeFile({ openFile: () => ({ [Symbol.asyncDispose]: close }), importRows })('rows.csv'));
+    assert.equal(close.calls.length, 1);
+  });
+});

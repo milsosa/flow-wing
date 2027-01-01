@@ -3,10 +3,12 @@
 How to see what a flow does: in your console, in your logs, or in traces and metrics.
 
 `logTo(console)` logs a line for every step when it ends. Any logger with `info` and `error` works, such as pino. Set it once for
-all flows that you make with `createFlow`, or for one run:
+all runs of your app, or for one run:
+
+<!-- docs/samples/watching/log-to.ts -->
 
 ```ts
-const flow = createFlow({ hooks: logTo(console) }); // every flow made with it
+const runner = createRunner({ hooks: logTo(console) }); // every run
 
 await placeOrder(order, { hooks: logTo(console) }); // this run
 ```
@@ -22,6 +24,8 @@ failed    placeOrder (107 ms)
 
 `logTo` is a small [hook](../src/log-to.ts). You can write your own, which is told when a step starts and ends. Nested steps,
 undos and the flow itself are included:
+
+<!-- docs/samples/watching/own-hook.ts -->
 
 ```ts
 const log: Hooks = {
@@ -41,14 +45,19 @@ await placeOrder(order, { hooks: log });
   it somewhere else, catch it in the hook.
 - `runInside(step, call)` is for tools that keep track of what is running, such as tracing with `AsyncLocalStorage`. Most hooks
   don't need it.
-- A step that needed three tries is reported once. To log each failed try, do it in `shouldRetry`.
-- The hooks of `createFlow` and those of the run are both told. A flow inside another one tells its own hooks only about its own
-  steps, and hooks that both flows share are told once.
+- `onRetry(step, { error, failures, delay })` is called when a try failed and the step will be tried again. `onStart` and `onEnd` are
+  called once, however many tries a step needs.
+- `onReplay(step, result)` is called instead of `onStart` and `onEnd` when a step doesn't run, because its [journal](saving.md) gave
+  back how it ended before a crash.
+- Hooks can also [join a run](running.md#joining-a-run) that has started.
+- The hooks of the [runner](running.md) and those of the run are both told.
 
 ### Reporting failures
 
 `onFail` is called for the step that failed, for each flow around it, and for an undo that failed. It isn't called for a try that is
 repeated, a cancelled step, or a failure that `asResult` turned into a value. This reports each failed run once:
+
+<!-- docs/samples/watching/report-failures.ts -->
 
 ```ts
 const sentry: Hooks = {
@@ -58,6 +67,8 @@ const sentry: Hooks = {
 ```
 
 ### Different hooks for different steps
+
+<!-- docs/samples/watching/some-steps.ts -->
 
 ```ts
 const hooks: Hooks[] = [
@@ -72,6 +83,8 @@ const hooks: Hooks[] = [
 Use a hook for what is the same for every step: that it ran, how long it took, whether it failed. Log inside a step what only
 that step knows, with a logger from `context`:
 
+<!-- docs/samples/watching/log-in-step.ts -->
+
 ```ts
 const chargeCard = async (order: Order, { context }: Scope<Services>) => {
   const answer = await context.bank.charge(order);
@@ -85,6 +98,8 @@ await placeOrder(order, { context, hooks: [logTo(console), openTelemetry()] }); 
 
 If your app already uses [OpenTelemetry](https://opentelemetry.io/docs/languages/js/getting-started/nodejs/), pass the
 hooks from `flow-wing/otel`. They need `@opentelemetry/api`, which such an app has:
+
+<!-- docs/samples/watching/open-telemetry.ts -->
 
 ```ts
 import { openTelemetry } from 'flow-wing/otel';

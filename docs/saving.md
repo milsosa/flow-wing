@@ -4,7 +4,9 @@ A flow lives in memory, so it is gone when its process dies. That is fine for wo
 that must finish, or that waits for days, run the flow on a platform that saves the output of each step. After a crash, the platform
 starts the run again, and the steps that were done give back their saved output.
 
-The flow stays the same. The run says with `saveWith` how its steps are saved:
+The flow stays the same. The run, or the [runner](running.md) of your app, gets a `journal`, which remembers what each step did:
+
+<!-- docs/samples/saving/cloudflare.ts -->
 
 ```ts
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from 'cloudflare:workers';
@@ -14,34 +16,75 @@ import { cloudflare } from 'flow-wing/cloudflare';
 export class OrderWorkflow extends WorkflowEntrypoint<Env, Order> {
   async run({ payload }: WorkflowEvent<Order>, step: WorkflowStep) {
     const context = { db: this.env.DB }; // whatever your steps need
-    return placeOrder(payload, { context, saveWith: cloudflare(step) });
+    return placeOrder(payload, { context, journal: cloudflare(step) });
   }
 }
 ```
 
-`cloudflare` also turns off the retries of the platform, because flow-wing already tries again.
+For any other platform, a journal is an object with one method. It does the work and saves what that returns, or returns what it
+saved for this step before:
 
-For any other platform, `saveWith` is one function. It gets a name and the work, and returns the output:
+<!-- docs/samples/saving/dbos.ts -->
 
 ```ts
 // DBOS, which saves to your Postgres database
-await placeOrder(order, { context, saveWith: (name, work) => DBOS.runStep(work, { name }) });
+const journal: Journal = { record: ({ name }, work) => DBOS.runStep(work, { name }) };
+await placeOrder(order, { context, journal });
 ```
+
+`work` returns normally when a step failed too, with the failure as plain data. So a step that failed stays failed after a crash,
+and the platform doesn't try it again on top of your own `retry`.
+
+DBOS only carries on a run whose steps end in the same order as before. So on DBOS, call steps one after another, and use `each` with
+`concurrency: 1`.
+
+Besides its `name`, a step has a `kind`, which is `step` or `undo`, and a `position`, such as `1.2`. In a journal of your own, save
+the name under the position. If you find another name there later, the code has changed since the run started, and you can stop it.
 
 ## What is saved
 
 - **Every function that you call with `run`**, with all its tries, and every undo. A flow itself is not saved, only the steps in it.
   So work that should survive a crash goes into a step.
 - **Under a name of its own**, also in a loop: `pay > charge`, then `pay > charge #2`.
+- **As no longer needed**, when the flow around it ended first. So the slower step in a `Promise.race` can't win after a crash.
 - **As plain data.** An output has to be the same when it comes back, so a `Date` or a class usually doesn't work. An error keeps its
-  message, but not its class, so check what is wrong inside the step.
+  name and message, but not its class, so check for `error.cause.name`, or inside the step.
 
-A saved step doesn't run again, so its plugins and hooks aren't called either.
+A saved step doesn't run again, so its plugins aren't called either, and hooks are only told with `onReplay`. Its undo is known again, because the flow itself runs
+again. So if a later step fails after a crash, the steps from before the crash are undone too.
+
+## Encrypting what is saved
+
+Outputs can hold private data, and errors too. `withCodec` turns everything into something else before the platform saves it, and
+back when a run carries on:
+
+<!-- docs/samples/saving/encrypt.ts -->
+
+```ts
+const encryption: Codec = {
+  async encode(value) {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const text = new TextEncoder().encode(JSON.stringify(value));
+    const secret = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, text);
+    return Buffer.concat([iv, new Uint8Array(secret)]).toString('base64');
+  },
+  async decode(payload) {
+    const bytes = Buffer.from(String(payload), 'base64');
+    const text = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes.subarray(0, 12) }, key, bytes.subarray(12));
+    return JSON.parse(new TextDecoder().decode(text));
+  },
+};
+
+await placeOrder(order, { context, journal: withCodec(cloudflare(step), encryption) });
+```
+
+Names of steps stay readable, so keep private data out of them. The input of the run goes to the platform without flow-wing, so
+encrypt that before you start the run.
 
 ## What your steps need
 
-- **Safe to repeat.** If the process dies after the work and before its output is saved, the step runs again. So send an id with a
-  charge, and the bank does it only once. Every platform has this limit.
+- **Safe to repeat.** If the process dies after the work and before its output is saved, the step runs again. So send the
+  [`idempotencyKey`](failures.md#trying-again) of the step with a charge, and the bank does it only once. Every platform has this limit.
 - **The same order after a restart.** The flow itself runs again from its start, and only the steps are skipped. So it has to call
   its steps in the same order. Put anything that changes between two runs into a step, such as the current time or a random number.
 - **A flow of their own**, if some steps depend on each other and run at once with others. Otherwise the order can change with how
@@ -52,6 +95,8 @@ A saved step doesn't run again, so its plugins and hooks aren't called either.
 
 Let the platform wait, because it can stop the process meanwhile. Put its function into the context, and the flow stays the same on
 each platform:
+
+<!-- docs/samples/saving/wait-for-days.ts -->
 
 ```ts
 const DAY = 24 * 60 * 60 * 1000;

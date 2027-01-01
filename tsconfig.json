@@ -10,7 +10,12 @@
     "erasableSyntaxOnly": true,
     "allowImportingTsExtensions": true,
     "skipLibCheck": true,
-    "noEmit": true
+    "noEmit": true,
+    "paths": {
+      "flow-wing": ["./src/index.ts"],
+      "flow-wing/*": ["./src/*.ts"],
+      "cloudflare:workers": ["./docs/samples/saving/cloudflare-workers.ts"]
+    }
   },
-  "include": ["src", "test", "examples", "benchmarks", "scripts"]
+  "include": ["docs/samples", "src", "test", "examples", "benchmarks", "scripts"]
 }
