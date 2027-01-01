@@ -58,7 +58,11 @@ export function runInsidePlugins<Out, Context>(
     if (optionValue === undefined || !plugin[call.method] || (call.info.kind === 'undo' && plugin.skipUndo)) {
       return runInner;
     }
-    return (outerScope) => runInsidePlugin(plugin, optionValue, call, outerScope, runInner);
+    return (outerScope) =>
+      // A cancelled run must not take a lock, or a turn.
+      outerScope.signal.aborted
+        ? runInner(outerScope)
+        : runInsidePlugin(plugin, optionValue, call, outerScope, runInner);
   };
   const run = scope[plugins]?.reduceRight(addPlugin, execute) ?? execute;
   return run(scope);
@@ -74,7 +78,6 @@ const runInsidePlugin = <Out, Context>(
 ): Promise<Out> =>
   undoOnFailure(outerScope, (scope) =>
     withInnerSteps(scope, async (startStep) => {
-      scope.signal.throwIfAborted(); // or a cancelled run would still take a lock, or a turn
       const { reportWork, trackExecution, waitUntilEnded } = makeWorkTracker(scope[workReporter]);
       const startExecution = (stop: AbortSignal | undefined) =>
         startStep((inner) => {

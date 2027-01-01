@@ -21,7 +21,12 @@ export interface JournalPlace extends Pick<JournalStep, 'name' | 'position'> {
 
 type PlaceInRun = Pick<Scope, 'id' | 'path' | typeof journalPlace>;
 
-export const isInSavedRun = (scope: Pick<Scope, typeof journalPlace>) => scope[journalPlace]?.isInSavedRun ?? false;
+export type JournaledScope = Pick<Scope, typeof journalPlace>;
+
+/** Whether its steps are saved. Then a cancelled flow still gets back the steps that are, and only new work is refused. */
+export const hasJournal = (scope: JournaledScope) => scope[journalPlace]?.journal !== undefined;
+
+export const isInSavedRun = (scope: JournaledScope) => scope[journalPlace]?.isInSavedRun ?? false;
 
 /** The place of a whole run, around its first flow. A flow that a step calls by hand counts as one more call of that step. */
 export const startJournal = (
@@ -66,11 +71,16 @@ type StepRecord = { readonly ok: true; readonly output: unknown } | FailureRecor
 interface FailureRecord {
   readonly ok: false;
   readonly error: { readonly name: string; readonly message: string };
+  /** It was cancelled before it could start. */
+  readonly neverStarted?: true;
   /** It was cancelled because the flow around it ended first, such as the slower one in a race. */
   readonly unneeded?: true;
   /** It was cancelled by this one of its `cancellers`. The first one is the run. */
   readonly cancelledBy?: number | undefined;
 }
+
+/** A step could not start any more, because it was cancelled already. So there is nothing to undo. */
+export class NeverStarted extends FlowError {}
 
 /** A step did its work, but the flow around it ended while that was being saved. So it fails like any step that is cut short. */
 export class EndedTooLate extends FlowError {
@@ -100,7 +110,10 @@ export async function runWithJournal<Out>(
   let recorded: Promise<StepRecord> | undefined;
   // Once in this process, also when a platform could not save it and tries again.
   const workToRecord = () =>
-    (recorded ??= work().then(
+    (recorded ??= (async () => {
+      if (scope.signal.aborted) throw new NeverStarted(path, scope.signal.reason);
+      return work();
+    })().then(
       (output) => ({ ok: true, output }),
       (error: unknown) => {
         originalError = error;
@@ -119,7 +132,8 @@ export async function runWithJournal<Out>(
     return trustOutputType(record.output);
   }
   if (originalError) throw originalError;
-  const error = toFlowError(restoreError(record.error), path);
+  const cause = restoreError(record.error);
+  const error = record.neverStarted ? new NeverStarted(path, cause) : toFlowError(cause, path);
   await cancelAgain(record, scope, error.cause);
   onReplay({ ok: false, error });
   throw error;
@@ -130,7 +144,8 @@ function throwIfEndedTooLate(output: unknown, { path, signal, [outerFlowHasEnded
 }
 
 function recordFailure(error: unknown, scope: JournalScope): FailureRecord {
-  const failure = { ok: false, error: describeError(error, scope.path) } as const;
+  const neverStarted = error instanceof NeverStarted && { neverStarted: true as const };
+  const failure = { ok: false, error: describeError(error, scope.path), ...neverStarted } as const;
   if (!scope.signal.aborted) return failure;
   if (scope[outerFlowHasEnded]?.()) return { ...failure, unneeded: true };
   // The outermost one, because it also cancels the ones inside it.

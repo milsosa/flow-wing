@@ -207,6 +207,28 @@ describe('journal', () => {
         }),
       ));
 
+    it('and the error says which step was cut short, also when the flow went on after it', async () => {
+      const f = flow('f', async (_, { run }) => {
+        await run(hangs).catch(() => {});
+        await run(next, undefined);
+      });
+      const { path } = await failure(f(undefined, { journal: forgetful, signal: AbortSignal.timeout(5) }));
+      expect(path).toEqual(['f', 'hangs']);
+    });
+
+    it('and a flow in it that caught that does not count as done', async () => {
+      const ends: [string, boolean][] = [];
+      const hooks: Hooks = { onEnd: ({ name }, { ok }) => ends.push([name, ok]) };
+      const inner = flow('inner', (_, { run }) => run(hangs).catch(() => 'never mind'));
+      const f = flow('f', (_, { run }) => run(inner));
+      await failure(f(undefined, { journal: forgetful, hooks, signal: AbortSignal.timeout(5) }));
+      expect(ends).toEqual([
+        ['hangs', false],
+        ['inner', false],
+        ['f', false],
+      ]);
+    });
+
     it('when a flow inside it was running', () => {
       const inner = flow('inner', async (_, { run }) => {
         await run(asResult(hangs));
@@ -331,6 +353,224 @@ describe('journal', () => {
       expect(await f(undefined, { journal })).toBe('done');
       expect(slowOnce).toHaveBeenCalledTimes(2);
     });
+  });
+
+  describe('a run that died before its undos were done undoes the rest when it starts again', () => {
+    const fast = () => sleep(1).then(() => 'fast');
+    const slow = () => sleep(40);
+    const fails = () => sleep(40).then(boom);
+    /** Each of its steps is saved long before the flow beside it ends. */
+    const makeCheckout = () => {
+      const undone: number[] = [];
+      const book = withUndo(charge, (n) => void undone.push(n));
+      const checkout = flow('checkout', async (_, { run }) => {
+        await run(fast);
+        await run(book, 1);
+        await Promise.resolve();
+        await run(flow('extras', (_, { run }) => run(each(book, { concurrency: 1 }), [2, 3])));
+        await run(book, 4);
+        await run(slow);
+        await run(slow);
+      });
+      return { checkout, undone };
+    };
+    /** Runs it, forgets that anything was undone, and runs it again with a journal that takes a while. */
+    const dieAndStartAgain = async (start: Flow<void, unknown>, undone: number[], signal?: AbortSignal) => {
+      const { journal, records } = memoryJournal();
+      const how = (run: Promise<unknown>) => run.catch((error: FlowError) => error.message);
+      const first = await how(start(undefined, { journal, ...(signal && { signal }) }));
+      expect(undone.splice(0)).toEqual([4, 3, 2, 1]);
+      for (const name of records.keys()) if (name.includes('undo')) records.delete(name);
+      const slowJournal: Journal = { record: (step, work) => sleep(1).then(() => journal.record(step, work)) };
+      expect(await how(start(undefined, { journal: slowJournal }))).toBe(first);
+      expect(undone).toEqual([4, 3, 2, 1]);
+    };
+
+    it('when another flow failed', () => {
+      const { checkout, undone } = makeCheckout();
+      return dieAndStartAgain(
+        flow('f', (_, { run }) => Promise.all([run(fails), run(checkout)])),
+        undone,
+      );
+    });
+
+    it('when another step won the race', () => {
+      const { checkout, undone } = makeCheckout();
+      return dieAndStartAgain(
+        flow('f', (_, { run }) => Promise.race([run(named('wins', () => sleep(40).then(() => 'won'))), run(checkout)])),
+        undone,
+      );
+    });
+
+    it.each([
+      ['answers at once', 0],
+      ['takes a moment', 1],
+    ])('when its code was just between two steps, with a journal that %s', async (_, ms) => {
+      const { journal, records } = memoryJournal();
+      const again: Journal = { record: (step, work) => sleep(ms).then(() => journal.record(step, work)) };
+      const undo = vi.fn<(n: number) => void>();
+      const f = flow('f', (_, { run }) => {
+        const other = async () => {
+          await run(fast);
+          for (let i = 0; i < 20; i++) await Promise.resolve();
+          for (const n of [1, 2, 3]) await run(withUndo(charge, undo), n);
+          await run(slow);
+        };
+        return Promise.all([run(named('fails', () => sleep(20).then(boom))), other()]);
+      });
+      await failure(f(undefined, { journal }));
+      for (const name of records.keys()) if (name.includes('undo')) records.delete(name);
+      await failure(f(undefined, { journal: ms ? again : journal }));
+      expect(undo.mock.calls.map(([n]) => n)).toEqual([3, 2, 1, 3, 2, 1]);
+    });
+
+    it('when the run was cancelled', () => {
+      const { checkout, undone } = makeCheckout();
+      return dieAndStartAgain(
+        flow('f', (_, { run }) => Promise.all([run(() => new Promise(() => {})), run(checkout)])),
+        undone,
+        AbortSignal.timeout(40),
+      );
+    });
+
+    it('when a plugin goes around the flow, which takes no lock for that', async () => {
+      const { checkout, undone } = makeCheckout();
+      const locks = vi.fn();
+      const lock: Plugin<boolean> = {
+        run(_, step) {
+          locks();
+          return step.execute();
+        },
+      };
+      const app = createFlow({ plugins: { lock } });
+      const late = app('late', async (_, { run }) => {
+        await run(fast);
+        await run(checkout, undefined, { lock: true });
+      });
+      await dieAndStartAgain(
+        app('f', (_, { run }) => Promise.all([run(fails), run(late)])),
+        undone,
+      );
+      expect(locks).toHaveBeenCalledOnce();
+    });
+  });
+
+  describe('after a cancel', () => {
+    /** Starts one more flow and one more step, whatever happened before. */
+    const goesOn = (wait: () => Promise<unknown>, next: () => unknown) =>
+      flow('f', async (_, { run }) => {
+        await run(charge, 1);
+        await wait();
+        const inner = flow('inner', (_, { run }) => run(named('first', next)));
+        await run(inner).catch(() => {});
+        await run(named('second', next));
+      });
+
+    it('starts no new work, and saves that it was cancelled', async () => {
+      const { journal, names } = memoryJournal();
+      const next = vi.fn();
+      const started: string[] = [];
+      const hooks: Hooks = { onStart: ({ name }) => started.push(name) };
+      const controller = new AbortController();
+      const f = goesOn(async () => controller.abort(new Error('closed the tab')), next);
+      const { message } = await failure(f(undefined, { journal, hooks, signal: controller.signal }));
+      expect(message).toContain('closed the tab');
+      expect(names()).toEqual(['f > charge', 'f > inner > first', 'f > second']);
+      expect(started).toEqual(['f', 'charge', 'inner']);
+      // So it's still cancelled when it starts again.
+      const again = goesOn(async () => {}, next);
+      expect((await failure(again(undefined, { journal }))).message).toContain('closed the tab');
+      expect(next).not.toHaveBeenCalled();
+    });
+
+    it('does not undo a step that never started, also after a restart', async () => {
+      const { journal } = memoryJournal();
+      const undo = vi.fn();
+      const controller = new AbortController();
+      const f = flow('f', async (_, { run }) => {
+        await run(named('cancel', () => controller.abort())).catch(() => {});
+        await run(withUndo(charge, undo), 1);
+      });
+      await failure(f(undefined, { journal, signal: controller.signal }));
+      await failure(f(undefined, { journal }));
+      expect(undo).not.toHaveBeenCalled();
+    });
+
+    it('undoes what was done before a crash, also when the cancel came while the app was down', async () => {
+      const { journal, records } = memoryJournal();
+      const undone: number[] = [];
+      const book = withUndo(charge, (n) => void undone.push(n));
+      const inner = flow('inner', (_, { run }) => run(book, 2));
+      const f = flow('f', async (_, { run }) => {
+        await run(book, 1);
+        await run(inner);
+        await run(boom);
+      });
+      await failure(f(undefined, { journal }));
+      for (const name of records.keys()) if (/undo|boom/.test(name)) records.delete(name);
+      undone.length = 0;
+      await failure(f(undefined, { journal, signal: AbortSignal.abort(new Error('closed the tab')) }));
+      expect(undone).toEqual([2, 1]);
+    });
+
+    it('still fails a flow that took too long while its last step was being saved', async () => {
+      const slowToSave: Journal = { record: (_, work) => work().then((record) => sleep(20).then(() => record)) };
+      const inner = flow('inner', (_, { run }) => run(charge, 1));
+      const f = flow('f', (_, { run }) => run(inner, undefined, { timeout: 5 }));
+      expect((await failure(f(undefined, { journal: slowToSave }))).message).toBe('f > inner: took longer than 5 ms');
+    });
+
+    it('can still undo with a flow', async () => {
+      const refund = vi.fn();
+      const f = flow('f', async (_, { run }) => {
+        await run(
+          withUndo(
+            charge,
+            flow('undo', (n: number, { run }) => run(refund, n)),
+          ),
+          1,
+        );
+        await run(boom);
+      });
+      expect((await failure(f(undefined, { journal: memoryJournal().journal }))).undoErrors).toEqual([]);
+      expect(refund).toHaveBeenCalledOnce();
+    });
+
+    it('saves nothing once the run has ended', async () => {
+      const { journal, names } = memoryJournal();
+      const next = vi.fn();
+      const f = goesOn(() => sleep(20), next);
+      await failure(f(undefined, { journal, signal: AbortSignal.timeout(5) }));
+      await sleep(30);
+      expect(names()).toEqual(['f > charge']);
+      expect(next).not.toHaveBeenCalled();
+    });
+
+    it('gets back a saved step, also when it was between two steps, and undoes it', async () => {
+      const { journal } = memoryJournal();
+      const undo = vi.fn();
+      const controller = new AbortController();
+      let cancel = () => {};
+      const f = flow('f', async (_, { run }) => {
+        await run(charge, 1);
+        cancel();
+        await Promise.resolve();
+        await run(withUndo(charge, undo), 2);
+      });
+      await f(undefined, { journal });
+      cancel = () => controller.abort();
+      await failure(f(undefined, { journal, signal: controller.signal }));
+      expect(undo).toHaveBeenCalledOnce();
+    });
+  });
+
+  it('ends a flow at once when none of its steps is left, or the order in a race would change', async () => {
+    const inner = flow('inner', (_, { run }) => run(charge, 1));
+    const f = flow('f', (_, { run }) => {
+      const later = sleep(0);
+      return Promise.race([run(inner), later]);
+    });
+    expect(await f(undefined, { journal: memoryJournal().journal })).toBe('paid 1');
   });
 
   it('takes the record of another process that was first, also when that one failed', async () => {

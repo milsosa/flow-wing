@@ -44,8 +44,6 @@ const leftOver = (calls: readonly string[], refuses?: string) =>
 
 /** The same on every platform. */
 const usual = {
-  // flow-wing doesn't start a run that is cancelled already, so it doesn't learn what it has to undo
-  'with the signal, while the app is down': 'never undoes reserve, charge',
   'not reached': 'carries on',
 };
 
