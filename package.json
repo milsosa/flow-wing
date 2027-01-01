@@ -35,6 +35,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "pictures": "vitest run test/pictures.test.ts --update",
+    "samples": "vitest run test/samples/guides.test.ts --update",
     "test:package": "scripts/check-package.sh",
     "test:mutations": "stryker run",
     "bench": "node benchmarks/run.ts",

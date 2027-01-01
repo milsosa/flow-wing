@@ -6,6 +6,8 @@ starts the run again, and the steps that were done give back their saved output.
 
 The flow stays the same. The run, or the [runner](running.md) of your app, gets a `journal`, which remembers what each step did:
 
+<!-- docs/samples/saving/cloudflare.ts -->
+
 ```ts
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from 'cloudflare:workers';
 import { cloudflare } from 'flow-wing/cloudflare';
@@ -21,6 +23,8 @@ export class OrderWorkflow extends WorkflowEntrypoint<Env, Order> {
 
 For any other platform, a journal is an object with one method. It does the work and saves what that returns, or returns what it
 saved for this step before:
+
+<!-- docs/samples/saving/dbos.ts -->
 
 ```ts
 // DBOS, which saves to your Postgres database
@@ -89,6 +93,8 @@ encrypt that before you start the run.
 
 Let the platform wait, because it can stop the process meanwhile. Put its function into the context, and the flow stays the same on
 each platform:
+
+<!-- docs/samples/saving/wait-for-days.ts -->
 
 ```ts
 const DAY = 24 * 60 * 60 * 1000;

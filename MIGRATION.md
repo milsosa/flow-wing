@@ -26,6 +26,8 @@ const { results } = await summary.run({ db, id: 7 });
 
 Now:
 
+<!-- docs/samples/migration/now.ts -->
+
 ```ts
 import { flow, type FlowScope, type Scope } from 'flow-wing';
 
