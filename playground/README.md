@@ -52,5 +52,4 @@ Cloudflare and AWS have not been tried with a real account.
 - **Changed code:** Cloudflare and Inngest find a step by its name only. If you rename a done step while a run is open, it runs again.
   DBOS, Restate and AWS notice it. A journal of your own that compares the names at each position misses some changes, because an
   undo takes a position too. So let open runs end before you change their flow.
-- **A cancel that comes while the app is down** undoes nothing: the run stops before it knows again what it has done.
-- **The platform's own cancel** undoes nothing either, except on Restate. So cancel with the signal.
+- **The platform's own cancel** undoes nothing, except on Restate. So cancel with the signal.
