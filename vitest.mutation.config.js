@@ -8,7 +8,8 @@ export default defineConfig({
     exclude: [
       'node_modules',
       'test/orders',
-      'test/{pictures.test.ts,samples.test.js}',
+      'test/pictures.test.ts',
+      'test/samples',
       'test/saving/{crashes,races}.test.ts',
     ],
     reporters: ['default'],
