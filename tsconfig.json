@@ -12,10 +12,18 @@
     "skipLibCheck": true,
     "noEmit": true,
     "paths": {
-      "flow-wing": ["./src/index.ts"],
-      "flow-wing/*": ["./src/*.ts"],
+      "flow-wing": ["./packages/core/src/index.ts"],
+      "flow-wing/*": ["./packages/core/src/*.ts"],
       "cloudflare:workers": ["./docs/samples/saving/cloudflare-workers.ts"]
     }
   },
-  "include": ["docs/samples", "src", "test", "examples", "benchmarks", "scripts"]
+  "include": [
+    "packages/*/src",
+    "packages/*/test",
+    "packages/*/benchmarks",
+    "docs/samples",
+    "test",
+    "examples",
+    "scripts"
+  ]
 }

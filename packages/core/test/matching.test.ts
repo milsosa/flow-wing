@@ -73,7 +73,7 @@ describe('ts-pattern with run()', () => {
     expect(await safePay({ type: 'card', number: 'bad', amount: 1 }, { context })).toBe('try another card');
   });
 
-  // Checked by `npm run typecheck`, not at run time: each `@ts-expect-error` fails the
+  // Checked by `pnpm typecheck`, not at run time: each `@ts-expect-error` fails the
   // typecheck if the line below it compiles. The flows are built but never run.
   it('checks branches at compile time', () => {
     flow('f', (payment: Payment, { run }: FlowScope<Context>) =>

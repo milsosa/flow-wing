@@ -1,9 +1,10 @@
 # Examples
 
-They run offline, with no build step, on Node 22.18 or later:
+They run offline, on Node 22.18 or later. [Install pnpm](https://pnpm.io/installation) first. `pnpm install` also builds the
+library that they use:
 
 ```bash
-npm install
+pnpm install
 node examples/signup.ts
 node examples/checkout.ts
 node examples/hold-trip.ts

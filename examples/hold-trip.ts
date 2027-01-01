@@ -7,8 +7,8 @@ import { once } from 'node:events';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { asResult, each, flow, withUndo } from '../src/index.ts';
-import type { Scope } from '../src/index.ts';
+import { asResult, each, flow, withUndo } from 'flow-wing';
+import type { Scope } from 'flow-wing';
 
 interface Offer {
   from: string;

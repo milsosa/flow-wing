@@ -13,7 +13,7 @@ it(
 );
 
 it('survives up to five random failures, with duplicates and very late answers', { timeout: 120_000 }, async () => {
-  // A fixed seed gives the same scenarios on every run. Try others with SEED=2 npm test.
+  // A fixed seed gives the same scenarios on every run. Try others with SEED=2 pnpm test.
   let seed = Number(process.env['SEED'] ?? 1);
   const random = (below: number) => {
     seed = (seed * 48271) % 2147483647;

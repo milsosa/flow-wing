@@ -102,7 +102,7 @@ describe('flow', () => {
     expect(seen).toEqual(['outer > inner', 'outer > inner > now']);
   });
 
-  // Checked by `npm run typecheck`, not at run time: each `@ts-expect-error` fails the
+  // Checked by `pnpm typecheck`, not at run time: each `@ts-expect-error` fails the
   // typecheck if the line below it compiles. `check` is never called, only compiled.
   it('checks types of inputs and context', () => {
     const load = (id: string, { context }: Scope<{ db: Map<string, number> }>) => context.db.get(id);

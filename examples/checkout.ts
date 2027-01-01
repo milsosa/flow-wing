@@ -1,7 +1,7 @@
 // Runs offline: node examples/checkout.ts
 // One checkout that combines most of flow-wing. The README has a diagram of it.
 import { isMatching, match, P } from 'ts-pattern';
-import { asResult, each, flow } from '../src/index.ts';
+import { asResult, each, flow } from 'flow-wing';
 
 type Payment =
   | { type: 'card'; number: string }

@@ -1,0 +1,63 @@
+{
+  "name": "flow-wing",
+  "version": "2.0.0",
+  "description": "Composable async flows for TypeScript. Retry, time out, cancel and trace any step. No dependencies.",
+  "keywords": [
+    "async",
+    "compose",
+    "concurrency",
+    "context",
+    "flow",
+    "parallel",
+    "resilience",
+    "retry",
+    "timeout",
+    "typescript"
+  ],
+  "homepage": "https://github.com/milsosa/flow-wing#readme",
+  "bugs": {
+    "url": "https://github.com/milsosa/flow-wing/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/milsosa/flow-wing.git"
+  },
+  "license": "MIT",
+  "author": "Milton Sosa <sosamilton19@gmail.com>",
+  "type": "module",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "test:package": "scripts/check-package.sh",
+    "prepack": "cp ../../README.md ../../LICENSE .",
+    "prepublishOnly": "cd ../.. && pnpm typecheck && pnpm test && pnpm test:package"
+  },
+  "peerDependencies": {
+    "@opentelemetry/api": "^1.9.0"
+  },
+  "peerDependenciesMeta": {
+    "@opentelemetry/api": {
+      "optional": true
+    }
+  },
+  "engines": {
+    "node": ">=22.12"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./otel": {
+      "types": "./dist/otel.d.ts",
+      "default": "./dist/otel.js"
+    },
+    "./cloudflare": {
+      "types": "./dist/cloudflare.d.ts",
+      "default": "./dist/cloudflare.js"
+    }
+  },
+  "sideEffects": false
+}

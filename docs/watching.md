@@ -22,7 +22,7 @@ failed    placeOrder (107 ms)
 
 ## Hooks
 
-`logTo` is a small [hook](../src/log-to.ts). You can write your own, which is told when a step starts and ends. Nested steps,
+`logTo` is a small [hook](../packages/core/src/log-to.ts). You can write your own, which is told when a step starts and ends. Nested steps,
 undos and the flow itself are included:
 
 <!-- docs/samples/watching/own-hook.ts -->

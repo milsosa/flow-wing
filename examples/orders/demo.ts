@@ -1,5 +1,5 @@
 // Run it: node examples/orders/demo.ts
-import type { Hooks } from '../../src/index.ts';
+import type { Hooks } from 'flow-wing';
 import { onOrderPlaced } from './order.ts';
 import { InMemory, Refused } from './services.ts';
 

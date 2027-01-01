@@ -17,24 +17,28 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
+      # Takes the version of pnpm from package.json
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
           node-version: '22'
           registry-url: 'https://registry.npmjs.org'
 
+      # Builds the package too
       - name: Install dependencies
-        run: npm install
-
-      - name: Build
-        run: npm run build
+        run: pnpm install --frozen-lockfile
 
       - name: Bump version and publish
+        working-directory: packages/core
         run: |
           git config --global user.name "github-actions"
           git config --global user.email "github-actions@github.com"
-          npm version ${{ github.event.inputs.version-type }} -m "chore(release): %s"
-          npm publish
+          pnpm version "$VERSION_TYPE" --message "chore(release): %s"
+          pnpm publish
           git push --follow-tags
         env:
+          VERSION_TYPE: ${{ github.event.inputs.version-type }}
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

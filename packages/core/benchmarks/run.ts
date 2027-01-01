@@ -1,6 +1,6 @@
-// Measures how much time flow-wing adds to a step: npm run bench
+// Measures how much time flow-wing adds to a step: pnpm bench
 // With the folder of another version, it compares the two, and fails if a case became much slower:
-// npm run bench -- ../flow-wing-before
+// pnpm bench ../flow-wing-before
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { Bench } from 'tinybench';

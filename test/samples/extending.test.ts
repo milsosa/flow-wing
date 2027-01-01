@@ -5,7 +5,7 @@ import { limitAndCache } from '../../docs/samples/extending/limit-and-cache.ts';
 import { lockAccounts } from '../../docs/samples/extending/lock.ts';
 import { offerRefund } from '../../docs/samples/extending/meta.ts';
 import { importCustomer } from '../../docs/samples/extending/with-context.ts';
-import { locks } from '../standalone-plugins.ts';
+import { locks } from '../../packages/core/test/standalone-plugins.ts';
 import { spy } from './helpers.ts';
 
 describe.concurrent('docs/extending.md', () => {
