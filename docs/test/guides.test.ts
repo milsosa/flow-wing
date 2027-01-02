@@ -11,7 +11,9 @@ it('keeps every TypeScript sample in a file, and shows each of them', () => {
   const text = guides.map((guide) => readFileSync(guide, 'utf8')).join('\n');
   const named = [...text.matchAll(/<!-- (docs\/samples\/\S+) -->\n\n```/g)].map(([, path]) => path);
   expect(text.match(/^```ts$/gm)).toHaveLength(named.filter((path) => path?.endsWith('.ts')).length);
-  // This file only stands for a module that Cloudflare has
-  const files = globSync('docs/samples/*/*.*').filter((path) => !path.endsWith('cloudflare-workers.ts'));
+  // These stand for a module that Cloudflare has, and for the code of a shop
+  const files = globSync('docs/samples/*/*.*').filter(
+    (path) => !/(cloudflare-workers|from-plain-code\/services).ts$/.test(path),
+  );
   expect(named.sort()).toEqual(files.sort());
 });

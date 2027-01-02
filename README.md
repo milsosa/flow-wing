@@ -61,7 +61,8 @@ It fits code that you already have:
 
 - **Your code stays as it is.** Steps are the functions you already have, so they work and can be tested without flow-wing, and errors are thrown and caught as usual.
 - **Protection is set once.** A step that differs says so where it is called.
-- **You can start with one flow.** There are no dependencies to add, and the rest of the application doesn't change.
+- **You can start with one flow.** There are no dependencies to add, and the rest of the application doesn't change:
+  see [From plain code to a flow](docs/from-plain-code.md).
 - **The same flow runs in more than one place:** in plain Node.js, in a test, or on a platform that saves its steps.
 
 Something else is a better fit when:

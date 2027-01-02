@@ -6,7 +6,9 @@ const read = (path: string) => readFileSync(new URL(`../../${path}`, import.meta
 
 export const guides = [
   'README.md',
-  ...['steps', 'failures', 'hooks', 'running', 'extending', 'saving', 'migration'].map((name) => `docs/${name}.md`),
+  ...['from-plain-code', 'steps', 'failures', 'hooks', 'running', 'extending', 'saving', 'migration'].map(
+    (name) => `docs/${name}.md`,
+  ),
 ];
 
 /** The part of a sample that readers see. */
