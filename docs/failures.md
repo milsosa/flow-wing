@@ -207,7 +207,8 @@ What to know when you write an undo:
   gave up on it. To change that, set a `timeout` for the step, or [once](#set-it-once) for all of them.
 - **After that it runs anyway**, and the step may still finish later. If a step can take longer, give it a longer `timeout`, or let
   the service refuse work that was already undone.
-- It gets the step's input, and a scope with the step's `output`, which is `undefined` if the step failed.
+- It gets the step's input, and a scope with the step's `output`, which is `undefined` if the step failed, and the
+  `stepIdempotencyKey`, which is [always there](#telling-a-service-what-to-undo).
 - Its options are the third argument of `withUndo`. An undo often deserves more tries than its step. Without options it gets the
   defaults, but not the `timeout` and `retry` of its step.
 - The flow waits for it, even when it's cancelled. Give it a `timeout`, or one that never answers holds the flow forever.
@@ -220,6 +221,32 @@ What is undone when:
 - If a flow inside fails and you catch that, what had finished in it is undone before you carry on. The same goes for a failure that
   `asResult` turned into a value.
 - No new try starts after an undo has failed, because it could do the same work twice.
+
+### Telling a service what to undo
+
+A charge that timed out may still have arrived, but it returned no id to refund. So an undo also gets the
+[idempotency key](#trying-again) that its step sent, as `stepIdempotencyKey`. It names that one call, and not another charge for
+the same order:
+
+<!-- docs/samples/failures/undo-by-key.ts -->
+
+```ts
+const refundCard = (order: Order, { signal, idempotencyKey, stepIdempotencyKey }: UndoScope) =>
+  fetch('https://payments.example/refunds', {
+    method: 'POST',
+    headers: { 'Idempotency-Key': idempotencyKey },
+    body: JSON.stringify({ orderId: order.id, chargeKey: stepIdempotencyKey }),
+    signal,
+  });
+
+const charge = withUndo(chargeCard, refundCard);
+```
+
+There are two keys because a refund is a request of its own: `idempotencyKey` makes sure that it happens only once, and
+`stepIdempotencyKey` says which charge it is for. The service has to be able to find the charge by its key.
+
+Runs that you start with the same `id` have the same keys, so they count as one run that starts again. If one of them fails, it
+undoes what an earlier one did. Give separate requests separate ids.
 
 ### Cleaning up in any case
 

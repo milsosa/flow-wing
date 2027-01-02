@@ -23,11 +23,20 @@ export interface Run<Context, Given extends Plugins = NoPlugins> {
   <In, Out>(step: Step<In, Out, Context>, input: In, options?: OptionsWith<Given, In>): Promise<Awaited<Out>>;
 }
 
-/** Undoes a step. It gets the step's input, and its output as `scope.output`, which is undefined if the step failed. */
-export type Undo<In, Out, Context = unknown> = (
-  input: In,
-  scope: Scope<Context> & { readonly output: Out | undefined },
-) => unknown;
+/** Undoes a step. It gets the step's input, and what it needs to know about that call of the step in its scope. */
+export type Undo<In, Out, Context = unknown> = (input: In, scope: UndoScope<Out, Context>) => unknown;
+
+/** What an undo receives next to the input of its step. */
+export interface UndoScope<Out = unknown, Context = unknown> extends Scope<Context> {
+  /** What the step returned. Undefined if it failed or was cut short. */
+  readonly output: Out | undefined;
+  /**
+   * The `idempotencyKey` that the step got, also if it failed. It tells a service which call to undo. The undo's own
+   * `idempotencyKey` is another one, because a refund is not the same request as its charge.
+   * @example body: JSON.stringify({ chargeKey: stepIdempotencyKey })
+   */
+  readonly stepIdempotencyKey: string;
+}
 
 /** What every step receives next to its input. */
 export interface Scope<Context = unknown> extends Marks {
