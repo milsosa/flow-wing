@@ -8,6 +8,7 @@ export function journalIn(db: DatabaseSync, runId: string): Journal {
   let changed: Error | undefined;
 
   return {
+    id: runId,
     async record({ name, position }, work) {
       // From here on nothing runs, not even an undo: this code doesn't know what the run has done
       if (changed) throw changed;

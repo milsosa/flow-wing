@@ -22,21 +22,24 @@ import { cloudflare } from '@flow-wing/cloudflare';
 
 // Cloudflare Workflows
 export class OrderWorkflow extends WorkflowEntrypoint<Env, Order> {
-  async run({ payload }: WorkflowEvent<Order>, step: WorkflowStep) {
+  async run(event: WorkflowEvent<Order>, step: WorkflowStep) {
     const context = { db: this.env.DB }; // whatever your steps need
-    return placeOrder(payload, { context, journal: cloudflare(step) });
+    return placeOrder(event.payload, { context, journal: cloudflare(event, step) });
   }
 }
 ```
 
-For any other platform, a journal is an object with one method. It does the work and saves what that returns, or returns what it
-saved for this step before:
+For any other platform, a journal is an object with the `id` of the run and one method. `id` is the id that the platform gives
+the run, which has to stay the same after a crash so that [idempotency keys](failures.md#trying-again) stay the same too.
+`record` does the work and saves what that returns, or returns what it saved for this step before:
 
 <!-- docs/samples/saving/dbos.ts -->
 
 ```ts
-// DBOS, which saves to your Postgres database
-const journal: Journal = { record: ({ name }, work) => DBOS.runStep(work, { name }) };
+// DBOS, which saves to your Postgres database. Inside your workflow:
+const id = DBOS.workflowID;
+if (!id) throw new Error('expected a DBOS workflow');
+const journal: Journal = { id, record: ({ name }, work) => DBOS.runStep(work, { name }) };
 await placeOrder(order, { context, journal });
 ```
 
@@ -103,7 +106,7 @@ const encryption: Codec = {
   },
 };
 
-await placeOrder(order, { context, journal: withCodec(cloudflare(step), encryption) });
+await placeOrder(order, { context, journal: withCodec(cloudflare(event, step), encryption) });
 ```
 
 Names of steps stay readable, so keep private data out of them. The input of the run goes to the platform without flow-wing, so

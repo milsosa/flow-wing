@@ -30,6 +30,7 @@ export async function runAgain<In, Out, Context>(
   const byName = new Map(earlier.map((saved) => [saved.name, saved]));
 
   const journal: Journal = {
+    id: options.id ?? 'run',
     async record({ name }, work) {
       turns.start();
       const saved = byName.get(name);

@@ -136,6 +136,14 @@ describe('flow', () => {
       flow('f', (_, { run }) => run(list));
       // This one must compile: a flow may have more context than its steps need.
       flow('f', (id: string, { run }: FlowScope<{ db: typeof db; more: string }>) => run(typed, id));
+      // @ts-expect-error a journal needs the id of its run
+      void typed('a', { context: { db }, journal: { record: (_, work) => work() } });
+      // This one must compile: a journal with an id needs no `id` option.
+      void typed('a', { context: { db }, journal: { id: 'run-1', record: (_, work) => work() } });
+      const plain = flow('plain', () => 1);
+      // @ts-expect-error a journal needs the id of its run
+      void plain(undefined, { journal: { record: (_, work) => work() } });
+      void plain(undefined, { journal: { id: 'run-1', record: (_, work) => work() } });
     };
     expect(check).toBeTypeOf('function');
   });

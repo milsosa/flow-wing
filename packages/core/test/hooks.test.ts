@@ -139,6 +139,7 @@ describe('hooks', () => {
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
     const records = new Map<string, unknown>();
     const journal: Journal = {
+      id: '1',
       async record({ name }, work) {
         if (!records.has(name)) records.set(name, await work());
         return records.get(name);

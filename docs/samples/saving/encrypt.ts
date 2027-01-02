@@ -5,7 +5,8 @@ export const runEncrypted = async <Context>(
   placeOrder: Flow<number, void, Context>,
   order: number,
   context: Context,
-  step: Parameters<typeof cloudflare>[0],
+  event: Parameters<typeof cloudflare>[0],
+  step: Parameters<typeof cloudflare>[1],
   key: Parameters<typeof crypto.subtle.encrypt>[1],
 ) => {
   // #region
@@ -23,6 +24,6 @@ export const runEncrypted = async <Context>(
     },
   };
 
-  await placeOrder(order, { context, journal: withCodec(cloudflare(step), encryption) });
+  await placeOrder(order, { context, journal: withCodec(cloudflare(event, step), encryption) });
   // #endregion
 };

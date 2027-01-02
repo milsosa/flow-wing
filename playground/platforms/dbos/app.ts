@@ -4,8 +4,12 @@ import { runFlow, type AppSettings, type Start } from '../../shared/run-flow.ts'
 import { serveApp } from '../../shared/serve-app.ts';
 
 const settings = process.env as unknown as AppSettings;
-const journal: Journal = { record: ({ name }, work) => DBOS.runStep(work, { name }) };
-const order = DBOS.registerWorkflow((run: Start) => runFlow(run, settings, journal), { name: 'order' });
+const journal = (): Journal => {
+  const id = DBOS.workflowID;
+  if (!id) throw new Error('expected a DBOS workflow');
+  return { id, record: ({ name }, work) => DBOS.runStep(work, { name }) };
+};
+const order = DBOS.registerWorkflow((run: Start) => runFlow(run, settings, journal()), { name: 'order' });
 
 DBOS.setConfig({
   name: 'playground',

@@ -8,10 +8,11 @@ export interface Codec {
 
 /**
  * Puts a codec between a run and its journal, so that the platform only sees what `encode` returns: outputs and errors alike. The
- * names of the steps stay readable.
- * @example await placeOrder(order, { context, journal: withCodec(cloudflare(step), encryption) })
+ * names of the steps stay readable, and the new journal keeps the `id` of the one inside.
+ * @example await placeOrder(order, { context, journal: withCodec(cloudflare(event, step), encryption) })
  */
 export const withCodec = (journal: Journal, codec: Codec): Journal => ({
+  id: journal.id,
   async record(step, work) {
     const payload = await journal.record(step, async () => codec.encode(await work()));
     return codec.decode(trustPayload(payload));
