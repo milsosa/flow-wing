@@ -4,6 +4,7 @@ import type { StepOptions } from '../types/options.ts';
 import type { Scope, Step } from '../types/step.ts';
 import { stepFunctionOf, isGroup, ownSettingsOf } from './group.ts';
 import { runWithHooks, tellReplay } from './hooks.ts';
+import { assertNotTooDeep } from './depth.ts';
 import { callWrapped, isWrapped } from './wrap-step.ts';
 import { journalPlace, longestWait, mark, markOf, plugins, stepDefaults } from './marks.ts';
 import { mergeOptions } from './options.ts';
@@ -39,6 +40,7 @@ export async function callStep<In, Out, Context>(
   const { label, kind = 'step', handled = false, place = nextPlace(parent, label) } = call;
   const path = [...parent.path, label];
   const settings = ownSettingsOf(step);
+  if (isGroup(step) && kind === 'step') assertNotTooDeep(path);
   if (settings.plugins && !canRunInside(settings.plugins, markOf(parent, plugins))) {
     throw toFlowError(new TypeError('this flow was made with other plugins than the flow around it'), path);
   }

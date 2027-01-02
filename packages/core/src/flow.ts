@@ -8,6 +8,7 @@ import { sortPlugins } from './internal/plugins.ts';
 import type { PluginList } from './internal/plugins.ts';
 import { callStep } from './internal/run-step.ts';
 import { runIdOf, startJournal, stepNameIn } from './internal/journal.ts';
+import { spareTheStack } from './internal/depth.ts';
 import type { Flow, MakeFlow, MetaOption, RunOptions } from './types/flow.ts';
 import type { FlowDefaults, StepOptions } from './types/options.ts';
 import type { NoPlugins, Plugins } from './types/plugin.ts';
@@ -18,6 +19,8 @@ import type { FlowScope, Run, Scope, Step } from './types/step.ts';
  * input. Everything else in it is ordinary code, and a flow can be a step of another flow.
  *
  * Options such as `timeout` count for the flow as a whole, wherever it is called.
+ *
+ * A flow can call itself with `run`, such as for each folder in a folder. It fails when more than 1000 steps are inside each other.
  *
  * Only what is called with `run` shows in errors and hooks, is cancelled, and is undone. So put the work into steps.
  * @example
@@ -83,7 +86,9 @@ function makeFlow<In, Out, Context, Given extends Plugins, Meta>(
   };
   const runAsStep = (input: In, outerScope: Scope<Context>) => {
     const scope = setup ? mark(outerScope, { [stepDefaults]: setup }) : outerScope;
-    return withInnerSteps(scope, async (startStep) => fn(input, { ...scope, run: makeRun(startStep) }));
+    return withInnerSteps(scope, (startStep) =>
+      spareTheStack(async () => fn(input, { ...scope, run: makeRun(startStep) })),
+    );
   };
   const group = makeGroup(name, startRun, runAsStep, { options, plugins: setup?.plugins });
   // Left out only when its type is `undefined`: `Meta` is inferred from it.

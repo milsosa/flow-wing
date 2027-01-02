@@ -18,6 +18,25 @@ export function onAbort(signal: AbortSignal, react: () => void): () => void {
   return () => signal.removeEventListener('abort', react);
 }
 
+const abortsToDo: (() => void)[] = [];
+let isAborting = false;
+
+/**
+ * Aborts a controller that others may depend on, which then abort theirs. They take turns, and don't abort inside each other, because
+ * that would fill the stack when many flows are inside each other. All of them are aborted when the first call returns.
+ */
+export function abortInTurn(controller: AbortController, reason: unknown): void {
+  abortsToDo.push(() => controller.abort(reason));
+  if (isAborting) return;
+  isAborting = true;
+  try {
+    for (const abort of abortsToDo) abort(); // also the ones that are added meanwhile
+  } finally {
+    abortsToDo.length = 0;
+    isAborting = false;
+  }
+}
+
 /** The same scope, but nothing that cancels the one around it reaches it. Undoing has to work after a cancel. */
 export const outOfReach = <Given extends CancelScope>(scope: Given): Given =>
   mark(scope, { signal: new AbortController().signal, [outerFlowHasEnded]: undefined, [cancellers]: undefined });

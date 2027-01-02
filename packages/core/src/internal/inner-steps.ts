@@ -1,7 +1,7 @@
 import { undoErrorsOf, errorToRejectWith, addUndoErrors } from '../errors.ts';
 import type { FlowError } from '../errors.ts';
 import type { Scope } from '../types/step.ts';
-import { isCancelledWithItsFlow, onAbort } from './cancel.ts';
+import { abortInTurn, isCancelledWithItsFlow, onAbort } from './cancel.ts';
 import { hasJournal } from './journal.ts';
 import { mark, markOf, outerFlowHasEnded } from './marks.ts';
 import { reportWork } from './track-work.ts';
@@ -103,7 +103,7 @@ class InnerSteps<Context> {
   /** Cancels the ones that are still running. No other can do its work any more. */
   private cancelAll(ending: Ending) {
     this.ended ??= ending;
-    for (const controller of this.controllers) controller.abort(ending.reason);
+    for (const controller of this.controllers) abortInTurn(controller, ending.reason);
   }
 
   /**

@@ -17,6 +17,28 @@ describe('flow', () => {
     expect(await f(2)).toEqual({ label: '4' });
   });
 
+  it('starts at once, unless ten others are starting around it, because that would fill the stack', async () => {
+    const started: number[] = [];
+    const visit: Flow<number, void> = flow('visit', async (level: number, { run }) => {
+      started.push(level);
+      if (level < 12) await run(visit, level + 1);
+    });
+    const firstTen = Array.from({ length: 10 }, (_, i) => i + 1);
+    const runs = [visit(1), visit(1)];
+    expect(started).toEqual([...firstTen, ...firstTen]);
+    await Promise.all(runs);
+    expect(started.slice(20).sort()).toEqual([11, 11, 12, 12]);
+  });
+
+  it('starts at once, however many others are running side by side, in a flow or not', async () => {
+    let started = 0;
+    const serve = flow('serve', (_, { run }) => run(() => (started++, sleep(1))));
+    const serveAll = flow('serveAll', (_, { run }) => Promise.all(Array.from({ length: 1000 }, () => run(serve))));
+    const requests = [serveAll(), ...Array.from({ length: 1000 }, () => serve())];
+    expect(started).toBe(2000);
+    await Promise.all(requests);
+  });
+
   it('needs no input if its function takes none, and neither do its steps', async () => {
     const load = flow('load', async (_, { run }) => (await run(now)) + 1);
     expectTypeOf(load).toEqualTypeOf<Flow<void, number, unknown, undefined>>();
