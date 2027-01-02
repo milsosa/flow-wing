@@ -1,17 +1,16 @@
 name: Publish to npm
 
+# Publishes the version that is on `main`. To change it, see "Releasing" in the README.
 on:
   workflow_dispatch:
-    inputs:
-      version-type:
-        description: 'The type of version bump (patch, minor, major)'
-        required: true
-        type: choice
-        # The first one is preselected. Version 3 has to be released as major.
-        options: [major, minor, patch]
+
+permissions:
+  contents: write # for the tag of the release
+  id-token: write # npm trusts this workflow instead of a token: https://docs.npmjs.com/trusted-publishers
 
 jobs:
   publish:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -25,23 +24,10 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: '22'
-          registry-url: 'https://registry.npmjs.org'
 
-      # Builds the package too
+      # Builds the packages too
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Bump version and publish
-        run: |
-          git config --global user.name "github-actions"
-          git config --global user.email "github-actions@github.com"
-          # All packages have the same version
-          pnpm --recursive version "$VERSION_TYPE" --no-git-tag-version
-          version=$(node -p "require('./packages/core/package.json').version")
-          git commit --all --message "chore(release): $version"
-          git tag --annotate "v$version" --message "v$version"
-          pnpm --recursive publish
-          git push --follow-tags
-        env:
-          VERSION_TYPE: ${{ github.event.inputs.version-type }}
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - name: Publish
+        run: scripts/release.sh

@@ -11,7 +11,7 @@ The flow stays the same. The run, or the [runner](running.md) of your app, gets 
 For Cloudflare Workflows, install `@flow-wing/cloudflare`:
 
 ```bash
-npm install @flow-wing/cloudflare
+npm install @flow-wing/cloudflare@beta
 ```
 
 <!-- docs/samples/saving/cloudflare.ts -->
