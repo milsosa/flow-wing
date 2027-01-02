@@ -4,11 +4,11 @@ export class CardDeclined extends Error {}
 
 export const whichErrors = async (
   run: FlowScope['run'],
-  callBank: Step<number, string | Promise<string>>,
+  callPaymentService: Step<number, string | Promise<string>>,
   payment: number,
 ) => {
   // #region
-  await run(callBank, payment, {
+  await run(callPaymentService, payment, {
     retry: { attempts: 3, shouldRetry: ({ cause }) => !(cause instanceof CardDeclined) }, // an error of your own
   });
   // #endregion

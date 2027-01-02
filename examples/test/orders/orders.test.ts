@@ -25,11 +25,11 @@ it('survives every pair of failures', { timeout: 120_000 }, async () => {
 
 it('ships when the app shuts down during the charge and the message is delivered again', async () => {
   const services = new InMemory();
-  const { charge } = services.bank;
+  const { charge } = services.payments;
   const reachedCharge = Promise.withResolvers<void>();
   const allowCharge = Promise.withResolvers<void>();
   let calls = 0;
-  services.bank.charge = async (orderId) => {
+  services.payments.charge = async (orderId) => {
     if (++calls === 1) {
       reachedCharge.resolve();
       await allowCharge.promise;

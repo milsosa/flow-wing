@@ -57,8 +57,8 @@ describe.concurrent('docs/watching.md', () => {
   it('logging inside a step, next to hooks', async () => {
     const info = spy<[data: object, text: string], void>(() => {});
     const shown = recorder();
-    await logInStep({ id: 1 }, { bank: { charge: async () => ({ code: 7 }) }, log: { info } }, shown);
-    assert.deepEqual(info.calls, [[{ orderId: 1, bankCode: 7 }, 'charged']]);
+    await logInStep({ id: 1 }, { payments: { charge: async () => ({ code: 7 }) }, log: { info } }, shown);
+    assert.deepEqual(info.calls, [[{ orderId: 1, paymentCode: 7 }, 'charged']]);
     assert.equal(shown.lines.length, 2);
   });
 

@@ -57,20 +57,23 @@ async function fiveItems() {
 async function tryAgain() {
   const film = new Film();
   const answers = [{ ms: 5000 }, { ms: 400, fails: 'busy' }, { ms: 500 }];
-  const callBank = (_: void, { signal }: Scope) => {
+  const callPaymentService = (_: void, { signal }: Scope) => {
     const { ms, ...answer } = answers.shift()!;
-    return film.act('call bank', ms, { ...answer, signal });
+    return film.act('call payments', ms, { ...answer, signal });
   };
   const pay = flow('pay', async (_: void, { run }) => {
-    await run(callBank, undefined, { timeout: 1000, retry: { attempts: 3, delay: 300, backoff: 'constant' } });
+    await run(callPaymentService, undefined, {
+      timeout: 1000,
+      retry: { attempts: 3, delay: 300, backoff: 'constant' },
+    });
     await run(() => film.act('receipt', 400));
   });
   await film.record(() => pay());
-  return draw('The bank times out, is busy, and then answers', {
-    title: 'The bank is asked again',
+  return draw('The payment service times out, is busy, and then answers', {
+    title: 'The payment service is asked again',
     flow: 'pay',
     film,
-    notes: { 'call bank': 'up to 3 tries, 1 s each' },
+    notes: { 'call payments': 'up to 3 tries, 1 s each' },
   });
 }
 
@@ -116,14 +119,14 @@ async function filmOrder(courierRefuses: boolean) {
       reserve: (id: string) => call('reserve stock', 250, () => services.stock.reserve(id)),
       release: (id: string) => call('reserve stock', 200, () => services.stock.release(id), true),
     },
-    bank: {
+    payments: {
       charge: async (id: string) => {
-        if (++charges > 1) return call('charge card', 350, () => services.bank.charge(id));
+        if (++charges > 1) return call('charge card', 350, () => services.payments.charge(id));
         // The first call never answers. The flow gives up on it after a second.
         await film.act('charge card', 1000, { fails: 'timed out' }).catch(() => {});
         return new Promise<never>(() => {});
       },
-      refund: (id: string) => call('charge card', 300, () => services.bank.refund(id), true),
+      refund: (id: string) => call('charge card', 300, () => services.payments.refund(id), true),
     },
     courier: {
       ship: async (id: string) => {
@@ -148,7 +151,7 @@ async function order() {
   return draw(
     'Two orders: one is shipped after a second try to charge the card, and one is undone because the courier refuses',
     {
-      title: 'The bank doesn’t answer at first, and the order is shipped',
+      title: 'The payment times out once, and the order is shipped',
       film: await filmOrder(false),
       ...sharedLabels,
     },
