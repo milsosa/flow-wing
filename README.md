@@ -4,8 +4,11 @@
 
 > Composable async flows for TypeScript. Retry, time out, cancel, undo and trace any step. No dependencies.
 
-Most of what an application does is a flow: load this, check that, save it, tell someone. With flow-wing you write it as if
-everything works, and say beside a step what it needs when something doesn't:
+Most of what an application does is a flow: load this, check that, save it, tell someone. What protects it from failures often comes
+late and in fragments, and makes the code convoluted. JavaScript's native features, such as `async`/`await` and `AbortSignal`, are the
+building blocks.
+
+flow-wing puts them together. You write a flow as if everything works, and say beside a step what it needs when something doesn't:
 
 <!-- docs/samples/readme/set-once.ts -->
 
@@ -47,6 +50,8 @@ from them, has to be a goal, not an afterthought. AI can write the code for that
 
 What stays with you are the decisions that only you can make: how long is too long, whether a step is safe to repeat, and how to
 undo it.
+
+The whole reasoning is in [Why flow-wing](docs/why.md).
 
 ## Where it fits
 
