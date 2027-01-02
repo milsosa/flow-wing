@@ -56,6 +56,7 @@ const guide = (group, path, name, source, text = guideOf(source)) => ({
 });
 
 export const guides = [
+  guide('Start here', 'why', 'Why flow-wing', 'docs/why.md'),
   guide('Start here', 'start', 'Get started', 'README.md', start()),
   guide('Start here', 'from-plain-code', 'From plain code to a flow', 'docs/from-plain-code.md'),
   guide('Start here', 'compare', 'Where it fits', 'README.md', partsOfReadme('Where it fits').replace(/^##/gm, '#')),
