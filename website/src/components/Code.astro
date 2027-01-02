@@ -1,0 +1,10 @@
+---
+// Code with its colors, which are made while the site is built
+import { paint } from '../code/paint.js';
+
+const { code, lang = 'ts' } = Astro.props;
+---
+
+<div class="code" data-full="the code">
+  <pre tabindex="0"><code set:html={paint(code.trim(), lang)} /></pre>
+</div>

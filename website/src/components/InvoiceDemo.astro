@@ -1,0 +1,16 @@
+---
+// The first example. src/browser/demos/invoice.js runs it on the page
+import { codeOfSteps, parts } from '../../demo-code/invoice/steps.json';
+import code from '../../demo-code/invoice/invoice.ts?raw';
+import Demo from './Demo.astro';
+---
+
+<Demo
+  name="invoice"
+  title="Send an invoice"
+  about="This code ran in your browser just now."
+  command="node invoice.ts"
+  files={[{ path: 'invoice.ts', code }]}
+  {parts}
+  {codeOfSteps}
+/>

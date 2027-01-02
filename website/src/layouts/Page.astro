@@ -1,0 +1,36 @@
+---
+import '@fontsource-variable/familjen-grotesk';
+import '@fontsource-variable/familjen-grotesk/wght-italic.css';
+import '@fontsource-variable/fira-code';
+import '../styles/site.css';
+import Footer from '../components/Footer.astro';
+import Navigation from '../components/Navigation.astro';
+import { SITE } from '../code/addresses.js';
+
+const { title, about, overField = false, section } = Astro.props;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>{title}</title>
+    <meta name="description" content={about} />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={about} />
+    <meta property="og:image" content={`${SITE}/social-preview.png`} />
+    <link rel="icon" href="favicon.svg" />
+  </head>
+  <body>
+    <Navigation overField={overField} section={section} />
+    <main id="main">
+      <slot />
+    </main>
+    <Footer />
+    <script>
+      import '../browser/full-screen.js';
+      import '../browser/goes-on.js';
+    </script>
+  </body>
+</html>

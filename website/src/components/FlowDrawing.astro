@@ -1,0 +1,244 @@
+---
+// Draws the path of HappyPath.astro with its steps. The layout says where the path runs, where the undo goes back, and at which
+// angles around each step its settings and bricks stand, so that they don't cover a line.
+// Each step is surrounded by what flow-wing does for it. What is built in sits on its ring, and three of them show what they do.
+// Hooks and plugins are bricks that dock onto the same ring: hooks at every step, a plugin where a step uses it.
+import Timeout from 'lucide-static/icons/clock.svg';
+import Retry from 'lucide-static/icons/repeat.svg';
+import Undo from 'lucide-static/icons/undo-2.svg';
+import Hook from 'lucide-static/icons/eye.svg'; // the same icons as on the cards in Extras.astro
+import Plugin from 'lucide-static/icons/plug.svg';
+
+const { name: layout, width, height, edge, lowerEdge, undoCurve, undoLabel, around } = Astro.props;
+// Where on the upper edge a step is: from 0, its start, to 1
+const pointAt = (t) =>
+  [0, 1].map((axis) =>
+    edge.reduce((sum, point, i) => sum + point[axis] * [1, 3, 3, 1][i] * t ** i * (1 - t) ** (3 - i), 0),
+  );
+const AROUND = 25; // how far its settings are from a step
+const DOCKED = 29; // and the bricks, a little further out
+const ICON = 15;
+const BRICK = 21;
+const size = { width: ICON, height: ICON }; // as attributes, because browsers don't take the size of an inner svg from CSS
+const turned = (degrees, far) => [Math.cos, Math.sin].map((of) => far * of((degrees * Math.PI) / 180));
+const steps = [
+  { name: 'Step 1', at: 0, settings: [Timeout, Retry, Undo], bricks: [Hook], anchor: 'start' },
+  { name: 'Step 2', at: 0.45, settings: [Timeout, Undo], bricks: [Hook, Plugin], anchor: 'end' },
+  { name: 'Step 3', at: 0.74, settings: [Timeout, Retry], bricks: [Hook], anchor: 'end' },
+  {
+    name: 'Step n',
+    at: 1,
+    settings: [Timeout, Retry],
+    bricks: [Hook, Plugin],
+    anchor: 'middle',
+    brickNames: ['hooks', 'plugins'],
+  },
+].map((step, index) => ({ ...step, ...around[index], point: pointAt(step.at) }));
+const [[firstX, firstY], [secondX, secondY], [thirdX, thirdY]] = steps.map(({ point }) => point);
+
+const path = (from, ...curves) => `M${from} C${curves.join(' ')}`;
+const happy = path(edge[0], ...edge.slice(1));
+const feather = `${happy} C${lowerEdge.join(' ')} ${edge[0]}Z`;
+const slow = path(
+  [secondX, secondY],
+  [secondX + 28, secondY + 4],
+  [secondX + 48, secondY + 16],
+  [secondX + 64, secondY + 36],
+);
+const again = path(
+  [thirdX, thirdY],
+  [thirdX + 62, thirdY + 2],
+  [thirdX + 66, thirdY + 56],
+  [thirdX + 36, thirdY + 50],
+  [thirdX + 10, thirdY + 44],
+  [thirdX + 2, thirdY + 22],
+  [thirdX + 3, thirdY + 7],
+);
+const undone = [firstX + 28, firstY + 15];
+const undo = path([thirdX - 4, thirdY + 8], ...undoCurve, undone);
+const tip = `M${undone} m7 -3.5 l-7 3.5 l5.5 5.5`; // drawn apart from its line, so that it can't show before the line arrives
+
+const ms = (time) => `--t:${time}ms`;
+---
+
+<svg
+  class={layout}
+  viewBox={`0 0 ${width} ${height}`}
+  role="img"
+  aria-label="A flow with the steps 1, 2, 3 and so on. Each step has a ring around it. On it are a timeout, and for some steps a retry or an undo. A timeout cuts off step 2 when it is too slow, a retry tries step 3 again, and an undo goes back to step 1. Hooks dock onto the ring of every step, and plugins onto some."
+>
+  <defs>
+    <mask id={`undo-in-${layout}`} maskUnits="userSpaceOnUse" x="0" y="0" width={width} height={height}>
+      <path class="draws" style={`${ms(3200)};--d:1200ms`} pathLength="1" d={undo} />
+    </mask>
+  </defs>
+  <path class="feather" d={feather} />
+  <g class="undone">
+    <g mask={`url(#undo-in-${layout})`}>
+      <path d={undo} />
+    </g>
+    <path class="comes" style={ms(4250)} d={tip} />
+    <g class="comes name" style={ms(3500)}>
+      <Undo x={undoLabel[0]} y={undoLabel[1] - 12} {...size} />
+      <text x={undoLabel[0] + 20} y={undoLabel[1]}>
+        undo
+      </text>
+    </g>
+  </g>
+  <g class="failed">
+    <path class="draws" style={`${ms(1700)};--d:500ms`} pathLength="1" d={slow} />
+    <path class="comes" style={ms(2150)} d={`M${secondX + 57} ${secondY + 41} l14 -10`} />
+    <g class="comes name" style={ms(1950)}>
+      <Timeout x={secondX + 8} y={secondY + 46} {...size} />
+      <text x={secondX + 27} y={secondY + 58}>
+        timeout
+      </text>
+    </g>
+  </g>
+  <g class="failed">
+    <path class="draws" style={`${ms(2450)};--d:600ms`} pathLength="1" d={again} />
+    <path class="comes" style={ms(2700)} d={`M${thirdX + 47} ${thirdY + 30} h12`} />
+    <g class="comes name" style={ms(2650)}>
+      <Retry x={thirdX + 68} y={thirdY + 27} {...size} />
+      <text x={thirdX + 88} y={thirdY + 39}>
+        retry
+      </text>
+    </g>
+  </g>
+  <path class="happy draws" style={`${ms(200)};--d:1300ms`} pathLength="1" d={happy} />
+  {steps.map(({ name, at, settings, settingsAt, point: [x, y], label: [right, down], anchor }) => (
+    <g class="comes" style={ms(150 + 1300 * at)}>
+      <circle class="ring" cx={x} cy={y} r={AROUND} />
+      <circle class="dot" cx={x} cy={y} r="6.5" />
+      {settings.map((Setting, index) => {
+        const [dx, dy] = turned(settingsAt[index], AROUND);
+        return (
+          <>
+            <circle class="seat" cx={x + dx} cy={y + dy} r="10.5" />
+            <Setting x={x + dx - ICON / 2} y={y + dy - ICON / 2} {...size} />
+          </>
+        );
+      })}
+      <text class="step" x={x + right} y={y + down} text-anchor={anchor}>
+        {name}
+      </text>
+    </g>
+  ))}
+  {steps.flatMap(({ bricks, bricksAt, brickNames, at, point: [x, y] }) =>
+    bricks.map((Brick, index) => {
+      const [dx, dy] = turned(bricksAt[index], DOCKED);
+      const [fromX, fromY] = turned(bricksAt[index], 22);
+      return (
+        <g transform={`translate(${x + dx} ${y + dy})`}>
+          <g class="brick" style={`${ms((Brick === Hook ? 4200 : 5000) + 300 * at)};--from:${fromX}px,${fromY}px`}>
+            <rect x={-BRICK / 2} y={-BRICK / 2} width={BRICK} height={BRICK} rx="4" />
+            <Brick x={-ICON / 2} y={-ICON / 2} {...size} />
+            {brickNames && (
+              <text x={BRICK / 2 + 6} y="5">
+                {brickNames[index]}
+              </text>
+            )}
+          </g>
+        </g>
+      );
+    }),
+  )}
+</svg>
+
+<style>
+  svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+  }
+  svg path {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  svg .happy {
+    stroke-width: 3.5;
+  }
+  svg .feather {
+    fill: var(--wing);
+    stroke: none;
+  }
+  .dot {
+    fill: var(--field);
+    stroke: currentColor;
+    stroke-width: 3;
+  }
+  .ring {
+    fill: none;
+    stroke: currentColor;
+    opacity: 0.35;
+  }
+  .seat {
+    fill: var(--field);
+  }
+  .brick rect {
+    fill: var(--field);
+    stroke: currentColor;
+    stroke-width: 1.5;
+  }
+  svg :global(.lucide) {
+    stroke-width: 2;
+  }
+  text {
+    fill: currentColor;
+    font-size: 15px;
+  }
+  .step {
+    font-size: 17px;
+    font-weight: 700;
+  }
+  /* The same colors as in the demos */
+  svg .failed path {
+    stroke: var(--failed);
+  }
+  svg .undone path {
+    stroke: var(--undone);
+  }
+  svg .undone > g[mask] path {
+    stroke-width: 2;
+    stroke-dasharray: 6 5;
+  }
+  mask path {
+    stroke: #fff !important;
+    stroke-width: 24 !important;
+  }
+  /* The gap is longer than the line, and it starts a little before it, or the round ends would show before the line is drawn */
+  .draws {
+    stroke-dasharray: 1 2;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .draws {
+      animation: draw var(--d) ease-in-out var(--t) both;
+    }
+    .comes {
+      animation: come 0.3s var(--t) both;
+    }
+    .brick {
+      animation: click-in 0.45s cubic-bezier(0.3, 1.4, 0.6, 1) var(--t) both;
+    }
+  }
+  @keyframes draw {
+    from {
+      stroke-dashoffset: 1.1;
+    }
+  }
+  @keyframes click-in {
+    from {
+      opacity: 0;
+      transform: translate(var(--from));
+    }
+  }
+  @keyframes come {
+    from {
+      opacity: 0;
+    }
+  }
+</style>

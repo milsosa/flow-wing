@@ -1,0 +1,142 @@
+/* Long text, such as the README of an example */
+.text {
+  max-width: 760px;
+}
+.text > * {
+  margin: 0 0 18px;
+}
+.text p,
+.text ul {
+  max-width: 68ch;
+}
+.text h1 {
+  font-size: clamp(32px, 5vw, 44px);
+  margin-bottom: 20px;
+}
+.text h2 {
+  font-size: clamp(25px, 3.4vw, 30px);
+  margin: 48px 0 14px;
+}
+.text h3 {
+  margin: 32px 0 10px;
+}
+.text ul {
+  padding-left: 1.15em;
+  display: grid;
+  gap: 8px;
+}
+.text :not(pre) > code {
+  background: var(--tint);
+  border-radius: 4px;
+  padding: 0.1em 0.3em;
+}
+.text a {
+  text-decoration-thickness: 1px;
+  text-decoration-color: var(--mark, currentColor);
+}
+.text a:hover {
+  text-decoration-thickness: 2px;
+}
+.text .code {
+  padding: 16px 18px;
+}
+.file {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: -10px 0 2px;
+  font: 13px var(--mono);
+  color: var(--soft);
+}
+.copy {
+  min-width: 44px;
+  min-height: 44px;
+  margin-right: -8px;
+  padding: 0 8px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font:
+    500 14px 'Familjen Grotesk Variable',
+    sans-serif;
+  cursor: pointer;
+}
+.copy:hover {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.text table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 16px;
+}
+.text :is(td, th) {
+  text-align: left;
+  vertical-align: top;
+  padding: 11px 16px 11px 0;
+  border-bottom: 1px solid var(--line);
+}
+.text table.plain thead {
+  display: none;
+}
+.text td:first-child > code:only-child {
+  white-space: nowrap;
+}
+/* A wide picture fades out where it goes on. src/browser/goes-on.js sets this */
+.goes-on {
+  mask-image: linear-gradient(to left, transparent, #000 44px);
+}
+.film {
+  display: block;
+}
+.text .pic {
+  display: block;
+  overflow-x: auto;
+  border-radius: 10px;
+}
+.text :is(.pic img, .picture) {
+  min-width: 560px;
+}
+@media (max-width: 600px) {
+  .terminal:not(.fills-page) .log {
+    max-height: 360px;
+  }
+  .text table,
+  .text tbody {
+    display: block;
+  }
+  .text thead {
+    display: none;
+  }
+  .text tr {
+    display: block;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .text td {
+    display: block;
+    border: 0;
+    padding: 3px 0;
+  }
+  .text td:first-child {
+    font-weight: 500;
+  }
+  .text td:not(:first-child)[data-l]:not([data-l='']):not([data-l^='It '])::before {
+    content: attr(data-l) ': ';
+    color: var(--soft);
+    font-size: 15px;
+  }
+}
+/* A callout: what nobody should miss. The one on the home page looks the same */
+.text blockquote {
+  margin: 24px 0;
+  padding: 2px 0 2px 18px;
+  border-left: 4px solid var(--mark);
+  font-size: 19px;
+  line-height: 1.4;
+  font-weight: 500;
+}
+.text blockquote p {
+  margin: 0;
+}

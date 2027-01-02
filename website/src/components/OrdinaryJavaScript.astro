@@ -1,0 +1,74 @@
+---
+// Three recorded runs of plain JavaScript in a flow. demo-code/ordinary-javascript/ makes them
+import { atOnce, list, tryAgain } from '../data/ordinary-javascript.json';
+import Run from './Run.astro';
+---
+
+<section class="band">
+  <div class="in stackv">
+    <h2>The rest is ordinary JavaScript</h2>
+    <div class="trio">
+      <Run calls={atOnce} slower={2.5} name="three steps at once">
+        <h3>Ask several services at once</h3>
+        <p>
+          Use <code>Promise.all</code>. If one failure ends the flow, the others are cancelled.
+        </p>
+      </Run>
+      <Run calls={tryAgain} slower={1} name="a step that is tried again">
+        <h3>Try again when one fails</h3>
+        <p>
+          <code>{'{ timeout: 2000, retry: { attempts: 3 } }'}</code> gives each of three tries two seconds.
+        </p>
+      </Run>
+      <Run calls={list} slower={3} name="five photos, two at a time">
+        <h3>Work through a list</h3>
+        <p>
+          <code>{'each(resize, { concurrency: 2 })'}</code> takes five photos, two at a time.
+        </p>
+      </Run>
+    </div>
+  </div>
+</section>
+
+<style>
+  .stackv {
+    gap: 32px;
+  }
+  h3 {
+    margin-bottom: 4px;
+  }
+  p {
+    font-size: 16px;
+  }
+  .trio {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+  }
+  /* The names are too narrow for the buttons of the player below them */
+  .trio :global(.player) {
+    display: flex;
+  }
+  .trio :global(.player output) {
+    flex: 0 0 52px;
+  }
+  .trio :global(.player input) {
+    margin: 0 0 0 10px;
+  }
+  /* Texts, runs and players stand on the same lines */
+  .trio :global(.run:not(.fills-page)) {
+    --names: 64px;
+    display: grid;
+    grid-row: span 3;
+    grid-template-rows: subgrid;
+    padding: 18px;
+  }
+  @media (max-width: 860px) {
+    .trio {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .trio :global(.run:not(.fills-page)) {
+      display: block;
+    }
+  }
+</style>

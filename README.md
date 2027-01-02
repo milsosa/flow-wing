@@ -238,6 +238,8 @@ A few things to keep in mind:
 
 ## Development
 
+The library is in `packages/`, and the website is in [`website/`](website/README.md), with packages of its own.
+
 To work on flow-wing itself, [install pnpm](https://pnpm.io/installation) and run `pnpm install`. Then `pnpm test`,
 `pnpm typecheck` and `pnpm lint` check the source, `pnpm test:package` checks the built package, `pnpm bench` measures what a
 step costs, and `pnpm pictures` draws the pictures again.

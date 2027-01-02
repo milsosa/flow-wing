@@ -1,0 +1,70 @@
+---
+import Check from 'lucide-static/icons/check.svg';
+import Copy from 'lucide-static/icons/copy.svg';
+
+const command = 'npm install @flow-wing/core';
+---
+
+<div class="install">
+  <code>{command}</code>
+  <button type="button" aria-label="Copy the command" title="Copy">
+    <Copy />
+    <Check />
+  </button>
+  <span class="hidden" role="status"></span>
+</div>
+
+<style>
+  .install {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    min-height: 48px;
+    padding: 0 6px 0 16px;
+    background: var(--panel);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+  }
+  button {
+    min-height: 44px;
+    min-width: 44px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--soft);
+    cursor: pointer;
+  }
+  button:hover {
+    color: var(--ink);
+  }
+  button :global(svg) {
+    display: block;
+    margin: auto;
+  }
+  /* A tick for a moment, once it is copied */
+  button:not([data-copied]) :global(.lucide-check),
+  button[data-copied] :global(svg:not(.lucide-check)) {
+    display: none;
+  }
+</style>
+
+<script>
+  for (const button of document.querySelectorAll<HTMLButtonElement>('.install button')) {
+    button.addEventListener('click', async () => {
+      const code = button.previousElementSibling!;
+      const copied = await navigator.clipboard.writeText(code.textContent!).then(
+        () => true,
+        () => false,
+      );
+      if (!copied) getSelection()!.selectAllChildren(code); // ready to be copied by hand
+      button.toggleAttribute('data-copied', copied);
+      button.nextElementSibling!.textContent = copied ? 'Copied' : 'Selected. Press copy';
+      setTimeout(() => {
+        button.removeAttribute('data-copied');
+        button.nextElementSibling!.textContent = '';
+      }, 2000);
+    });
+  }
+</script>

@@ -1,0 +1,106 @@
+---
+import '../styles/text.css';
+import { examples } from '../code/examples.js';
+import { render } from '../code/markdown.js';
+import { slug } from '../code/slug.js';
+import photo from '../data/photo-upload.js';
+import Page from '../layouts/Page.astro';
+
+const all = [
+  ...examples.map(({ page, title, about, shown, caseTitles }) => ({ page, title, about, source: shown, caseTitles })),
+  {
+    page: 'photo-upload.html',
+    title: 'Accept a photo',
+    source: '',
+    about: 'One HTTP endpoint scans a photo, stores the file and saves a record. A use case, told step by step.',
+    caseTitles: photo.cases.map(({ title }) => title),
+  },
+];
+---
+
+<Page
+  title="Examples, flow-wing"
+  about="Examples of flows that you can watch, with everything that can go wrong."
+  section="examples"
+>
+  <div class="examples">
+    <h1>Examples</h1>
+    <p>Choose what goes wrong, and watch it run.</p>
+    <p>
+      These are recordings of real runs with flow-wing. Only the services around the flows are stand-ins, such as the
+      airlines or the payment service, so that you can see what happens when one fails. Yours will fail in their own
+      ways, so decide for each step how long is too long, whether it is safe to repeat, and how to undo it.
+    </p>
+    {all.map(async ({ page, title, about, source, caseTitles }) => (
+      <section>
+        <div class="text">
+          <h2 id={slug(title)}>
+            <a href={page}>{title}</a>
+          </h2>
+          <Fragment set:html={await render(about, source)} />
+        </div>
+        <ul>
+          {caseTitles.map((name) => (
+            <li>
+              <a href={`${page}#${slug(name)}`}>{name}</a>
+            </li>
+          ))}
+        </ul>
+      </section>
+    ))}
+  </div>
+</Page>
+
+<style>
+  .examples {
+    padding: 40px var(--edge) 72px;
+  }
+  h1 {
+    margin-bottom: 12px;
+  }
+  h1 ~ p {
+    margin: 0 0 12px;
+  }
+  section {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    gap: 8px clamp(28px, 5vw, 72px);
+    margin-top: 32px;
+    padding-top: 28px;
+    border-top: 1px solid var(--line);
+  }
+  h2 {
+    margin: 0 0 10px;
+    font-size: 24px;
+  }
+  h2 a {
+    text-decoration: none;
+  }
+  h2 a:hover {
+    text-decoration: underline;
+  }
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  li a {
+    display: flex;
+    align-items: center;
+    min-height: 36px;
+    color: var(--soft);
+    text-decoration: none;
+  }
+  li a:hover {
+    color: var(--ink);
+    text-decoration: underline;
+  }
+  @media (max-width: 760px) {
+    section {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    li a {
+      min-height: 44px;
+    }
+  }
+</style>

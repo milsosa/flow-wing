@@ -1,0 +1,35 @@
+---
+// A callout: why a library, if AI can write the code
+import { abstractions, why } from '../code/vision.js';
+---
+
+<section class="band">
+  <aside class="in" aria-label="Why flow-wing">
+    <p class="point">{why}</p>
+    <p>
+      {abstractions.heading}. {abstractions.text}
+    </p>
+  </aside>
+</section>
+
+<style>
+  /* The next section goes on below it */
+  .band {
+    padding-bottom: 0;
+  }
+  /* A line and large text, so that it doesn't look like one of the cards */
+  aside {
+    display: grid;
+    gap: 14px;
+    padding: 4px 0 4px clamp(18px, 2.4vw, 32px);
+    border-left: 4px solid var(--mark);
+  }
+  .point {
+    max-width: 36em;
+    font-size: clamp(21px, 2.3vw, 27px);
+    line-height: 1.35;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    text-wrap: pretty;
+  }
+</style>

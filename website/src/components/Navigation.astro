@@ -1,0 +1,68 @@
+---
+import GitHubMark from '@primer/octicons/build/svg/mark-github-24.svg';
+import Feathers from './Feathers.astro';
+import { GITHUB } from '../code/addresses.js';
+import Search from './Search.astro';
+
+// On the home page the navigation lies over the colored field. Elsewhere it is one quiet line. `section` is where the page belongs
+const { overField, section } = Astro.props;
+const current = (name) => (name === section ? 'true' : undefined);
+---
+
+<a class="skip" href="#main">
+  Skip to the content
+</a>
+<nav class={overField ? 'nav-over' : 'quiet'} aria-label="Main">
+  <a class="brand" href="index.html">
+    <Feathers />
+    flow-wing
+  </a>
+  <a href="start.html" aria-current={current('docs')}>
+    Docs
+  </a>
+  <a href="examples.html" aria-current={current('examples')}>
+    Examples
+  </a>
+  <a class="icon" href={GITHUB} aria-label="GitHub" title="GitHub">
+    <GitHubMark width="21" height="21" fill="currentColor" />
+  </a>
+  <Search />
+  <span class="tagline">Make your plain TypeScript flows reliable</span>
+</nav>
+
+<style>
+  .icon {
+    justify-content: center;
+    min-width: 44px;
+    margin-inline: -10px;
+  }
+  .nav-over {
+    position: relative;
+    z-index: 1;
+    background: none;
+  }
+  .quiet {
+    padding-block: 8px;
+    border-bottom: 1px solid var(--line);
+    background: none;
+    color: var(--ink);
+  }
+  .quiet a:not(.brand) {
+    color: var(--soft);
+  }
+  .quiet a:not(.brand):is(:hover, [aria-current]) {
+    color: var(--ink);
+    text-decoration: none;
+  }
+  .quiet a:not(.brand)[aria-current] {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+  }
+  .quiet .brand {
+    font-size: 19px;
+  }
+  .quiet .tagline {
+    color: var(--soft);
+    font-size: 14px;
+  }
+</style>

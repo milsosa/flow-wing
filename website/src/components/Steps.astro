@@ -1,0 +1,55 @@
+---
+// The pages before and after this one. `page` is its address in `pages`
+import ArrowLeft from 'lucide-static/icons/arrow-left.svg';
+import ArrowRight from 'lucide-static/icons/arrow-right.svg';
+
+const { pages, page, label } = Astro.props;
+const at = pages.findIndex((one) => one.page === page);
+const [before, after] = [pages[at - 1], pages[at + 1]];
+---
+
+<nav aria-label={label}>
+  {before && (
+    <a href={before.page}>
+      <ArrowLeft />
+      <span>
+        <span class="hidden">Before: </span>
+        {before.title}
+      </span>
+    </a>
+  )}
+  {after && (
+    <a class="after" href={after.page}>
+      <span>
+        <span class="hidden">Next: </span>
+        {after.title}
+      </span>
+      <ArrowRight />
+    </a>
+  )}
+</nav>
+
+<style>
+  nav {
+    margin-top: 44px;
+    padding: 12px 0 0;
+    border-top: 1px solid var(--line);
+    background: none;
+  }
+  a {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    color: var(--soft);
+    font-size: 15px;
+    text-decoration: none;
+  }
+  a:hover {
+    color: var(--ink);
+  }
+  .after {
+    margin-left: auto;
+    text-align: right;
+  }
+</style>

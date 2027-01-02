@@ -1,0 +1,38 @@
+---
+// One recorded run of the use case, as a taste of it
+import { callsOf } from '../browser/flow-events.js';
+import { flows } from '../browser/flows/photo-upload.js';
+import { down } from '../data/photo-upload-runs.json';
+import Run from './Run.astro';
+
+const calls = callsOf(down.events, flows[0]);
+---
+
+<section class="band">
+  <div class="in two">
+    <div class="stackv">
+      <h2>Accept a photo without leaving a mess</h2>
+      <p>
+        One HTTP endpoint scans a photo, stores the file and saves a record. Follow it while the scanner hangs, the
+        database goes away, and the visitor closes the page.
+      </p>
+      <div class="row">
+        <a class="btn full" href="photo-upload.html">
+          Read the use case
+        </a>{' '}
+        <a class="btn" href="examples.html">
+          All examples
+        </a>
+      </div>
+    </div>
+    <Run {calls} slower={2} name="the database is down">
+      <h3>The database is down, so the file is deleted</h3>
+    </Run>
+  </div>
+</section>
+
+<style>
+  .two {
+    align-items: center;
+  }
+</style>

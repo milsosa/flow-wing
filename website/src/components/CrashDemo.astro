@@ -1,0 +1,42 @@
+---
+// Two orders whose server was really killed. demo-code/crash/record.ts recorded them
+import { codeOfSteps } from '../../demo-code/crash/steps.json';
+import save from '../../demo-code/crash/save.ts?raw';
+import services from '../../demo-code/crash/services.ts?raw';
+import shop from '../../demo-code/crash/shop.ts?raw';
+import { flows } from '../browser/flows/crash.js';
+import { withoutRecording } from '../code/recording.js';
+import crashes from '../data/crash.json';
+import Demo from './Demo.astro';
+
+const shown = withoutRecording(shop)
+  .replace('[logTo(console), tell]', 'logTo(console)')
+  .replace('process.argv[2]!', "'shop.db'");
+const files = Object.entries({ 'shop.ts': shown, 'save.ts': save, 'services.ts': services }).map(([name, code]) => ({
+  path: `shop/${name}`,
+  code,
+}));
+const recorded = {
+  flows,
+  cases: [
+    { title: 'The order carries on', run: crashes.ships },
+    { title: 'The courier refuses it after the restart', run: crashes.refused },
+  ],
+};
+---
+
+<Demo
+  name="crash"
+  title="The server is killed during an order"
+  about="The server stops while it talks to the courier, and starts again half a second later. Its journal has what was done before, so the order carries on."
+  {files}
+  {codeOfSteps}
+  {recorded}
+>
+  <div class="saved" slot="below">
+    <p>
+      The journal: the table <code>steps</code> in <code>shop.db</code>
+    </p>
+    <ol></ol>
+  </div>
+</Demo>

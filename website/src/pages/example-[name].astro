@@ -1,0 +1,46 @@
+---
+import Demo from '../components/Demo.astro';
+import { examples } from '../code/examples.js';
+import { render } from '../code/markdown.js';
+import { logLine } from '../browser/timeline.js';
+import ExamplePage from '../layouts/ExamplePage.astro';
+
+export const getStaticPaths = () => examples.map((example) => ({ params: { name: example.name }, props: { example } }));
+
+const { example } = Astro.props;
+const { name, title, about, page, script, shown, files, parts, codeOfSteps, recorded, more, readme, printed } = example;
+const source = readme ?? shown; // where the links in the texts start
+const printedLines = printed.trimEnd().split('\n').map(logLine).join('\n');
+---
+
+<ExamplePage {title} {about} {page}>
+  <div class="text">
+    <h1>{title}</h1>
+    <Fragment set:html={await render(about, source)} />
+  </div>
+  <Demo
+    {name}
+    {files}
+    {parts}
+    {codeOfSteps}
+    {recorded}
+    main={shown}
+    title={shown.slice('examples/'.length)}
+    about="Recorded from the script, with made-up services that take as long as real ones might."
+  />
+  <div class="text">
+    {more && <Fragment set:html={await render(more, source)} />}
+    <h2 id="what-it-prints">What it prints</h2>
+    <div class="terminal" data-full="the log">
+      <pre
+        class="log"
+        tabindex="0"
+      ><span class="command">$ node {script}</span>{'\n'}<Fragment set:html={printedLines} /></pre>
+    </div>
+  </div>
+</ExamplePage>
+
+<script>
+  import { playPictures } from '../browser/player.js';
+  playPictures();
+</script>

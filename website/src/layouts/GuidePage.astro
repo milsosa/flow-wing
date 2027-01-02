@@ -1,0 +1,151 @@
+---
+// A guide: its text, with a menu of all guides beside it, which can be hidden
+import '../styles/text.css';
+import Panel from 'lucide-static/icons/panel-left.svg';
+import GuideMenu from '../components/GuideMenu.astro';
+import Steps from '../components/Steps.astro';
+import { guides } from '../code/guides.js';
+import Page from './Page.astro';
+
+const { guide, headings } = Astro.props;
+---
+
+<Page title={`${guide.name}, flow-wing`} about={`${guide.name}: a page of the flow-wing documentation.`} section="docs">
+  <div class="guide">
+    <details class="small-menu">
+      <summary>
+        <span>
+          {guide.group}: <strong>{guide.name}</strong>
+        </span>
+      </summary>
+      <GuideMenu {guide} {headings} />
+    </details>
+    <div class="side">
+      <button type="button" aria-controls="menu" aria-expanded="true" aria-label="Menu" title="Hide the menu">
+        <Panel />
+      </button>
+      <aside id="menu" aria-label="Documentation">
+        <GuideMenu {guide} {headings} />
+      </aside>
+    </div>
+    <script is:inline>
+      // Hides the menu, so that a demo gets its space, and remembers that for the next page. It runs right here, so that a hidden menu
+      // never shows up first
+      {
+        const guide = document.querySelector('.guide');
+        const button = guide.querySelector('.side button');
+        const KEY = 'flow-wing-menu';
+        const show = (isShown) => {
+          guide.classList.toggle('alone', !isShown);
+          button.setAttribute('aria-expanded', isShown);
+          button.title = isShown ? 'Hide the menu' : 'Show the menu';
+        };
+        button.addEventListener('click', () => {
+          const isShown = button.getAttribute('aria-expanded') !== 'true';
+          show(isShown);
+          try {
+            localStorage.setItem(KEY, isShown ? 'shown' : 'hidden');
+          } catch {
+            /* not allowed here, so the next page shows the menu */
+          }
+        });
+        try {
+          show(localStorage.getItem(KEY) !== 'hidden');
+        } catch {
+          /* the same */
+        }
+      }
+    </script>
+    <div>
+      <slot />
+      <Steps label="Other guides" pages={guides.map(({ page, name }) => ({ page, title: name }))} page={guide.page} />
+    </div>
+  </div>
+</Page>
+
+<style>
+  .guide {
+    display: grid;
+    grid-template-columns: 230px minmax(0, 1fr);
+    gap: clamp(28px, 5vw, 72px);
+    padding: 36px var(--edge) 72px;
+  }
+  .side {
+    position: sticky;
+    top: 0;
+    align-self: start;
+    max-height: 100vh;
+    margin-left: -10px;
+    overflow-y: auto;
+  }
+  .side button {
+    width: 44px;
+    height: 44px;
+    padding: 0 0 0 10px;
+    border: 0;
+    background: none;
+    color: var(--soft);
+    cursor: pointer;
+  }
+  .side button:hover {
+    color: var(--ink);
+  }
+  aside {
+    padding: 0 6px 80px 0;
+  }
+  /* Without the menu, its button stands in the margin as far as there is one, and the page gets the rest */
+  .alone {
+    --out: min(52px, var(--edge) - 12px);
+    grid-template-columns: 44px minmax(0, 1fr);
+    gap: 8px;
+    margin-left: calc(-1 * var(--out));
+  }
+  .alone aside {
+    display: none;
+  }
+  .alone .side {
+    margin-left: 0;
+  }
+  .small-menu {
+    display: none;
+  }
+  @media (max-width: 860px) {
+    .guide {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 24px;
+      margin-left: 0;
+      padding-top: 0;
+    }
+    .side {
+      display: none;
+    }
+    .small-menu {
+      display: block;
+      margin: 0 calc(-1 * var(--edge));
+      border-bottom: 1px solid var(--line);
+    }
+    summary {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 52px;
+      padding: 0 var(--edge);
+      cursor: pointer;
+      list-style: none;
+    }
+    summary::-webkit-details-marker {
+      display: none;
+    }
+    summary::after {
+      content: 'Menu';
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+    [open] summary::after {
+      content: 'Close';
+    }
+    .small-menu > :global(.menu) {
+      padding: 8px calc(var(--edge) - 10px) 20px;
+    }
+  }
+</style>

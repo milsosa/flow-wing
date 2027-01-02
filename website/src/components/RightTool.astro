@@ -1,0 +1,57 @@
+<section class="band tint">
+  <div class="in two">
+    <div class="stackv">
+      <h2>Is it the right tool for your job?</h2>
+      <p>
+        Use it inside one process, where one piece of work makes several calls that can fail or hang: a web request, a
+        background job, a script, or the handler of one message from a queue.
+      </p>
+      <p>It is small, about 6 KB compressed, with no dependencies.</p>
+      <p>
+        <a href="compare.html">Where it fits</a>
+      </p>
+    </div>
+    <div class="fit">
+      <h3>Something else fits better when</h3>
+      <div>
+        <span>Two or three simple steps are enough</span>
+        <strong>Plain await</strong>
+      </div>
+      <div>
+        <span>Services should keep working while another one is down, or several react to the same event</span>
+        <strong>Events or a queue between them, with a flow inside each handler</strong>
+      </div>
+      <div>
+        <span>All the writes go to one database</span>
+        <strong>A transaction</strong>
+      </div>
+      <div>
+        <span>The work must survive a crash, or waits for days</span>
+        <strong>
+          The same flow, on a platform that <a href="saving.html">saves its steps</a>
+        </strong>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  .fit {
+    display: grid;
+  }
+  .fit h3 {
+    padding-bottom: 12px;
+  }
+  .fit div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+    gap: 6px 32px;
+    padding: 16px 0;
+    border-top: 1px solid var(--line);
+  }
+  @media (max-width: 700px) {
+    .fit div {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>
