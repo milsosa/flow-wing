@@ -1,6 +1,6 @@
 # Flow-wing [![Build Status](https://github.com/milsosa/flow-wing/actions/workflows/ci.yml/badge.svg)](https://github.com/milsosa/flow-wing/actions/workflows/ci.yml)
 
-> Composable async flows for TypeScript. Retry, time out, cancel and trace any step. No dependencies.
+> Composable async flows for TypeScript. Retry, time out, cancel, undo and trace any step. No dependencies.
 
 Most of what an application does is a flow: load this, check that, save it, tell someone. We write it as if everything works.
 But real services are slow, fail, or stop halfway, so sooner or later a flow needs retries, time limits, a way to cancel, and
@@ -31,15 +31,76 @@ a step of another flow. Everything else in it is ordinary code.
 
 What stays with you are the decisions that only you can make, such as how long is too long, and whether a step is safe to repeat.
 
-[Where it fits](#where-it-fits) says when to use it, and when something else is a better fit.
-
-## Try it
-
 ```bash
 npm install flow-wing
 ```
 
-Save this as `invoice.ts`, and run it with `node invoice.ts`:
+Needs Node 22.12 or later, and works in the browser too.
+
+## Where it fits
+
+Use it **inside one process**, where one piece of work makes several calls that can fail or hang: a web request that asks a few
+services, a background job, a script, or the handler of one message from a queue.
+
+It makes that work reliable, but it doesn't replace the architecture between your services. Calling a few of them from one flow is
+fine. If they should keep working while another one is down, or if several react to the same event, let them talk through events or
+a queue. A flow then fits inside each handler.
+
+It fits code that you already have:
+
+- **Your code stays as it is.** Steps are the functions you already have, so they work and can be tested without flow-wing, and errors are thrown and caught as usual.
+- **Protection is set once.** A step that differs says so where it is called.
+- **You can start with one flow.** There are no dependencies to add, and the rest of the application doesn't change.
+- **The same flow runs in more than one place:** in plain Node.js, in a test, or on a platform that saves its steps.
+
+Something else is a better fit when:
+
+- **Two or three simple steps are enough.** Use plain `await`.
+- **All the writes go to one database.** Use a transaction.
+
+If the work has to survive a crash, or waits for days, run the flow on a platform that saves its steps, such as Cloudflare Workflows
+or DBOS. The flow stays the same: see [Carrying on after a crash](docs/saving.md).
+
+## In practice
+
+A web shop holds a flight and a hotel while the customer waits. A slow airline must not keep them waiting, and nothing may
+stay held if the hotel is full or the customer closes the page:
+
+<!-- docs/samples/readme/hold-trip.ts -->
+
+```ts
+import { asResult, each, flow, withUndo } from 'flow-wing';
+
+const findFlight = flow('findFlight', async (city: string, { run }) => {
+  const airlines = await run(listAirlines, city);
+  const answers = await run(each(asResult(askAirline), { timeout: 200 }), airlines); // too slow? leave it out
+  return pickCheapest(answers);
+});
+
+const holdOffer = withUndo(hold, release);
+
+const holdTrip = flow('holdTrip', async (city: string, { run }) => {
+  const [flight, hotel] = await Promise.all([
+    run(findFlight, city),
+    run(askHotels, city, { timeout: 200, retry: { attempts: 2 } }),
+  ]);
+  await run(each(holdOffer), [flight, hotel]); // one can't be held? release the other
+  return [flight, hotel];
+});
+
+const offers = await holdTrip('Lisbon', { signal }); // aborted when the customer leaves
+```
+
+`hold`, `release` and the others are plain functions that call a service. This is what the flow does when the hotel is full,
+with each line of code above the calls it makes:
+
+![The flight and the hotel are searched at once. Then both are held, the hotel turns out to be full, and the flight is released](docs/pictures/hold-trip.svg)
+
+Run it with a real web server: [examples/hold-trip.ts](examples/hold-trip.ts).
+
+## Try it
+
+Save this as `invoice.ts`, and run it with `node invoice.ts` (needs Node 22.18+ to run `.ts` directly, or use `tsx`):
 
 <!-- docs/samples/readme/try-it.ts -->
 
@@ -92,68 +153,7 @@ ok        sendInvoice > sendEmail (0 ms)
 ok        sendInvoice (130 ms)
 ```
 
-## Where it fits
-
-Use it **inside one process**, where one piece of work makes several calls that can fail or hang: a web request that asks a few
-services, a background job, a script, or the handler of one message from a queue.
-
-It makes that work reliable, but it doesn't replace the architecture between your services. Calling a few of them from one flow is
-fine. If they should keep working while another one is down, or if several react to the same event, let them talk through events or
-a queue. A flow then fits inside each handler.
-
-It fits code that you already have:
-
-- **Your code stays as it is.** Steps are the functions you already have, and errors are thrown and caught as usual.
-- **Protection is set once.** A step that differs says so where it is called.
-- **You can start with one flow.** There are no dependencies to add, and the rest of the application doesn't change.
-- **The same flow runs in more than one place:** in plain Node.js, in a test, or on a platform that saves its steps.
-
-Something else is a better fit when:
-
-- **Two or three simple steps are enough.** Use plain `await`.
-- **All the writes go to one database.** Use a transaction.
-
-If the work has to survive a crash, or waits for days, run the flow on a platform that saves its steps, such as Cloudflare Workflows
-or DBOS. The flow stays the same: see [Carrying on after a crash](docs/saving.md).
-
-## A real use
-
-A web shop holds a flight and a hotel while the customer waits. A slow airline must not keep them waiting, and nothing may
-stay held if the hotel is full or the customer closes the page:
-
-<!-- docs/samples/readme/hold-trip.ts -->
-
-```ts
-import { asResult, each, flow, withUndo } from 'flow-wing';
-
-const findFlight = flow('findFlight', async (city: string, { run }) => {
-  const airlines = await run(listAirlines, city);
-  const answers = await run(each(asResult(askAirline), { timeout: 200 }), airlines); // too slow? leave it out
-  return pickCheapest(answers);
-});
-
-const holdOffer = withUndo(hold, release);
-
-const holdTrip = flow('holdTrip', async (city: string, { run }) => {
-  const [flight, hotel] = await Promise.all([
-    run(findFlight, city),
-    run(askHotels, city, { timeout: 200, retry: { attempts: 2 } }),
-  ]);
-  await run(each(holdOffer), [flight, hotel]); // one can't be held? release the other
-  return [flight, hotel];
-});
-
-const offers = await holdTrip('Lisbon', { signal }); // aborted when the customer leaves
-```
-
-`hold`, `release` and the others are plain functions that call a service. This is what the flow does when the hotel is full,
-with each line of code above the calls it makes:
-
-![The flight and the hotel are searched at once. Then both are held, the hotel turns out to be full, and the flight is released](docs/pictures/hold-trip.svg)
-
-Run it with a real web server: [examples/hold-trip.ts](examples/hold-trip.ts).
-
-## Everything there is
+## The whole API
 
 To write a flow:
 
@@ -183,6 +183,8 @@ To run flows in an app, see what they do, and add your own parts:
 | `plugins: { lock, limit, … }`           | adds options of your own to steps, experimental | [Extending](docs/extending.md)             |
 | `journal: cloudflare(step)`             | saves each step, to carry on after a crash      | [Saving](docs/saving.md)                   |
 
+### Calling a flow
+
 A flow is an async function, so in a test or a script you can call it without a runner. The second argument is optional, unless a step needs a context:
 
 <!-- docs/samples/readme/run-options.ts -->
@@ -200,14 +202,9 @@ const user = await signup('jane@example.com', {
 If it fails, it rejects with a `FlowError`. Its `path` and message name the step, `signup > createUser: no connection`, and
 `cause` is the original error.
 
-## Good to know
-
-- Steps are plain functions, so they work without flow-wing, and you can test them without it.
 - TypeScript checks what each step gets, the context that the steps need, and the options.
 - Only what you call with `run` gets the defaults, an undo and a log line. So put the work into steps.
 - Pass the `signal` of a step on to `fetch` and other calls, so that they [stop too](docs/failures.md#cancelling).
-
-It needs Node 22.12 or later, and works in the browser too. To run a `.ts` file without a build step, as above, you need Node 22.18.
 
 ## More
 
@@ -215,6 +212,8 @@ It needs Node 22.12 or later, and works in the browser too. To run a `.ts` file 
   [plugins](docs/extending.md) and [carrying on after a crash](docs/saving.md)
 - [Examples](examples/README.md), from a signup to a message handler that is tested against crashes and repeated messages
 - [Coming from version 1](docs/migration.md)
+
+## Development
 
 To work on flow-wing itself, [install pnpm](https://pnpm.io/installation) and run `pnpm install`. Then `pnpm test`,
 `pnpm typecheck` and `pnpm lint` check the source, `pnpm test:package` checks the built package, `pnpm bench` measures what a
