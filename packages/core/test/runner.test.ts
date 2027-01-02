@@ -26,6 +26,21 @@ describe('createRunner', () => {
     run(() => `${context.word} ${name}`),
   );
 
+  it('gives a flow that a step calls by hand no hooks for who watches, because its run has them', async () => {
+    const runner = createRunner();
+    const counts: number[] = [];
+    const countHooks = (_: void, { hooks }: Scope) => counts.push([hooks ?? []].flat().length);
+    const inner = flow('inner', (_, { run }) => run(countHooks));
+    const byHand = (_: void, scope: Scope) => runner.run(inner, undefined, scope);
+    await runner.run(
+      flow('outer', async (_, { run }) => {
+        await run(countHooks);
+        await run(byHand);
+      }),
+    );
+    expect(counts).toEqual([1, 1]);
+  });
+
   it('runs a flow with its options, and asks for the context that it needs', async () => {
     const runner = createRunner();
     expect(await runner.run(greet, 'Jane', { context: { word: 'hi' } })).toBe('hi Jane');

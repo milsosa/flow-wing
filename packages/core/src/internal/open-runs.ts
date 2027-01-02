@@ -19,8 +19,8 @@ interface OpenRun extends StartOptions {
   readonly ended: Promise<void>;
   /** Cancels it. */
   readonly cancel: AbortController;
-  /** Hooks that joined after it started. */
-  readonly watchers: Set<Watcher>;
+  /** Hooks that joined after it started. Missing when it is part of another run, because that one has them. */
+  readonly watchers: Set<Watcher> | undefined;
 }
 
 export interface ShutdownOptions {
@@ -43,16 +43,20 @@ export class OpenRuns {
   async track<Out>(
     name: string,
     options: StartOptions,
-    work: (signal: AbortSignal, watching: Hooks) => Promise<Out>,
+    work: (signal: AbortSignal, watching: Hooks | undefined) => Promise<Out>,
   ): Promise<Out> {
     const { signal, isPartOfRun } = options;
     if (this.isShutDown && !isPartOfRun) throw new FlowError([name], new Error('the app is shutting down'));
     const cancel = new AbortController();
     const { promise: ended, resolve: end } = Promise.withResolvers<void>();
-    const run = { ...options, ended, cancel, watchers: new Set<Watcher>() };
+    const watchers = isPartOfRun ? undefined : new Set<Watcher>();
+    const run = { ...options, ended, cancel, watchers };
     this.runs.add(run);
     try {
-      return await work(signal ? AbortSignal.any([signal, cancel.signal]) : cancel.signal, passOnTo(run.watchers));
+      return await work(
+        signal ? AbortSignal.any([signal, cancel.signal]) : cancel.signal,
+        watchers && passOnTo(watchers),
+      );
     } finally {
       this.runs.delete(run);
       end();
@@ -61,12 +65,11 @@ export class OpenRuns {
 
   /** Lets hooks join the open run with this id. Returns what makes them leave, or `undefined` if there is no such run. */
   watch(id: string, watcher: Watcher): (() => void) | undefined {
-    // The flows inside it tell its hooks too, so those that are part of it would tell everything twice.
-    const joined = [...this.runs].filter((run) => run.id === id && !run.isPartOfRun);
+    const joined = [...this.runs].flatMap((run) => (run.id === id && run.watchers ? [run.watchers] : []));
     if (joined.length === 0) return undefined;
-    for (const { watchers } of joined) watchers.add(watcher);
+    for (const watchers of joined) watchers.add(watcher);
     return () => {
-      for (const { watchers } of joined) watchers.delete(watcher);
+      for (const watchers of joined) watchers.delete(watcher);
     };
   }
 
