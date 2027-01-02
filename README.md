@@ -1,4 +1,6 @@
-# Flow-wing [![Build Status](https://github.com/milsosa/flow-wing/actions/workflows/ci.yml/badge.svg)](https://github.com/milsosa/flow-wing/actions/workflows/ci.yml)
+![The flow-wing logo, a wing](docs/pictures/logo.svg)
+
+# flow-wing [![Build Status](https://github.com/milsosa/flow-wing/actions/workflows/ci.yml/badge.svg)](https://github.com/milsosa/flow-wing/actions/workflows/ci.yml)
 
 > Composable async flows for TypeScript. Retry, time out, cancel, undo and trace any step. No dependencies.
 
