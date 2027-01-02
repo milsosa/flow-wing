@@ -18,7 +18,7 @@ export interface Services {
     save(outcome: Outcome, worker: string): Promise<void>;
   };
   readonly stock: { reserve(orderId: string): Promise<void>; release(orderId: string): Promise<void> };
-  readonly bank: { charge(orderId: string): Promise<void>; refund(orderId: string): Promise<void> };
+  readonly payments: { charge(orderId: string): Promise<void>; refund(orderId: string): Promise<void> };
   readonly courier: { ship(orderId: string): Promise<string>; cancel(orderId: string): Promise<void> };
   readonly events: { publish(outcome: Outcome): Promise<void> };
 }
@@ -84,7 +84,7 @@ export class InMemory implements Services {
     reserve: async (orderId: string) => this.reserved.do(orderId),
     release: async (orderId: string) => this.reserved.undo(orderId),
   };
-  readonly bank = {
+  readonly payments = {
     charge: async (orderId: string) => this.charged.do(orderId),
     refund: async (orderId: string) => this.charged.undo(orderId),
   };

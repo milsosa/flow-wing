@@ -153,9 +153,9 @@ async function simulate({ faults, duplicate = false, lateBy = 15_000 }: Scenario
         reserve: withFaults('reserve stock', world.stock.reserve),
         release: withFaults('release stock', world.stock.release),
       },
-      bank: {
-        charge: withFaults('charge card', world.bank.charge),
-        refund: withFaults('refund card', world.bank.refund),
+      payments: {
+        charge: withFaults('charge card', world.payments.charge),
+        refund: withFaults('refund card', world.payments.refund),
       },
       courier: {
         ship: withFaults('ship parcel', world.courier.ship),

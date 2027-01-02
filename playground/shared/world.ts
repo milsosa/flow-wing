@@ -1,4 +1,4 @@
-// The services that the flows call, such as a bank. They live in the process of the tests, so they outlive each crash of the app,
+// The services that the flows call, such as payments. They live in the process of the tests, so they outlive each crash of the app,
 // and they can kill the app at any point, which knows nothing about it.
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
