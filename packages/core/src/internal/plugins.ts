@@ -6,8 +6,8 @@ import { withCanceller } from './cancel.ts';
 import { trustOutputType } from './journal.ts';
 import { withInnerSteps } from './inner-steps.ts';
 import { undoOnFailure } from './undo.ts';
-import { mark, markOf, plugins, workReporter } from './marks.ts';
-import { makeWorkTracker } from './track-work.ts';
+import { mark, markOf, plugins, workTracker } from './marks.ts';
+import { WorkTracker } from './track-work.ts';
 
 export type PluginList = readonly NamedPlugin[];
 type NamedPlugin = readonly [name: string, plugin: Plugin<unknown>];
@@ -81,10 +81,10 @@ const runInsidePlugin = <Out, Context>(
 ): Promise<Out> =>
   undoOnFailure(outerScope, (scope) =>
     withInnerSteps(scope, async (startStep) => {
-      const { reportWork, trackExecution, waitUntilEnded } = makeWorkTracker(markOf(scope, workReporter));
+      const tracker = new WorkTracker(markOf(scope, workTracker));
       const startExecution = (stop: AbortSignal | undefined) =>
         startStep((inner) => {
-          const innerScope = mark(inner, { [workReporter]: reportWork });
+          const innerScope = mark(inner, { [workTracker]: tracker });
           if (!stop) return execute(innerScope);
           return withCanceller({ ...innerScope, signal: AbortSignal.any([inner.signal, stop]) }, execute);
         });
@@ -92,8 +92,8 @@ const runInsidePlugin = <Out, Context>(
         ...info,
         signal: scope.signal,
         options: { timeout: options.timeout, retry: options.retry },
-        execute: (stop) => trackExecution(startExecution(stop)),
-        waitUntilEnded,
+        execute: (stop) => tracker.trackExecution(startExecution(stop)),
+        waitUntilEnded: () => tracker.waitUntilEnded(),
         resolveWith: trustOutputType,
       };
       return plugin[method]!(typeof optionValue === 'function' ? optionValue(info.input) : optionValue, step);

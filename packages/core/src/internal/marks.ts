@@ -1,7 +1,7 @@
 import type { StepOptions } from '../types/options.ts';
 import type { JournalPlace } from './journal.ts';
 import type { PluginList } from './plugins.ts';
-import type { ReportWork } from './track-work.ts';
+import type { WorkTracker } from './track-work.ts';
 import type { UndoList } from './undo.ts';
 
 // All that flow-wing itself keeps in a scope, next to what a step sees there.
@@ -30,8 +30,8 @@ export const cancellers = Symbol('cancellers');
 /** Collects how to undo the steps that ran, for the step around them. Each step gets a new one. */
 export const undoList = Symbol('undoList');
 
-/** Told about the work inside a step that has an undo, or a plugin around it. */
-export const workReporter = Symbol('workReporter');
+/** Remembers the work inside a step that has an undo, or a plugin around it. */
+export const workTracker = Symbol('workTracker');
 
 /** How long an undo or a plugin waits for work that was given up on: the closest `timeout` around it once more. */
 export const longestWait = Symbol('longestWait');
@@ -45,12 +45,15 @@ export interface Marks {
   readonly [outerFlowHasEnded]?: (() => boolean) | undefined;
   readonly [cancellers]?: readonly AbortController[] | undefined;
   readonly [undoList]?: UndoList | undefined;
-  readonly [workReporter]?: ReportWork | undefined;
+  readonly [workTracker]?: WorkTracker | undefined;
   readonly [longestWait]?: number | undefined;
 }
 
-/** The same scope with these marks. It keeps its others. */
-export const mark = <Given extends Marks>(scope: Given, added: Marks): Given => ({ ...scope, ...added });
+/** The same scope with these marks, and maybe another signal. It keeps its others. */
+export const mark = <Given extends Marks>(scope: Given, added: Marks & { readonly signal?: AbortSignal }): Given => ({
+  ...scope,
+  ...added,
+});
 
 /** Asks a scope for one of its marks. */
 export const markOf = <Mark extends keyof Marks>(scope: Marks, name: Mark): Marks[Mark] => scope[name];

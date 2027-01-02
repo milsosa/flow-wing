@@ -1,5 +1,7 @@
-// What is measured. Each case runs 20 steps that do nothing, so all the time is what flow-wing adds.
+import { AsyncLocalStorage } from 'node:async_hooks';
 import type * as FlowWing from '../src/index.ts';
+
+// What is measured. Most cases run 20 steps that do nothing, so all the time is what flow-wing adds.
 
 const steps = 20;
 const addOne = async (n: number) => n + 1;
@@ -35,6 +37,23 @@ async function byHand(run: AbortSignal) {
   }
 }
 
+/** Plugins that do nothing but call the step, and the options that turn them on. */
+function layeredPlugins(count: number): { plugins: FlowWing.Plugins; options: Record<string, true> } {
+  const names = Array.from({ length: count }, (_, i) => `plugin${i}`);
+  const passOn = <Out>(_: unknown, step: FlowWing.PluginStep<Out>) => step.execute();
+  return {
+    plugins: Object.fromEntries(names.map((name, priority) => [name, { priority, run: passOn, attempt: passOn }])),
+    options: Object.fromEntries(names.map((name) => [name, true])),
+  };
+}
+
+/** Hooks as a tracer has them. */
+function tracingHooks(count: number): FlowWing.Hook[] {
+  const spans = new AsyncLocalStorage<string>();
+  const runInside: FlowWing.Hook['runInside'] = ({ name }, call) => spans.run(name, call);
+  return Array.from({ length: count }, () => ({ onStart: doNothing, onEnd: doNothing, runInside }));
+}
+
 export interface Case {
   /** How many steps one call runs. */
   readonly steps: number;
@@ -42,7 +61,7 @@ export interface Case {
 }
 
 /** Makes the cases with one version of flow-wing, so that two versions can be compared. */
-export function casesOf({ createFlow, each, flow, withUndo }: typeof FlowWing): Record<string, Case> {
+export function casesOf({ createFlow, createRunner, each, flow, withUndo }: typeof FlowWing): Record<string, Case> {
   const timeout = { timeout: 1000 };
   const retry = { retry: { attempts: 3 } };
   const pass: FlowWing.Plugin<string> = { run: (_, step) => step.execute() };
@@ -59,6 +78,23 @@ export function casesOf({ createFlow, each, flow, withUndo }: typeof FlowWing): 
     for (let i = 0; i < steps; i++) n = await run(addOne, n, { pass: 'on' });
     return n;
   });
+  const withLayeredPlugins = (count: number) => {
+    const { plugins, options } = layeredPlugins(count);
+    return createFlow({ plugins })('f', async (_, { run }) => {
+      let n = 0;
+      for (let i = 0; i < steps; i++) n = await run(addOne, n, options);
+      return n;
+    });
+  };
+  const fiveHooks = tracingHooks(5);
+  const runner = createRunner();
+  const neverEnds = flow('neverEnds', () => new Promise(() => {}));
+  let openRuns = 0;
+  const watchRuns = async () => {
+    // Not before this case, because they would slow down the others.
+    while (openRuns < 1000) void runner.run(neverEnds, undefined, { id: `${openRuns++}` });
+    for (let i = 0; i < steps; i++) runner.watch(`${i}`, {})?.();
+  };
   const items = Array.from({ length: 10_000 }, (_, i) => i);
   const list = flow('list', (_, { run }) => run(each(addOne, { ...timeout, ...retry }), items));
 
@@ -81,10 +117,40 @@ export function casesOf({ createFlow, each, flow, withUndo }: typeof FlowWing): 
       call: () => makeFlowOf(addOne)(undefined, { hooks: { onStart: doNothing, onEnd: doNothing } }),
     },
     'with a plugin': { steps, call: withPlugin },
+    'with 5 plugins around each step and each try': { steps, call: withLayeredPlugins(5) },
+    'with 10 of them': { steps, call: withLayeredPlugins(10) },
     'with a journal': {
       steps,
       call: () => makeFlowOf(addOne)(undefined, { journal: { id: 'bench', record: (_, work) => work() } }),
     },
     'each over 10,000 items, with timeout and retry': { steps: items.length, call: list },
+    'joining one of 1,000 open runs': { steps, call: watchRuns },
+    // The last one, because Node.js slows down every promise once an `AsyncLocalStorage` is used.
+    'with 5 hooks for tracing': { steps, call: () => makeFlowOf(addOne)(undefined, { hooks: fiveHooks }) },
+  };
+}
+
+/** How many steps wait at the same time when memory is measured. */
+export const waitingSteps = 500;
+
+/** Each case starts that many steps, which end when `release` does. */
+export function memoryCasesOf({ createFlow, each }: typeof FlowWing) {
+  const waiting = (pluginCount: number, hookCount: number) => {
+    const { plugins, options } = layeredPlugins(pluginCount);
+    const hooks = tracingHooks(hookCount);
+    const items = Array.from({ length: waitingSteps }, (_, i) => i);
+    return (release: Promise<void>) =>
+      createFlow({ plugins })('f', (_, { run }) =>
+        run(
+          each(() => release, options),
+          items,
+        ),
+      )(undefined, { hooks });
+  };
+  return {
+    'without options': waiting(0, 0),
+    'with 10 hooks': waiting(0, 10),
+    'with 5 plugins': waiting(5, 0),
+    'with 10 plugins': waiting(10, 0),
   };
 }
