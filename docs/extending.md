@@ -77,8 +77,8 @@ const importCustomer = flow('importCustomer', async (id: string, { run }: FlowSc
 });
 ```
 
-Make such a flow with the `flow` of your `createFlow`. TypeScript doesn't notice if you use the plain `flow` by mistake, and called on
-its own, that one ignores the options of plugins.
+Make such a flow with the `flow` of your `createFlow`. The plain `flow`, or one without these plugins, is a type error, because the
+flow could run without its lock.
 
 flow-wing has no plugins of its own.
 

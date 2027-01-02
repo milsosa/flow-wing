@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { createFlow, flow, type FlowScope, type Plugin } from '@flow-wing/core';
 import { describe, it } from 'vitest';
 import { limitAndCache } from '../samples/extending/limit-and-cache.ts';
 import { lockAccounts } from '../samples/extending/lock.ts';
@@ -51,19 +50,6 @@ describe.concurrent('docs/extending.md', () => {
     );
     const { signal } = new AbortController();
     assert.deepEqual(await call({ orderId: 'o1' }, { signal }), { content: [{ type: 'text', text: 'refunded o1' }] });
-  });
-
-  it('the plain flow ignores the options of plugins, unless the flow around it has them', async () => {
-    let taken = 0;
-    const lock: Plugin<string> = { run: (_, step) => (taken++, step.execute()) };
-    const plugins = { lock };
-    const plain = flow('plain', (_: void, { run }: FlowScope<unknown, typeof plugins>) =>
-      run(function withdraw() {}, undefined, { lock: 'a' }),
-    );
-    await plain();
-    assert.equal(taken, 0);
-    await createFlow({ plugins })('outer', (_: void, { run }) => run(plain))();
-    assert.equal(taken, 1);
   });
 
   it('plugins with a context', async () => {

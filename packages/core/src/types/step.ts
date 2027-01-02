@@ -2,6 +2,8 @@ import type { Marks } from '../internal/marks.ts';
 import type { Hook } from './hooks.ts';
 import type { NoPlugins, OptionsWith, Plugins } from './plugin.ts';
 
+declare const givenPlugins: unique symbol;
+
 /** Any function, sync or async, that takes an input. Flows are steps too. */
 export type Step<In, Out, Context = unknown> = (input: In, scope: Scope<Context>) => Out;
 
@@ -15,6 +17,8 @@ export interface FlowScope<Context = unknown, Given extends Plugins = NoPlugins>
    * @example const user = await run(loadUser, id)
    */
   readonly run: Run<Context, Given>;
+  /** Only a type, and never there: without it, a flow could name plugins that it wasn't made with, and run without its lock. */
+  readonly [givenPlugins]?: Given;
 }
 
 /** Calls a step. The options come after the input, which can be left out for a step that needs none. */
