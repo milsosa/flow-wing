@@ -7,11 +7,11 @@ import { happyPath } from '../code/vision.js';
 ---
 
 <section class="field hero">
-  <Feathers class="feathers" />
   <div class="in">
     <div class="top">
       <h1>{happyPath.heading}</h1>
       <div class="stackv">
+        <Feathers class="feathers" preserveAspectRatio="xMaxYMin" />
         <p>{happyPath.text}</p>
         <div class="start">
           <Install />
@@ -35,27 +35,33 @@ import { happyPath } from '../code/vision.js';
     padding: calc(180px + clamp(20px, 3vw, 40px)) var(--edge) clamp(36px, 5vw, 68px);
   }
   .in {
-    position: relative;
+    isolation: isolate; /* the feathers stay behind the text, and in front of the background */
   }
   .top {
+    --gap: clamp(24px, 5vw, 72px);
     display: grid;
     grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-    gap: 20px clamp(24px, 5vw, 72px);
+    gap: 20px var(--gap);
     align-items: start;
     grid-template-rows: auto 1fr;
     margin-bottom: clamp(22px, 3vw, 36px);
   }
+  .stackv {
+    grid-area: 1 / 2 / span 2;
+    position: relative;
+  }
+  /* As large as they can be without touching the picture: it stands to the left of the text, or below it where there is one column */
   .hero :global(.feathers) {
+    --outside: calc(var(--edge) + 40px);
     position: absolute;
-    right: -40px;
-    top: 40px;
-    width: min(760px, 80vw);
+    z-index: -1;
+    top: -170px;
+    right: calc(-1 * var(--outside));
+    width: min(760px, 100% + var(--outside) + var(--gap) - 12px);
+    height: calc(100% + 170px);
     fill: var(--wing);
     opacity: 0.5;
     pointer-events: none;
-  }
-  .stackv {
-    grid-area: 1 / 2 / span 2;
   }
   .start {
     display: flex;
@@ -78,6 +84,9 @@ import { happyPath } from '../code/vision.js';
     }
     .stackv {
       grid-area: auto;
+    }
+    .hero :global(.feathers) {
+      width: min(760px, 80vw);
     }
   }
 </style>
