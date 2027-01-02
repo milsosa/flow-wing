@@ -1,6 +1,6 @@
-# Coming from version 1
+# Coming from version 1 or 2
 
-Version 3 is a rewrite, and nothing of the old API stays the same. It needs Node.js 22.12 or later.
+Versions 1 and 2 have almost the same API. Version 3 is a rewrite, and nothing of that API stays the same. It needs Node.js 22.12 or later.
 
 It also has a new name on npm, `@flow-wing/core`. So both versions can be installed while you move one flow after another:
 
