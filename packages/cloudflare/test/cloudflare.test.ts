@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
-import { flow } from 'flow-wing';
-import type { Scope } from 'flow-wing';
+import { flow } from '@flow-wing/core';
+import type { Scope } from '@flow-wing/core';
 import { cloudflare } from '../src/index.ts';
 import { failure } from '../../core/test/helpers.ts';
 

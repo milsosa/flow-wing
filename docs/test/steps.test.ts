@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { setTimeout as sleep } from 'node:timers/promises';
-import type { FlowError } from 'flow-wing';
+import type { FlowError } from '@flow-wing/core';
 import { describe, it } from 'vitest';
 import { atOnce } from '../samples/steps/at-once.ts';
 import { payWith } from '../samples/steps/choose.ts';

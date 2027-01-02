@@ -4,7 +4,7 @@ source "$(dirname "$0")/../../../scripts/packed-project.sh" core otel
 
 test -s node_modules/@flow-wing/otel/README.md && test -s node_modules/@flow-wing/otel/LICENSE
 cat > otel.ts <<'TS'
-import { flow } from 'flow-wing';
+import { flow } from '@flow-wing/core';
 import { openTelemetry } from '@flow-wing/otel';
 const result: number = await flow('f', () => 1)(undefined, { hooks: openTelemetry() });
 if (result !== 1) throw new Error(String(result));

@@ -1,4 +1,4 @@
-import { logTo, type Flow, type Logger } from 'flow-wing';
+import { logTo, type Flow, type Logger } from '@flow-wing/core';
 
 interface Db {
   name: string;

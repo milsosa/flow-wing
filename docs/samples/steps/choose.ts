@@ -1,7 +1,7 @@
 // #region
 import { match, P } from 'ts-pattern';
 // #endregion
-import { flow } from 'flow-wing';
+import { flow } from '@flow-wing/core';
 
 interface Card {
   type: 'card';

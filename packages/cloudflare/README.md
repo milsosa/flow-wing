@@ -3,7 +3,7 @@
 Runs [flow-wing](https://github.com/milsosa/flow-wing) flows on Cloudflare Workflows, saving each step so a run carries on after a crash.
 
 ```bash
-npm install flow-wing @flow-wing/cloudflare
+npm install @flow-wing/core @flow-wing/cloudflare
 ```
 
 ```ts

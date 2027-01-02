@@ -5,7 +5,7 @@
 // Run it: node examples/checkout.ts
 import { setTimeout as sleep } from 'node:timers/promises';
 import { isMatching, match, P } from 'ts-pattern';
-import { asResult, each, flow } from 'flow-wing';
+import { asResult, each, flow } from '@flow-wing/core';
 
 type Payment =
   | { type: 'card'; number: string }

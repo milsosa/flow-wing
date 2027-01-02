@@ -5,8 +5,8 @@
 //
 // Run it: node examples/signup.ts
 import { setTimeout as sleep } from 'node:timers/promises';
-import { asResult, each, flow } from 'flow-wing';
-import type { FlowError, FlowScope, Scope } from 'flow-wing';
+import { asResult, each, flow } from '@flow-wing/core';
+import type { FlowError, FlowScope, Scope } from '@flow-wing/core';
 
 interface Context {
   log: (line: string) => void;

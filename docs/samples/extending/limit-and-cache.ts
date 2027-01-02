@@ -1,4 +1,4 @@
-import { createFlow } from 'flow-wing';
+import { createFlow } from '@flow-wing/core';
 import { caching, callsPerSecond, limits } from './plugins.ts';
 
 interface Order {

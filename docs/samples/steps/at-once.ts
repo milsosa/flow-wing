@@ -1,4 +1,4 @@
-import { flow, type Step } from 'flow-wing';
+import { flow, type Step } from '@flow-wing/core';
 
 interface Services {
   loadUser: Step<string, string | Promise<string>>;

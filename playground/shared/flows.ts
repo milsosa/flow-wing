@@ -1,5 +1,5 @@
 // The flows that every platform has to run. All their work is calls to the services of `world.ts`.
-import { createFlow, withUndo, type Flow, type FlowScope, type Scope } from 'flow-wing';
+import { createFlow, withUndo, type Flow, type FlowScope, type Scope } from '@flow-wing/core';
 
 export interface Services {
   call(what: string): Promise<string>;

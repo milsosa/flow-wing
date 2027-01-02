@@ -1,4 +1,4 @@
-import type { Flow, Journal } from 'flow-wing';
+import type { Flow, Journal } from '@flow-wing/core';
 
 interface Saving {
   workflowID: string | undefined;

@@ -1,4 +1,4 @@
-import type { Flow } from 'flow-wing';
+import type { Flow } from '@flow-wing/core';
 
 export const cancelSignup = async (signup: Flow<string, void>, email: string) => {
   // #region

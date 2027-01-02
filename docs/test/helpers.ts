@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { flow, type FlowScope, type Scope } from 'flow-wing';
+import { flow, type FlowScope, type Scope } from '@flow-wing/core';
 
 /** Runs a sample that calls `run` without showing the flow around it. */
 export const inFlow = <Output>(sample: (run: FlowScope['run']) => Promise<Output>) =>

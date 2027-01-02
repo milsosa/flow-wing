@@ -1,4 +1,4 @@
-import { flow, type FlowScope, type Scope } from 'flow-wing';
+import { flow, type FlowScope, type Scope } from '@flow-wing/core';
 
 interface User {
   email: string;

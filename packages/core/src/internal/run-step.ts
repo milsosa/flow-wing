@@ -23,7 +23,7 @@ export interface StepCall {
   readonly options?: StepOptions | undefined;
   /** Whether `asResult` turns its failure into a value. */
   readonly handled?: boolean;
-  /** Its place in the journal, for an undo: it is given when its step starts, because steps end in any order. */
+  /** Its place in the journal, if it was given one before the call. An undo gets it when its step starts, because steps end in any order. */
   readonly place?: JournalPlace | undefined;
 }
 

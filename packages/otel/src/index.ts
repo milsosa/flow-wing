@@ -1,6 +1,6 @@
 import { context, metrics, SpanStatusCode, trace } from '@opentelemetry/api';
 import type { Attributes, Span } from '@opentelemetry/api';
-import type { FlowError, Hook, StepInfo, StepResult } from 'flow-wing';
+import type { FlowError, Hook, StepInfo, StepResult } from '@flow-wing/core';
 
 /** The buckets that OpenTelemetry recommends for the duration of HTTP requests, in seconds. */
 const buckets = [0.005, 0.01, 0.025, 0.05, 0.075, 0.1, 0.25, 0.5, 0.75, 1, 2.5, 5, 7.5, 10];

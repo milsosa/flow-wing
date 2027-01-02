@@ -1,4 +1,4 @@
-import { flow, type FlowScope, type Step } from 'flow-wing';
+import { flow, type FlowScope, type Step } from '@flow-wing/core';
 
 interface Order {
   id: number;

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { flow, type Scope } from 'flow-wing';
+import { flow, type Scope } from '@flow-wing/core';
 import { describe, it, vi } from 'vitest';
 import { OrderWorkflow } from '../samples/saving/cloudflare.ts';
 import { runOnDbos } from '../samples/saving/dbos.ts';

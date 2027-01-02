@@ -17,4 +17,4 @@ export type { Codec } from './with-codec.ts';
 export type { Logger } from './log-to.ts';
 export type { Hook, StepInfo, StepReplay, StepResult, StepRetry } from './types/hooks.ts';
 export type { NoPlugins, OptionsWith, Plugin, Plugins, PluginStep } from './types/plugin.ts';
-export type { FlowScope, Run, Scope, Step, Undo } from './types/step.ts';
+export type { FlowScope, Run, Scope, Step, Undo, UndoScope } from './types/step.ts';

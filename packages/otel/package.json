@@ -1,6 +1,6 @@
 {
   "name": "@flow-wing/otel",
-  "version": "2.0.0",
+  "version": "3.0.0-beta.0",
   "description": "OpenTelemetry traces and metrics for flow-wing.",
   "keywords": [
     "flow-wing",
@@ -35,15 +35,15 @@
     "prepack": "cp ../../LICENSE ."
   },
   "peerDependencies": {
-    "@opentelemetry/api": "^1.9.0",
-    "flow-wing": "workspace:^"
+    "@flow-wing/core": "workspace:^",
+    "@opentelemetry/api": "^1.9.0"
   },
   "devDependencies": {
+    "@flow-wing/core": "workspace:*",
     "@opentelemetry/api": "^1.10.0",
     "@opentelemetry/context-async-hooks": "^3.2.0",
     "@opentelemetry/sdk-metrics": "^3.2.0",
-    "@opentelemetry/sdk-trace": "^3.2.0",
-    "flow-wing": "workspace:*"
+    "@opentelemetry/sdk-trace": "^3.2.0"
   },
   "engines": {
     "node": ">=22.12"

@@ -1,4 +1,4 @@
-import type { FlowError, FlowScope } from 'flow-wing';
+import type { FlowError, FlowScope } from '@flow-wing/core';
 
 // The service here is busy the first time. An id it doesn't know fails in another way
 let calls = 0;

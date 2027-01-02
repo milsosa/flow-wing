@@ -1,5 +1,5 @@
 // #region
-import { flow, type FlowScope, type Scope } from 'flow-wing';
+import { flow, type FlowScope, type Scope } from '@flow-wing/core';
 // #endregion
 
 interface Db {

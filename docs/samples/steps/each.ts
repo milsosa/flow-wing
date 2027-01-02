@@ -1,4 +1,4 @@
-import { each, type FlowScope } from 'flow-wing';
+import { each, type FlowScope } from '@flow-wing/core';
 
 export const resizeEach = async (run: FlowScope['run'], files: string[], resize: (file: string) => Promise<string>) => {
   // #region

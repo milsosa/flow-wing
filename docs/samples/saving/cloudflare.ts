@@ -2,7 +2,7 @@
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from 'cloudflare:workers';
 import { cloudflare } from '@flow-wing/cloudflare';
 // #endregion
-import { flow, type FlowScope, type Scope } from 'flow-wing';
+import { flow, type FlowScope, type Scope } from '@flow-wing/core';
 
 type Order = number;
 interface Db {
