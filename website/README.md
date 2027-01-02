@@ -37,7 +37,7 @@ picture that appears when somebody shares a link.
   `[picture].svg.js` takes the pictures from `docs/pictures` of the repository.
 - `src/code/guides.js` has the order of the guides. A new guide is one line there. An anchor that doesn't exist stops the build.
   The guides say themselves where the website differs: `<!-- website: crash.md -->for GitHub<!-- /website -->` shows `guides/crash.md`
-  instead of what is between the two, and `> [!IMPORTANT]` is a callout. In `guides/`, `[[demo crash]]` is the place of a demo.
+  instead of what is between the two, and `> [!WARNING]`, `> [!NOTE]` and `> [!TIP]` are callouts. In `guides/`, `[[demo crash]]` is the place of a demo.
 - The home page takes its main sentences from "The vision" in the README of the repository (`src/code/vision.js`).
 - `guides/` has the texts that the repository doesn't have yet, and the tests of their code.
 - The search looks through `search-index.js`, which is made with the pages and loaded when somebody searches.

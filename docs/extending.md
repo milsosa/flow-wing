@@ -11,8 +11,9 @@ Three things can be added from outside, and each has one job:
 Plugins belong to the flow, so you name them in `createFlow`. Hooks and the journal belong to the app that runs it, so you give them
 to the [runner](running.md), which uses them for every run. You can also give them to a single run.
 
-For something special around one step, you need none of them. Put the step in a small flow, as in
-[Carrying on](failures.md#carrying-on).
+> [!TIP]
+> For something special around one step, you need none of them. Put the step in a small flow, as in
+> [Carrying on](failures.md#carrying-on).
 
 ## Plugins
 
@@ -79,7 +80,10 @@ const importCustomer = flow('importCustomer', async (id: string, { run }: FlowSc
 Make such a flow with the `flow` of your `createFlow`. The plain `flow`, or one without these plugins, is a type error, because the
 flow could run without its lock.
 
-flow-wing has no plugins of its own. Their API is **experimental** and can still change in a minor version.
+flow-wing has no plugins of its own.
+
+> [!NOTE]
+> The plugin API is experimental and can still change in a minor version.
 
 ### Writing one
 

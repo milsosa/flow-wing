@@ -14,7 +14,10 @@ These are recipes to copy:
 | stop calling a service that is down         | a circuit breaker | [Copy `breaker.ts`](#circuit-breaker) |
 
 They are short, because well-known packages do the work. Limits, locks and circuit breakers count for one process.
-The plugin API is **experimental**, so a minor version can still change it. [Extending](extending.md) explains how to write one.
+[Extending](extending.md) explains how to write one.
+
+> [!NOTE]
+> The plugin API is experimental and can still change in a minor version.
 
 Together they look like this:
 
@@ -115,7 +118,7 @@ export const locks = (): Plugin<string> => {
 A step that doesn't stop at its timeout keeps the lock until it ends, but at most for the same time again. So pass the `signal` of the
 step on, so that it really stops. The undo of a step takes the same lock.
 
-> [!IMPORTANT]
+> [!WARNING]
 > This lock works inside one process.
 
 If your app runs on several servers, the lock has to be

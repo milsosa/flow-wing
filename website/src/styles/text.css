@@ -128,7 +128,7 @@
     font-size: 15px;
   }
 }
-/* A callout: what nobody should miss. The one on the home page looks the same */
+/* A quote, such as the one on the home page */
 .text blockquote {
   margin: 24px 0;
   padding: 2px 0 2px 18px;
@@ -139,4 +139,29 @@
 }
 .text blockquote p {
   margin: 0;
+}
+/* A callout: a quote with its kind and an icon. Its kinds are in src/code/markdown.js */
+.text .callout {
+  --kind: var(--done);
+  border-color: var(--kind);
+  font-size: inherit;
+  line-height: inherit;
+  font-weight: inherit;
+}
+.text .callout[data-kind='Warning'] {
+  --kind: var(--undone);
+}
+.text .callout[data-kind='Tip'] {
+  --kind: var(--c-text);
+}
+.text .callout .kind {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--kind);
+  font-weight: 600;
+}
+.text .callout .kind svg {
+  width: 20px;
+  height: 20px;
 }
