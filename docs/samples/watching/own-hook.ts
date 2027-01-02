@@ -1,4 +1,4 @@
-import type { Flow, Hooks } from 'flow-wing';
+import type { Flow, Hook } from 'flow-wing';
 
 export const ownHook = async (
   placeOrder: Flow<number, void>,
@@ -6,7 +6,7 @@ export const ownHook = async (
   console: { log: (...parts: unknown[]) => void },
 ) => {
   // #region
-  const log: Hooks = {
+  const log: Hook = {
     onEnd: ({ path, kind }, { ok, ms }) => console.log(ok ? 'ok' : 'failed', kind, path.join(' > '), ms),
   };
 
