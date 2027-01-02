@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
-import { flow } from '../src/index.ts';
-import { cloudflare } from '../src/cloudflare.ts';
-import { failure } from './helpers.ts';
+import { flow } from 'flow-wing';
+import { cloudflare } from '../src/index.ts';
+import { failure } from '../../core/test/helpers.ts';
 
 it('records each step with `step.do`, which never sees a failure and so has nothing to try again', async () => {
   const names: string[] = [];

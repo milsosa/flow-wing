@@ -1,4 +1,4 @@
-import type { Journal } from './types/flow.ts';
+import type { Journal } from 'flow-wing';
 
 /** The part of a `WorkflowStep` that is used here. */
 interface Steps {

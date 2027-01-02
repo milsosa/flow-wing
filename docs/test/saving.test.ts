@@ -7,7 +7,7 @@ import { runEncrypted } from '../samples/saving/encrypt.ts';
 import { waitForDays } from '../samples/saving/wait-for-days.ts';
 import { spy } from './helpers.ts';
 
-// Cloudflare's own module only exists there. What the adapter does with it is tested in packages/core/test/cloudflare.test.ts
+// Cloudflare's own module only exists there. What the adapter does with it is tested in packages/cloudflare/test/cloudflare.test.ts
 vi.mock('cloudflare:workflows', () => ({ NonRetryableError: class extends Error {} }));
 
 /** Stands for a platform that saves steps, and keeps their names. */

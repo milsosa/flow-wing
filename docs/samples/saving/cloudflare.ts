@@ -1,6 +1,6 @@
 // #region
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from 'cloudflare:workers';
-import { cloudflare } from 'flow-wing/cloudflare';
+import { cloudflare } from '@flow-wing/cloudflare';
 // #endregion
 import { flow, type FlowScope } from 'flow-wing';
 

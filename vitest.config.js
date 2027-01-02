@@ -9,7 +9,8 @@ export default defineConfig({
   resolve: {
     alias: [
       { find: /^flow-wing$/, replacement: path('packages/core/src/index.ts') },
-      { find: /^flow-wing\/(.*)$/, replacement: path('packages/core/src/$1.ts') },
+      { find: /^@flow-wing\/cloudflare$/, replacement: path('packages/cloudflare/src/index.ts') },
+      { find: /^@flow-wing\/otel$/, replacement: path('packages/otel/src/index.ts') },
       { find: 'cloudflare:workers', replacement: path('docs/samples/saving/cloudflare-workers.ts') },
     ],
   },
