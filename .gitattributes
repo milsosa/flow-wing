@@ -1,0 +1,4 @@
+# Made by scripts, so pull requests show them folded
+website/src/data/*.json linguist-generated
+website/src/browser/flows/*.js linguist-generated
+website/demo-code/**/steps.json linguist-generated

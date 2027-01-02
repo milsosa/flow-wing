@@ -1,0 +1,26 @@
+---
+import Page from '../layouts/Page.astro'; // first, because its styles are the base of all others
+import Extras from '../components/Extras.astro';
+import Hero from '../components/Hero.astro';
+import OnePlace from '../components/OnePlace.astro';
+import OrdinaryJavaScript from '../components/OrdinaryJavaScript.astro';
+import PhotoUseCase from '../components/PhotoUseCase.astro';
+import RightTool from '../components/RightTool.astro';
+import StartNow from '../components/StartNow.astro';
+import WhyRobust from '../components/WhyRobust.astro';
+---
+
+<Page
+  title="flow-wing, make your plain TypeScript flows reliable"
+  about="flow-wing is a small TypeScript library that makes your plain async flows reliable."
+  overField
+>
+  <Hero />
+  <WhyRobust />
+  <Extras />
+  <OnePlace />
+  <OrdinaryJavaScript />
+  <RightTool />
+  <PhotoUseCase />
+  <StartNow />
+</Page>

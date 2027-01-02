@@ -1,0 +1,185 @@
+/* A box that can fill the page. src/browser/full-screen.js adds its button */
+[data-full] {
+  position: relative;
+}
+.full-screen {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--soft);
+  cursor: pointer;
+}
+.full-screen:hover {
+  color: var(--ink);
+}
+.full-screen .lucide {
+  box-sizing: content-box;
+  padding: 5px;
+  border-radius: 7px;
+  background: var(--panel);
+}
+:is(.pane-top, .file) .full-screen {
+  position: static;
+}
+.file .full-screen {
+  margin-right: -13px;
+}
+.pane-top .switch {
+  margin-right: auto;
+}
+.terminal {
+  display: block;
+}
+.terminal .full-screen {
+  color-scheme: dark;
+}
+.terminal .full-screen .lucide {
+  background: #0f0c16;
+}
+[data-full]:not(.can-fill, .fills-page) > .full-screen {
+  display: none;
+}
+/* The end of a long first line can be scrolled out from under the button */
+.can-fill:not(.pane) > pre {
+  padding-right: 40px;
+}
+
+html:has(.fills-page) {
+  overflow: hidden;
+}
+.fills-page:popover-open {
+  position: fixed;
+  inset: 0;
+  display: flex !important;
+  flex-direction: column;
+  width: auto;
+  height: auto;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  overflow: hidden;
+  background: var(--panel);
+  color: var(--ink);
+  font-weight: 400;
+}
+.fills-page > * {
+  flex: none;
+}
+.fills-page > .full-screen {
+  top: 6px;
+  right: 8px;
+}
+/* Long lines go on below, so that nothing is cut off at the side */
+.fills-page:is(.code, .terminal, .read) :is(pre, .source) {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.fills-page.read .source > code {
+  width: auto;
+}
+.fills-page pre code {
+  overflow-wrap: inherit;
+}
+/* Code or a log on its own */
+.fills-page:is(.code, .terminal) > pre {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0;
+  padding: 24px max(18px, 4vw);
+  border: 0;
+  border-radius: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  font-size: clamp(13px, 1.1vw, 16px);
+}
+.fills-page > .file {
+  margin: 0;
+  padding: 6px 21px 6px max(18px, 4vw);
+  border-bottom: 1px solid var(--line);
+}
+/* A picture, as large as it fits, with its player below */
+.fills-page:is(.film, .pic) {
+  padding: 16px max(16px, 4vw) !important;
+}
+.fills-page > figcaption {
+  padding-right: 44px;
+}
+.fills-page.film > .pic {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+  border-radius: 0;
+}
+.fills-page .picture {
+  flex: 1;
+  min-height: 0;
+  height: auto !important;
+  margin-block: 12px;
+  border: 0;
+  --picture-height: 100%;
+}
+/* One run on its own */
+.fills-page.one-run {
+  padding: 20px max(16px, 4vw) !important;
+}
+.fills-page > .lanes {
+  flex: 1;
+  display: grid;
+  align-content: safe center;
+  min-height: 0;
+  overflow: auto;
+}
+/* A pane of a demo: what it shows gets the room, and the player stays below it */
+.fills-page > .pane-top {
+  padding-inline: max(16px, 3vw);
+}
+.fills-page.read > .pane-top {
+  padding-inline: 14px;
+}
+.fills-page > .pane-in {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 16px max(16px, 3vw);
+}
+.fills-page > .pane-in > * {
+  flex: none;
+}
+.fills-page > .pane-in > :is(.timeline, .flow-picture):not(.away) {
+  flex: 1;
+  display: grid;
+  align-content: safe center;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.fills-page .timeline .lane:not(.axis-lane) {
+  min-height: clamp(46px, 9vh, 84px);
+}
+.fills-page.read > * {
+  max-height: none;
+}
+.fills-page.read > .code-panel .source {
+  max-height: none;
+  font-size: clamp(12.5px, 1vw, 15px);
+  overscroll-behavior: contain;
+}
+.fills-page.read > .log {
+  max-height: none;
+}
+.fills-page.read > :is(.code-panel, .log):not(.away) {
+  flex: 1;
+  min-height: 0;
+}

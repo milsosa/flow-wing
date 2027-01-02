@@ -1,0 +1,61 @@
+name: Website
+
+# Builds and checks the website in every pull request, because its guides come from docs/ and the README. Only `main` is published, to
+# https://milsosa.github.io/flow-wing/, and only once GitHub Pages is on: Settings > Pages > Source: GitHub Actions.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  website:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+      # Takes the version of pnpm from package.json
+      - uses: pnpm/action-setup@v6
+        with:
+          cache: true
+      - name: Use Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      # Also builds the library, which the website uses
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm install --frozen-lockfile
+        working-directory: website
+      - run: pnpm build
+        working-directory: website
+      - run: pnpm check
+        working-directory: website
+      - run: pnpm check:recipes
+        working-directory: website
+      - run: pnpm check:format
+        working-directory: website
+      - name: The flows of the demos are up to date (pnpm flows)
+        run: pnpm flows && git diff --exit-code .
+        working-directory: website
+      - if: github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: website/dist
+
+  publish:
+    # The first time, Pages may not count as on yet, so a run that somebody starts by hand always tries
+    if: github.ref == 'refs/heads/main' && (github.event.repository.has_pages || github.event_name == 'workflow_dispatch')
+    needs: website
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write # shows GitHub Pages that the files come from this workflow
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: pages
+
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

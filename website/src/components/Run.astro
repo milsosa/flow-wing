@@ -1,0 +1,61 @@
+---
+// One run drawn over time, with a player. What is in its slot stands above it. `slower` says how many times slower than the real run it plays
+import { axis, marks } from '../browser/timeline.js';
+
+const { calls, slower, name } = Astro.props;
+const total = Math.max(...calls.map(({ to }) => to)) * 1.02;
+const rows = [...new Set(calls.map(({ row }) => row))];
+---
+
+<div class="run one-run" data-full="the run" data-slower={slower} data-name={name} style={`--all:${total * slower}`}>
+  <div class="about">
+    <slot />
+  </div>
+  <div class="lanes">
+    {rows.map((row) => (
+      <div class="lane">
+        <span class="name">{row}</span>
+        <div
+          class="track"
+          set:html={marks(
+            calls.filter((call) => call.row === row),
+            total,
+            slower,
+          )}
+        />
+      </div>
+    ))}
+    <div class="lane time">
+      <span></span>
+      <div class="axis" set:html={axis(total)} />
+    </div>
+  </div>
+  <div class="controls player"></div>
+</div>
+
+<style>
+  .run {
+    padding: clamp(16px, 2vw, 26px);
+    border: 1px solid var(--line);
+  }
+  .about {
+    margin-bottom: 8px;
+    padding-right: 32px;
+  } /* the button for the full screen is there */
+  .time {
+    min-height: 0;
+  }
+</style>
+
+<script>
+  import { player } from '../browser/player.js';
+
+  for (const host of document.querySelectorAll<HTMLElement>('.one-run')) {
+    player({
+      host,
+      bar: host.querySelector('.controls')!,
+      slow: Number(host.dataset.slower),
+      name: host.dataset.name!,
+    }).start();
+  }
+</script>

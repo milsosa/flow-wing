@@ -1,0 +1,848 @@
+.flow-picture svg text {
+  font:
+    400 12.5px 'Familjen Grotesk Variable',
+    system-ui,
+    sans-serif;
+  fill: var(--soft);
+}
+.flow-picture svg .step-name {
+  font-size: 14.5px;
+  font-weight: 700;
+  fill: var(--ink);
+}
+.flow-picture svg .question {
+  font: 400 12px var(--mono);
+  font-variant-ligatures: none;
+  fill: var(--ink);
+}
+.flow-picture svg .label {
+  fill: var(--ink);
+  paint-order: stroke;
+  stroke: var(--tint);
+  stroke-width: 5px;
+  stroke-linejoin: round;
+}
+.flow-picture svg .title text {
+  paint-order: stroke;
+  stroke: var(--tint);
+  stroke-width: 6px;
+  stroke-linejoin: round;
+}
+.flow-picture svg .panel {
+  fill: var(--tint);
+  stroke: var(--line);
+}
+.flow-picture svg .panel.undo {
+  stroke: var(--undone);
+  stroke-dasharray: 5 4;
+}
+.flow-picture svg .panel.loop {
+  fill: none;
+  stroke: var(--soft);
+  stroke-dasharray: 2 4;
+}
+.flow-picture svg .panel.root {
+  fill: var(--tint);
+}
+.flow-picture svg .line {
+  fill: none;
+  stroke: var(--soft);
+  stroke-width: 1.4;
+}
+.flow-picture svg .tip {
+  fill: var(--soft);
+}
+.flow-picture svg .tip.on {
+  fill: var(--done);
+}
+.flow-picture svg .shape {
+  fill: var(--panel);
+  stroke: var(--mark);
+  stroke-width: 1.3;
+}
+.flow-picture svg .ask .shape {
+  fill: var(--field);
+  stroke: none;
+}
+.flow-picture svg .ask text {
+  fill: var(--field-ink);
+}
+.flow-picture svg .fork .shape {
+  fill: var(--tint);
+  stroke: var(--line);
+}
+.flow-picture svg .fail .shape {
+  fill: none;
+  stroke: var(--failed);
+}
+.flow-picture svg .fail text {
+  fill: var(--failed);
+}
+.flow-picture svg .gap .shape {
+  fill: none;
+  stroke: var(--soft);
+  stroke-dasharray: 4 4;
+}
+.flow-picture svg .done-dot {
+  fill: var(--tint);
+  stroke: var(--soft);
+  stroke-width: 2;
+}
+.flow-picture svg .line.on {
+  stroke: var(--done);
+  stroke-width: 2.4;
+}
+/* What hasn't run yet is fainter, but its text stays readable */
+.flow-picture svg :is(.line, .done-dot, .cell .shape):is(.off, .off *) {
+  opacity: 0.42;
+}
+.flow-picture svg :is(.label, .cell text):is(.off, .off *) {
+  fill: var(--soft);
+}
+.flow-picture svg .done-dot.on {
+  stroke: var(--done);
+  fill: var(--done);
+}
+.flow-picture svg .status {
+  font-weight: 700;
+  fill: var(--c);
+}
+.flow-picture svg .cell {
+  --c: var(--done);
+}
+.flow-picture svg .cell.failed {
+  --c: var(--failed);
+}
+.flow-picture svg .cell.undone {
+  --c: var(--undone);
+}
+.flow-picture svg :is(.done, .failed, .undone, .running) .shape {
+  stroke: var(--c);
+  stroke-width: 2.4;
+}
+.flow-picture svg .undone .shape {
+  stroke-dasharray: 6 4;
+}
+.flow-picture svg .failed .shape {
+  stroke-width: 4;
+}
+.flow-picture svg .running .shape {
+  stroke-dasharray: 1 4;
+  stroke-linecap: round;
+}
+.flow-picture svg .selected .shape {
+  fill: var(--field);
+}
+.flow-picture svg .selected text {
+  fill: var(--field-ink);
+}
+.flow-picture svg [tabindex] {
+  cursor: pointer;
+  outline: none;
+}
+.flow-picture svg .cell:focus-visible .shape {
+  stroke: var(--done);
+  stroke-width: 4;
+}
+.flow-picture svg .title:focus-visible .step-name {
+  text-decoration: underline;
+}
+.flow-picture svg .failed-way {
+  stroke-dasharray: 5 4;
+}
+.flow-picture svg .failed-way.on {
+  stroke: var(--failed);
+}
+.flow-picture svg .tip.failed {
+  fill: var(--failed);
+}
+.flow-picture svg .behind {
+  fill: var(--tint);
+}
+
+/* The diagram */
+.flow-picture {
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.flow-picture svg {
+  display: block;
+  margin-inline: auto;
+}
+
+/* A demo: one column, or two if there is room */
+.text {
+  max-width: none;
+}
+.text > :not(.demo, section),
+.text section > :not(.demo) {
+  max-width: 760px;
+}
+.demo {
+  container-type: inline-size;
+  margin: 0 0 24px;
+  border: 1px solid var(--line);
+  scroll-margin-top: 12px;
+}
+.demo-in {
+  display: grid;
+  gap: 20px 16px;
+  padding: 20px clamp(14px, 2.2cqi, 26px);
+}
+.demo-in > * {
+  min-width: 0;
+}
+.demo .demo-title {
+  font-size: 22px;
+  line-height: 1.25;
+  letter-spacing: 0;
+  margin: 0;
+}
+.demo .about {
+  margin: -12px 0 0;
+  font-size: 16px;
+  color: var(--soft);
+}
+.demo button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+/* What happens is a choice for the whole demo: chips, or a list on a phone */
+.cases {
+  display: flex;
+  gap: 6px 14px;
+  align-items: baseline;
+}
+.cases[hidden] {
+  display: none;
+}
+.cases .label {
+  flex: none;
+  font-size: 15px;
+  color: var(--soft);
+}
+.case-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.case-buttons button {
+  min-height: 36px;
+  padding: 0 13px;
+  border: 1px solid var(--control);
+  border-radius: 18px;
+  background: none;
+  font-size: 15px;
+}
+.case-buttons button:hover {
+  border-color: var(--soft);
+}
+.demo .case-buttons button[aria-pressed='true'] {
+  background: var(--field);
+  border-color: var(--field);
+  color: var(--field-ink);
+}
+.case-select {
+  display: none;
+  width: 100%;
+}
+/* Two panes: the run, and what there is to read. The tabs of a pane stand on its top line */
+/* Code and log are as tall as the run beside them, which demo-view.js measures */
+.read {
+  display: flex;
+  flex-direction: column;
+}
+.read > * {
+  max-height: max(560px, var(--beside, 0px));
+}
+.code-panel {
+  display: flex;
+  flex-direction: column;
+}
+.code-panel .source {
+  min-height: 0;
+}
+.read > :is(.code-panel, .log):not(.away) {
+  flex: 1 1 auto;
+}
+.pane {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.pane-in {
+  padding: 12px 16px 14px;
+}
+.pane-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--line);
+}
+.switch {
+  display: flex;
+  gap: 20px;
+}
+.switch button {
+  min-height: 44px;
+  margin-bottom: -1px;
+  padding: 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--soft);
+  font-size: 15px;
+}
+.switch button:hover {
+  color: var(--ink);
+}
+.demo .switch button[aria-pressed='true'] {
+  color: var(--ink);
+  font-weight: 500;
+  border-bottom-color: var(--mark);
+}
+/* Small actions of a pane. Their names are in a tooltip */
+.demo button.icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-right: -13px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--soft);
+}
+.demo button.icon:hover {
+  color: var(--ink);
+}
+.turn[data-to='down'] .lucide-move-horizontal,
+.turn[data-to='across'] .lucide-move-vertical {
+  display: none;
+}
+.demo:has(.timeline:not(.away)) .turn {
+  display: none;
+}
+.away {
+  height: 0 !important;
+  min-height: 0 !important;
+  padding-block: 0 !important;
+  border-block: 0 !important;
+  overflow: hidden !important;
+  visibility: hidden;
+}
+.timeline {
+  --names: minmax(0, 132px);
+}
+.timeline .lane {
+  grid-template-columns: var(--names) minmax(0, 1fr);
+}
+.timeline .name {
+  overflow-wrap: anywhere;
+}
+.timeline .axis-lane {
+  min-height: 0;
+}
+.timeline .axis {
+  grid-column: -2/-1;
+}
+.timeline:has([data-lane]) .lane {
+  grid-template-columns: 84px 112px minmax(0, 1fr);
+  gap: 12px;
+}
+.demo .player {
+  display: flex;
+  margin-top: 8px;
+}
+.demo .player input {
+  margin: 0 0 0 10px;
+}
+.demo .player output {
+  flex: 0 0 58px;
+  margin-left: 10px;
+}
+.demo .player .speed {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.outcome {
+  min-height: 1.55em;
+  font-size: 16px;
+}
+.outcome :first-child {
+  font-weight: 500;
+}
+/* What each service does. Only what makes trouble stands out */
+.choice {
+  position: relative;
+  display: block;
+  color: var(--soft);
+}
+.choice:hover {
+  color: var(--ink);
+}
+.choice .lucide {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  translate: 0 -50%;
+  pointer-events: none;
+}
+.choice select {
+  appearance: none;
+  width: 100%;
+  padding: 0 20px 0 26px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-weight: 400;
+  font-size: 15px;
+}
+.choice option {
+  background: var(--panel);
+  color: var(--ink);
+}
+.choice .lucide-chevron-down {
+  left: auto;
+  right: 0;
+  width: 15px;
+  height: 15px;
+}
+.choice.trouble {
+  color: var(--ink);
+}
+.choice.trouble select {
+  color: inherit;
+  font-weight: 700;
+}
+/* The way back to where everything works is an action */
+.demo .all-well {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-size: 15px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.demo .all-well.needless {
+  visibility: hidden;
+}
+/* The journal: what is saved while the run goes on */
+.saved {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+.saved p {
+  margin: 0 0 6px;
+  color: var(--soft);
+}
+.saved ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.saved li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  padding: 3px 0;
+  font: 400 12.5px/1.6 var(--mono);
+  font-variant-ligatures: none;
+}
+.saved li code {
+  padding: 0;
+  background: none;
+  font: inherit;
+  color: var(--soft);
+  overflow-wrap: anywhere;
+}
+.saved p code {
+  font: 400 13px var(--mono);
+}
+.saved em {
+  font:
+    500 14px/1.5 'Familjen Grotesk Variable',
+    system-ui,
+    sans-serif;
+  color: var(--done);
+}
+/* A name that another file defines */
+.demo .source a {
+  color: inherit;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+.demo .source a:hover {
+  text-decoration-style: solid;
+}
+/* The files, if there are several: a tree, beside the code if there is room */
+.files {
+  display: grid;
+  align-content: start;
+  padding: 8px;
+  border-bottom: 1px solid var(--line);
+  font: 400 13px/1.4 var(--mono);
+}
+.files[hidden] {
+  display: none;
+}
+.demo .open-file {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px 0 12px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: none;
+  color: var(--soft);
+  text-align: left;
+  font: 400 13px/1.4 var(--mono);
+}
+.demo .open-file:hover,
+.open-file .file-name {
+  color: var(--ink);
+}
+.open-file .lucide {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  transition: rotate 0.15s;
+}
+.open-file[aria-expanded='true'] .lucide {
+  rotate: 90deg;
+}
+.open-file .count {
+  margin-left: auto;
+}
+.files button {
+  min-height: 30px;
+  padding: 0 8px 0 27px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  text-align: left;
+  color: var(--soft);
+}
+.files button:hover {
+  color: var(--ink);
+}
+.demo .files button[aria-pressed='true'] {
+  background: var(--tint);
+  color: var(--ink);
+}
+/* Code that isn't a flow or a step is folded */
+.fold summary {
+  padding: 3px 14px;
+  color: var(--soft);
+  cursor: pointer;
+  list-style: none;
+  white-space: normal;
+  max-width: min(100cqi, 100%);
+}
+.fold summary::-webkit-details-marker {
+  display: none;
+}
+.fold summary::before {
+  content: '+';
+  display: inline-block;
+  width: 1.3em;
+}
+.fold[open] summary::before {
+  content: '\2212';
+}
+.fold summary:hover {
+  color: var(--ink);
+}
+/* The code. A line that runs is filled, one that failed or was undone has a bar beside it */
+.demo .source {
+  position: relative;
+  overflow: auto;
+  padding: 10px 0;
+  font: 400 12.5px/1.7 var(--mono);
+  font-variant-ligatures: none;
+  white-space: pre;
+  tab-size: 2;
+}
+.demo .source > code {
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  display: block;
+  font: inherit;
+  width: max-content;
+  min-width: 100%;
+}
+.source .line {
+  display: block;
+  padding: 0 14px 0 11px;
+  border-left: 3px solid transparent;
+}
+.source [data-now='running'] {
+  background: color-mix(in srgb, var(--done) 12%, transparent);
+  border-left-color: var(--done);
+}
+.source [data-now='undoing'] {
+  background: color-mix(in srgb, var(--undone) 11%, transparent);
+  border-left: 3px dashed var(--undone);
+}
+.source [data-now='undone'] {
+  border-left: 3px dashed var(--undone);
+}
+.source [data-now='failed'] {
+  background: color-mix(in srgb, var(--failed) 10%, transparent);
+  border-left-color: var(--failed);
+}
+.source .picked {
+  outline: 1.5px solid var(--mark);
+  outline-offset: -1.5px;
+}
+.demo .log {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  overflow: auto;
+}
+@container (min-width:820px) {
+  .demo-in {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  }
+  .demo-in > :is(.demo-title, .about, .ways, .cases) {
+    grid-column: 1/-1;
+  }
+}
+@container (min-width:820px) {
+  .spread:has(.timeline.away) :is(.watch, .read) {
+    grid-column: 1/-1;
+  }
+}
+@container (min-width:1000px) {
+  .code-panel:has(.files:not([hidden])) {
+    display: grid;
+    grid-template: auto minmax(0, 1fr) / auto minmax(0, 1fr);
+  }
+  .open-file {
+    grid-column: 1/-1;
+  }
+  .code-panel .files {
+    grid-area: 2/1;
+    border-bottom: 0;
+    border-right: 1px solid var(--line);
+  }
+  .code-panel .source {
+    grid-area: 2/2;
+  }
+}
+@container (max-width:819px) {
+  .read > * {
+    max-height: none;
+  }
+  .demo .source {
+    max-height: 300px;
+  }
+  .demo .log {
+    max-height: 420px;
+  }
+}
+@container (max-width:540px) {
+  .files button {
+    min-height: 44px;
+  }
+  .cases {
+    display: grid;
+  }
+  .case-buttons {
+    display: none;
+  }
+  .case-select {
+    display: block;
+  }
+  .pane-in {
+    padding-inline: 12px;
+  }
+  .pane-top {
+    padding-inline: 12px;
+  }
+  .timeline .lane,
+  .timeline:has([data-lane]) .lane {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 10px;
+  }
+  .timeline :is(.track, .axis) {
+    grid-column: 1/-1;
+  }
+  .timeline .axis-lane .axis {
+    grid-column: 1/-1;
+  }
+  .choice {
+    width: 112px;
+  }
+  .demo .player {
+    flex-wrap: wrap;
+  }
+  .demo .player output {
+    margin-left: auto;
+  }
+  .demo .player input {
+    flex: 1 0 100%;
+    margin: -8px 0 0;
+  }
+}
+
+/* Without and with flow-wing: one switch for the whole demo. The code has the lines of both, and the change is that lines come and go */
+.ways {
+  display: flex;
+  gap: 6px 14px;
+  align-items: center;
+}
+.ways .label {
+  flex: none;
+  font-size: 15px;
+  color: var(--soft);
+}
+.ways + .cases {
+  margin-top: -8px;
+}
+.ways .label,
+.ways + .cases .label {
+  min-width: 88px;
+}
+.way-buttons {
+  display: flex;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--tint);
+  border: 1px solid var(--control);
+}
+.way-buttons button {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  font-size: 15px;
+  color: var(--soft);
+}
+.way-buttons button:hover {
+  color: var(--ink);
+}
+.demo .way-buttons button[aria-pressed='true'] {
+  background: var(--mark);
+  color: var(--panel);
+  font-weight: 500;
+}
+.versions .line {
+  display: grid;
+  grid-template-rows: 1fr;
+  position: relative;
+  padding-left: 26px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  transition:
+    grid-template-rows 0.5s ease,
+    opacity 0.5s ease,
+    visibility 0.5s;
+}
+.versions .line > span {
+  min-height: 0;
+  overflow: hidden;
+  padding-left: var(--in);
+  text-indent: calc(-1 * var(--in));
+}
+.demo .versions > code {
+  width: auto;
+}
+.demo:not([data-way='plain']) .old,
+.demo[data-way='plain'] .new {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  visibility: hidden;
+}
+/* Marked like a diff: what only this version has, whole lines or words. A line that runs keeps its own color, and its bar */
+/* Its icon says little on its own */
+.demo .marking.icon {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: auto;
+  margin-right: 0;
+  font-size: 14px;
+}
+.demo .marking.icon:not(:last-child) {
+  margin-right: -8px;
+}
+.marking .lucide {
+  box-sizing: content-box;
+  padding: 5px;
+  border-radius: 7px;
+}
+.demo .marking[aria-pressed='true'] {
+  color: var(--ink);
+}
+.marking[aria-pressed='true'] .lucide {
+  background: var(--field);
+}
+.read:is(:has(.code-panel.away), :has(.versions.away)) .marking {
+  visibility: hidden;
+}
+.demo:not(.unmarked) .versions .whole:is(.old, .new):not([data-now]),
+.demo:not(.unmarked) .versions mark {
+  background: color-mix(in srgb, var(--field) 50%, transparent);
+}
+.demo:not(.unmarked) .versions .whole:is(.old, .new)::before {
+  content: '+';
+  position: absolute;
+  left: 9px;
+  color: var(--mark);
+  font-weight: 700;
+}
+.demo:not(.unmarked) .versions .old.whole::before {
+  content: '\2212';
+}
+.versions mark {
+  background: none;
+  color: inherit;
+  border-radius: 3px;
+}
+.log .silent {
+  opacity: 0.7;
+}
+/* On a phone the switch stays in view, so that the code can be seen changing */
+@container (max-width:540px) {
+  .demo-in:has(.ways) {
+    display: flex;
+    flex-direction: column;
+  }
+  .demo .ways {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    margin: 0 -4px;
+    padding: 6px 4px;
+    background: var(--panel);
+  }
+  .ways .label {
+    display: none;
+  }
+  .way-buttons {
+    flex: 1;
+  }
+  .way-buttons button {
+    flex: 1;
+    padding: 0 8px;
+  }
+  .ways + .cases {
+    margin-top: -12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .versions .line {
+    transition: none;
+  }
+}

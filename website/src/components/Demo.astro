@@ -1,0 +1,166 @@
+---
+// The box of a demo: cases, the run as a timeline or a diagram, a player, the code and the log. src/browser/demo-view.js fills it in.
+// `main` is the path of the file with the flows, if it isn't the first. `plain` is the same code without flow-wing, if there is one.
+// `parts` are the names that make up the flows: other code is folded. `recorded` has the runs, unless src/browser/demos/ makes them.
+import { basename, dirname } from 'node:path/posix';
+import Open from 'lucide-static/icons/chevron-right.svg';
+import Diff from 'lucide-static/icons/diff.svg';
+import Across from 'lucide-static/icons/move-horizontal.svg';
+import Down from 'lucide-static/icons/move-vertical.svg';
+import { linksOf } from '../code/links.js';
+import { codeLines } from '../code/lines.js';
+import { slug } from '../code/slug.js';
+import { linesOfSteps } from '../code/steps.js';
+import { fit } from '../code/fit.js';
+import { twoVersions } from '../code/two-versions.js';
+import '../styles/site.css'; // the base of the next one
+import '../styles/demo.css';
+
+const { name, title, about, command = '', plain, parts, codeOfSteps, recorded, canChoose = false } = Astro.props;
+
+// Two versions of a code: a line that is too long goes on below, so each statement can have its own line.
+// One version: as narrow as the code can be without breaking up `flow(name, async (…) => {`
+const width = plain ? 84 : 74;
+const fitted = async (code) => (await fit(code, width)).trimEnd();
+const files = await Promise.all(Astro.props.files.map(async ({ path, code }) => ({ path, code: await fitted(code) })));
+const main = files.find(({ path }) => path === Astro.props.main) ?? files[0];
+const others = files.filter((file) => file !== main);
+
+const linesOf = (file) => codeLines(file.code, file === main ? parts : undefined, linksOf(file, files));
+const places = linesOfSteps(main.code, codeOfSteps);
+const shown = plain ? twoVersions(await fitted(plain), main, files, places) : { code: linesOf(main), places };
+const idOf = ({ path }) => slug(basename(path));
+---
+
+<div class="run demo" id="demo" data-demo={name}>
+  <div class="demo-in">
+    {recorded && (
+      <script
+        type="application/json"
+        class="recorded"
+        is:inline
+        set:html={JSON.stringify(recorded).replaceAll('<', '\\u003c')}
+      />
+    )}
+    <h2 class="demo-title">{title}</h2>
+    <p class="about">{about}</p>
+    {plain && (
+      <div class="ways">
+        <span class="label" aria-hidden="true">
+          Run it
+        </span>
+        <div class="way-buttons" role="group" aria-label="Run it">
+          <button type="button" data-way="plain" aria-pressed="false">
+            Without flow-wing
+          </button>
+          <button type="button" data-way="flow" aria-pressed="true">
+            With flow-wing
+          </button>
+        </div>
+      </div>
+    )}
+    <div class="cases">
+      <span class="label" aria-hidden="true">
+        What happens
+      </span>
+      <div class="case-buttons" role="group" aria-label="What happens"></div>
+      <select class="case-select" aria-label="What happens"></select>
+    </div>
+
+    <div class="watch pane" data-full="the run">
+      <div class="pane-top">
+        <div class="switch views" role="group" aria-label="How to see the run">
+          <button type="button" data-shows="timeline" aria-pressed="true">
+            Timeline
+          </button>
+          <button type="button" data-shows="diagram" aria-pressed="false">
+            Diagram
+          </button>
+        </div>
+        <button type="button" class="turn icon">
+          <Across />
+          <Down />
+        </button>
+      </div>
+      <div class="pane-in">
+        <div class="timeline" data-panel="timeline"></div>
+        <div class="flow-picture away" data-panel="diagram"></div>
+        <div class="controls player"></div>
+        <div class="outcome"></div>
+        <div class="hidden" role="status"></div>
+        <slot name="below" />
+        {canChoose && (
+          <button type="button" class="all-well">
+            Make everything work
+          </button>
+        )}
+      </div>
+    </div>
+
+    <div class="read pane" data-full="code and log">
+      <div class="pane-top">
+        <div class="switch tabs" role="group" aria-label="What to read">
+          <button type="button" data-shows="code" aria-pressed="true">
+            Code
+          </button>
+          <button type="button" data-shows="log" aria-pressed="false">
+            Log
+          </button>
+        </div>
+        {plain && (
+          <button
+            type="button"
+            class="marking icon"
+            aria-pressed="true"
+            aria-label="Changes: mark what flow-wing changes"
+            title="Mark the changes"
+          >
+            <Diff />
+            Changes
+          </button>
+        )}
+      </div>
+      <div class="code-panel" data-panel="code">
+        {others.length > 0 && (
+          <>
+            <button type="button" class="open-file" aria-expanded="false">
+              <Open />
+              <span>
+                {basename(dirname(main.path))}/<span class="file-name">{basename(main.path)}</span>
+              </span>
+              <span class="count">{files.length} files</span>
+            </button>
+            <div class="files" role="group" aria-label="Files" hidden>
+              {files.map((file) => (
+                <button type="button" data-file={idOf(file)} aria-pressed={String(file === main)}>
+                  {basename(file.path)}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+        <div
+          class:list={['source', { versions: plain }]}
+          data-of={others.length > 0 ? idOf(main) : undefined}
+          data-lines={JSON.stringify(shown.places)}
+          data-plain-lines={shown.plainPlaces && JSON.stringify(shown.plainPlaces)}
+          tabindex="0"
+          role="region"
+          aria-label="The code"
+        >
+          <code set:html={shown.code} />
+        </div>
+        {others.map((file) => (
+          <div class="source away" data-of={idOf(file)} tabindex="0" role="region" aria-label={basename(file.path)}>
+            <code set:html={linesOf(file)} />
+          </div>
+        ))}
+      </div>
+      <pre class="log away" data-panel="log" data-command={command} tabindex="0" aria-label="The log"></pre>
+    </div>
+  </div>
+</div>
+
+<script>
+  import '../browser/demos.js';
+</script>

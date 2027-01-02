@@ -1,0 +1,157 @@
+---
+// The picture at the headline: a flow that goes along the upper edge of the logo's first feather. That is what you write.
+import Again from 'lucide-static/icons/rotate-ccw.svg';
+import FlowDrawing from './FlowDrawing.astro';
+
+const wide = {
+  name: 'wide',
+  width: 640,
+  height: 234,
+  edge: [
+    [28, 182],
+    [226, 192],
+    [256, 62],
+    [548, 42],
+  ],
+  lowerEdge: [
+    [424, 94],
+    [400, 240],
+  ],
+  undoCurve: [
+    [390, 250],
+    [275, 240],
+  ],
+  undoLabel: [100, 230],
+  around: [
+    { settingsAt: [78, 134, 190], bricksAt: [250], label: [-28, -46] },
+    { settingsAt: [-118, -62], bricksAt: [126, 74], label: [-34, -12] },
+    { settingsAt: [-118, -62], bricksAt: [130], label: [-34, -12] },
+    { settingsAt: [90, 146], bricksAt: [-28, 28], label: [0, -34] },
+  ],
+};
+// For phones: steeper, so that it is as easy to read
+const narrow = {
+  name: 'narrow',
+  width: 351,
+  height: 290,
+  edge: [
+    [28, 240],
+    [140, 250],
+    [150, 62],
+    [250, 48],
+  ],
+  lowerEdge: [
+    [232, 130],
+    [200, 290],
+  ],
+  undoCurve: [
+    [180, 170],
+    [350, 290],
+  ],
+  undoLabel: [90, 286],
+  around: [
+    { settingsAt: [78, 134, 190], bricksAt: [250], label: [-28, -46] },
+    { settingsAt: [-153, -98], bricksAt: [162, 80], label: [-39, -14] },
+    { settingsAt: [-153, -98], bricksAt: [162], label: [-39, -14] },
+    { settingsAt: [95, -140], bricksAt: [-28, 28], label: [0, -36] },
+  ],
+};
+---
+
+<figure class="happy-path">
+  <FlowDrawing {...wide} />
+  <FlowDrawing {...narrow} />
+  <!-- Finishes the headline, and comes when the path is drawn and the pieces follow -->
+  <figcaption>
+    flow-wing adds the pieces
+    <br />
+    that make it reliable
+  </figcaption>
+  <button type="button" aria-label="Play the picture again" title="Play again">
+    <Again />
+  </button>
+</figure>
+
+<style>
+  figure {
+    container-type: inline-size;
+    position: relative;
+    max-width: 660px;
+  }
+  /* In the empty corner below the path. It grows with the picture */
+  figcaption {
+    position: absolute;
+    right: 0;
+    bottom: 6.5cqw;
+    font-size: 3.7cqw;
+    font-style: italic;
+    font-weight: 700;
+    line-height: 1.3;
+    text-align: right;
+  }
+  button {
+    position: absolute;
+    right: -13px;
+    bottom: -14px;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    cursor: pointer;
+  }
+  figure > :global(.narrow) {
+    display: none;
+  }
+  @media (max-width: 560px) {
+    figure {
+      width: 100%;
+      max-width: 400px;
+      margin-inline: auto;
+    }
+    figure > :global(.wide) {
+      display: none;
+    }
+    figure > :global(.narrow) {
+      display: block;
+    }
+    figcaption {
+      position: static;
+      margin-top: 14px;
+      font-size: 20px;
+    }
+    button {
+      right: auto;
+      left: -13px;
+      bottom: 4px;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    figcaption {
+      animation: come 0.3s 1.5s both;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    button {
+      display: none;
+    }
+  }
+  @keyframes come {
+    from {
+      opacity: 0;
+    }
+  }
+</style>
+
+<script>
+  const picture = document.querySelector('.happy-path')!;
+  picture.querySelector('button')!.addEventListener('click', () => {
+    for (const animation of picture.getAnimations({ subtree: true })) {
+      animation.currentTime = 0;
+      animation.play();
+    }
+  });
+</script>

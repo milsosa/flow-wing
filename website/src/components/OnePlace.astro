@@ -1,0 +1,82 @@
+---
+import Code from './Code.astro';
+
+const code = `
+const flow = createFlow({
+  timeout: 2000,
+  retry: { attempts: 3 },
+});
+
+const sendInvoice = flow('sendInvoice', async (order: Order, { run }) => {
+  const customer = await run(loadCustomer, order);
+  const pdf = await run(createPdf, { order, customer }, {
+    timeout: 10_000, // needs more time
+  });
+  await run(sendEmail, { to: customer.email, pdf }, {
+    retry: false, // the customer should get one email
+  });
+});
+
+const runner = createRunner({ hooks: logTo(console) });
+await runner.run(sendInvoice, order);`;
+---
+
+<section class="band tint">
+  <div class="in stackv">
+    <h2>Protect all steps in one place, and adjust the ones that differ</h2>
+    <div class="beside">
+      <Code code={code} />
+      <div class="say">
+        <div>
+          <h3>Set it once</h3>
+          <p>
+            <code>createFlow</code> gives every step of its flows a time limit and retries. <code>createRunner</code>{' '}
+            logs every run of your app.
+          </p>
+        </div>
+        <div>
+          <h3>Adjust it for one step</h3>
+          <p>The PDF needs more time, and the customer should get one email. Each says so where it is called.</p>
+        </div>
+        <div>
+          <h3>Steps stay plain functions</h3>
+          <p>
+            <code>loadCustomer</code> knows nothing about flow-wing. You can call it and test it without.
+          </p>
+        </div>
+        <div>
+          <h3>Errors say where</h3>
+          <p>
+            <code>sendInvoice &gt; createPdf: took longer than 10000 ms</code>. You throw and catch as usual.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  .stackv {
+    gap: 24px;
+  }
+  .beside {
+    display: grid;
+    gap: clamp(24px, 4vw, 56px);
+  }
+  .say {
+    display: grid;
+    gap: 24px;
+    align-content: start;
+  }
+  .say h3 {
+    margin-bottom: 4px;
+  }
+  @media (min-width: 861px) {
+    .beside {
+      grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    }
+    .beside :global(pre) {
+      font-size: 13px;
+    }
+  }
+</style>

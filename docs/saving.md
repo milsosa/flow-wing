@@ -7,6 +7,10 @@ starts the run again, and the steps that were done give back their saved output.
 This makes one flow in one service reliable. Between services that should work without each other, it doesn't replace events or a
 queue: see [Where it fits](../README.md#where-it-fits).
 
+<!-- website: crash.md --><!-- /website -->
+
+## Giving a run a journal
+
 The flow stays the same. The run, or the [runner](running.md) of your app, gets a `journal`, which remembers what each step did.
 For Cloudflare Workflows, install `@flow-wing/cloudflare`:
 
@@ -59,7 +63,10 @@ Besides its `name`, a step has a `kind`, which is `step` or `undo`, and a `posit
 A run that carries on gets the code that is there now. If a step that it has done has another name or place in that code, the step can
 run again, and charge a card twice. Some platforms notice such a change and stop the run, but not all of them.
 
-So leave a flow as it is while runs of it are open. Add the changed flow next to it, as a workflow of its own on your platform, and
+> [!IMPORTANT]
+> Leave a flow as it is while runs of it are open.
+
+Add the changed flow next to it, as a workflow of its own on your platform, and
 start new runs with that one. Remove the old flow when its last run has ended.
 
 ## Cancelling
@@ -143,3 +150,5 @@ const invoice = flow('invoice', async (order: Order, { run, context }: FlowScope
   if (!(await run(isPaid, order))) await run(sendReminder, order);
 });
 ```
+
+<!-- website: own-store.md --><!-- /website -->

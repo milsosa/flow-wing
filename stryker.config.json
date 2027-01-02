@@ -5,7 +5,7 @@
   "coverageAnalysis": "perTest",
   "mutate": ["packages/*/src/**/*.ts", "!packages/core/src/index.ts"],
   "ignoreStatic": true,
-  "ignorePatterns": ["docs", "coverage", "dist"],
+  "ignorePatterns": ["docs", "website", "coverage", "dist"],
   "timeoutMS": 3000,
   "reporters": ["clear-text", "progress-append-only"],
   "clearTextReporter": { "allowColor": false, "logTests": false, "reportTests": false, "reportScoreTable": true },

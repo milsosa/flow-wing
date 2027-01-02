@@ -1,0 +1,22 @@
+---
+// The demo on the home page: the same trip without and with flow-wing. src/browser/demos/trip.js runs both versions
+import plain from '../../demo-code/trip/plain.ts?raw';
+import services from '../../demo-code/trip/services.ts?raw';
+import { codeOfSteps } from '../../demo-code/trip/steps.json';
+import trip from '../../demo-code/trip/trip.ts?raw';
+import Demo from './Demo.astro';
+---
+
+<Demo
+  name="trip"
+  title="Reserve a flight and a hotel"
+  about="Choose what goes wrong. Each change really runs in your browser, with made-up services. Without flow-wing, it is plain async code to which nobody has added time limits, retries or undo."
+  command="node trip.ts"
+  files={[
+    { path: 'trip/trip.ts', code: trip },
+    { path: 'trip/services.ts', code: services },
+  ]}
+  plain={plain}
+  codeOfSteps={codeOfSteps}
+  canChoose
+/>

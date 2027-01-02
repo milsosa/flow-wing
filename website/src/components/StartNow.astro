@@ -1,0 +1,79 @@
+---
+import { guides } from '../code/guides.js';
+import Install from './Install.astro';
+
+const shown = [
+  ['start.html', 'Install it and run a first flow'],
+  ['steps.html', 'Put a flow together'],
+  ['failures.html', 'Time limits, retries, cancelling, undoing'],
+  ['running.html', 'In an app, and when it stops'],
+  ['hooks.html', 'Logs, metrics, traces and alerts'],
+  ['saving.html', 'Plug in a journal, and carry on after a crash'],
+  ['plugins.html', 'Limits, caches, locks and more to copy'],
+  ['extending.html', 'Write a plugin of your own'],
+];
+const nameOf = (page) => guides.find((guide) => guide.page === page).name; // the same as in the menu
+---
+
+<section class="band tint">
+  <div class="in stackv">
+    <div class="two">
+      <div class="stackv">
+        <h2>Start with one flow</h2>
+        <p>The rest of your application can stay as it is.</p>
+      </div>
+      <Install />
+    </div>
+    <div class="guides">
+      {shown.map(([page, about]) => (
+        <a href={page}>
+          <h3>{nameOf(page)}</h3>
+          <span>{about}</span>
+        </a>
+      ))}
+    </div>
+  </div>
+</section>
+
+<style>
+  .in {
+    gap: 28px;
+  }
+  .two {
+    align-items: center;
+  }
+  .guides {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 20px clamp(16px, 2vw, 28px);
+  }
+  .guides a {
+    display: grid;
+    gap: 4px;
+    align-content: start;
+    padding: 18px 0;
+    border-top: 1px solid var(--line);
+    text-decoration: none;
+  }
+  .guides h3 {
+    font-weight: 500;
+    font-size: 18px;
+  }
+  .guides span {
+    color: var(--soft);
+    font-size: 16px;
+  }
+  .guides a:hover h3 {
+    text-decoration: underline;
+  }
+  @media (max-width: 1020px) {
+    .guides {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (max-width: 560px) {
+    .guides {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>

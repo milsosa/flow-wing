@@ -1,0 +1,99 @@
+{
+ "atOnce": [
+  {
+   "row": "User",
+   "from": 0,
+   "to": 500,
+   "end": "done",
+   "note": "done"
+  },
+  {
+   "row": "Orders",
+   "from": 0,
+   "to": 1100,
+   "end": "done",
+   "note": "done"
+  },
+  {
+   "row": "Plan",
+   "from": 0,
+   "to": 300,
+   "end": "done",
+   "note": "done"
+  },
+  {
+   "row": "Report",
+   "from": 1100,
+   "to": 1500,
+   "end": "done",
+   "note": "done"
+  }
+ ],
+ "tryAgain": [
+  {
+   "row": "Payment",
+   "from": 0,
+   "to": 2000,
+   "end": "failed",
+   "note": "too slow"
+  },
+  {
+   "row": "Payment",
+   "from": 2510,
+   "to": 2910,
+   "end": "failed",
+   "note": "busy"
+  },
+  {
+   "row": "Payment",
+   "from": 3410,
+   "to": 4010,
+   "end": "done",
+   "note": "done"
+  },
+  {
+   "row": "Receipt",
+   "from": 4010,
+   "to": 4410,
+   "end": "done",
+   "note": "done"
+  }
+ ],
+ "list": [
+  {
+   "row": "Photo 1",
+   "from": 0,
+   "to": 600,
+   "end": "done",
+   "note": "done"
+  },
+  {
+   "row": "Photo 2",
+   "from": 0,
+   "to": 300,
+   "end": "done",
+   "note": "done"
+  },
+  {
+   "row": "Photo 3",
+   "from": 300,
+   "to": 800,
+   "end": "done",
+   "note": "done"
+  },
+  {
+   "row": "Photo 4",
+   "from": 600,
+   "to": 1000,
+   "end": "done",
+   "note": "done"
+  },
+  {
+   "row": "Photo 5",
+   "from": 800,
+   "to": 1100,
+   "end": "done",
+   "note": "done"
+  }
+ ]
+}

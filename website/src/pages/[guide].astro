@@ -1,0 +1,27 @@
+---
+import CrashDemo from '../components/CrashDemo.astro';
+import InvoiceDemo from '../components/InvoiceDemo.astro';
+import { guides } from '../code/guides.js';
+import { renderPage } from '../code/markdown.js';
+import GuidePage from '../layouts/GuidePage.astro';
+
+export const getStaticPaths = () => guides.map((guide) => ({ params: { guide: guide.path }, props: { guide } }));
+
+const { guide } = Astro.props;
+const { html, headings } = await renderPage(guide.text, guide.source);
+// A demo stands where the text has `[[demo name]]`: every second part is the name of one
+const demos = { crash: CrashDemo, invoice: InvoiceDemo };
+const parts = html
+  .split(/<p>\[\[demo (\S+)\]\]<\/p>/)
+  .map((part, index) => (index % 2 ? { Demo: demos[part] } : { text: part }));
+---
+
+<GuidePage {guide} {headings}>
+  {parts.map(({ text, Demo }) => (Demo ? <Demo /> : <div class="text" set:html={text} />))}
+</GuidePage>
+
+<script>
+  import '../browser/copy.js';
+  import { playPictures } from '../browser/player.js';
+  playPictures();
+</script>

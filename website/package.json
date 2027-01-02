@@ -1,0 +1,49 @@
+{
+  "name": "flow-wing-website",
+  "private": true,
+  "description": "The website of flow-wing. Not part of the npm packages.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "check": "node --no-warnings check/pages.js",
+    "check:format": "prettier --check .",
+    "check:recipes": "node guides/check/check.js",
+    "examples": "node --no-warnings tools/collect-examples/index.ts .. src/data/examples.json",
+    "flows": "node --no-warnings tools/pictures/build.ts",
+    "record:ordinary": "node --no-warnings demo-code/ordinary-javascript/record.ts src/data/ordinary-javascript.json",
+    "record:photos": "node --no-warnings demo-code/photo-upload/record.ts src/data/photo-upload-runs.json",
+    "record:crash": "node --no-warnings demo-code/crash/record.ts src/data/crash.json"
+  },
+  "dependencies": {
+    "@flow-wing/core": "link:../packages/core",
+    "@fontsource-variable/familjen-grotesk": "^6.0.3",
+    "@fontsource-variable/fira-code": "^6.0.2",
+    "@primer/octicons": "^19.44.0",
+    "astro": "^7.5.8",
+    "lucide-static": "^1.98.0",
+    "markdown-it": "^15.3.0",
+    "minisearch": "^7.3.0",
+    "prettier": "^3.10.3",
+    "shiki": "^4.8.3",
+    "typescript": "^5.9.3"
+  },
+  "devDependencies": {
+    "@hono/node-server": "^2.2.0",
+    "@types/node": "^24.19.5",
+    "axe-core": "^4.14.1",
+    "cockatiel": "^4.0.0",
+    "hono": "^5.0.8",
+    "keyv": "^6.2.0",
+    "p-limit": "^7.3.3",
+    "p-throttle": "^8.1.1",
+    "pino": "^10.4.0",
+    "playwright-core": "^1.66.1",
+    "prettier-plugin-astro": "^1.1.2",
+    "prom-client": "^15.1.3"
+  }
+}

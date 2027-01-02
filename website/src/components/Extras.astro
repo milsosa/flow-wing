@@ -1,0 +1,113 @@
+---
+// What can be added to flow-wing, each as a highlighted card: what you gain, the code for it, and the guide
+import Eye from 'lucide-static/icons/eye.svg';
+import NotebookPen from 'lucide-static/icons/notebook-pen.svg';
+import Plug from 'lucide-static/icons/plug.svg';
+import Code from './Code.astro';
+
+const extras = [
+  {
+    Icon: Eye,
+    gain: 'See every step',
+    text: 'Send logs, metrics and traces where you need them. Hooks only watch, so your flows run as before.',
+    code: 'createRunner({\n  hooks: logTo(console),\n});',
+    guide: ['hooks.html', 'Hooks'],
+  },
+  {
+    Icon: Plug,
+    gain: 'Extend a step without changing it',
+    text: 'Reuse data you already loaded, or let steps take turns. A plugin is a few lines, your own or from a recipe.',
+    code: "run(loadRate, 'EUR', {\n  cache: (currency) => currency,\n});",
+    guide: ['plugins.html', 'Plugins'],
+  },
+  {
+    Icon: NotebookPen,
+    gain: 'Carry on after a crash',
+    text: 'Plug in a journal that saves what each step did. When the run starts again, finished steps give back their saved result.',
+    code: 'createRunner({\n  journal: (id) => saveIn(db, id),\n});',
+    guide: ['saving.html', 'After a crash'],
+  },
+];
+---
+
+<section class="band">
+  <div class="in stackv">
+    <h2>Add more when your app needs it</h2>
+    <p>
+      Time limits, retries, undo and cancelling are built in. The rest plugs in like bricks, in the setup or beside a
+      step, so the happy path stays easy to read.
+    </p>
+    <ul>
+      {extras.map(({ Icon, gain, text, code, guide: [page, name] }) => (
+        <li>
+          <h3>
+            <Icon />
+            {gain}
+          </h3>
+          <p>{text}</p>
+          <Code code={code} />
+          <a href={page}>{name}</a>
+        </li>
+      ))}
+    </ul>
+  </div>
+</section>
+
+<style>
+  ul {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px;
+    margin-top: 12px;
+    padding: 0;
+    list-style: none;
+  }
+  /* The parts of the cards stand on the same lines */
+  li {
+    display: grid;
+    grid-row: span 4;
+    grid-template-rows: subgrid;
+    gap: 10px;
+    padding: 22px;
+    border-radius: 10px;
+    background: var(--field);
+    color: var(--field-ink);
+  }
+  li :global(.code) {
+    margin-top: 6px;
+    padding: 12px 14px;
+    border: 0;
+    color: var(--ink);
+  }
+  li :global(pre) {
+    font-size: 13px;
+  }
+  h3 {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    text-wrap: balance;
+  }
+  h3 :global(svg) {
+    flex: none;
+    width: 22px;
+    height: 22px;
+  }
+  a {
+    justify-self: start;
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin-bottom: -10px;
+    font-weight: 700;
+  }
+  @media (max-width: 900px) {
+    ul {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    li {
+      grid-row: auto;
+      grid-template-rows: none;
+    }
+  }
+</style>

@@ -1,0 +1,39 @@
+---
+// A page with one example: its demo over the full width, and text below it
+import '../styles/text.css';
+import ArrowLeft from 'lucide-static/icons/arrow-left.svg';
+import Steps from '../components/Steps.astro';
+import { examplePages } from '../code/examples.js';
+import Page from './Page.astro';
+
+const { title, about, page } = Astro.props;
+---
+
+<Page title={`${title}, flow-wing`} about={about} section="examples">
+  <div class="example">
+    <a class="up" href="examples.html">
+      <ArrowLeft />
+      All examples
+    </a>
+    <slot />
+    <Steps label="Other examples" pages={examplePages} {page} />
+  </div>
+</Page>
+
+<style>
+  .example {
+    padding: 16px var(--edge) 64px;
+  }
+  .up {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    color: var(--soft);
+    font-size: 15px;
+    text-decoration: none;
+  }
+  .up:hover {
+    color: var(--ink);
+  }
+</style>

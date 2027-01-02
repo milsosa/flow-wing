@@ -61,7 +61,8 @@ It fits code that you already have:
 
 - **Your code stays as it is.** Steps are the functions you already have, so they work and can be tested without flow-wing, and errors are thrown and caught as usual.
 - **Protection is set once.** A step that differs says so where it is called.
-- **You can start with one flow.** There are no dependencies to add, and the rest of the application doesn't change.
+- **You can start with one flow.** There are no dependencies to add, and the rest of the application doesn't change:
+  see [From plain code to a flow](docs/from-plain-code.md).
 - **The same flow runs in more than one place:** in plain Node.js, in a test, or on a platform that saves its steps.
 
 Something else is a better fit when:
@@ -108,9 +109,15 @@ the calls it makes:
 
 ![The flight and the hotel are searched at once. Then both are reserved, the hotel turns out to be full, and the flight is released](docs/pictures/reserve-trip.svg)
 
+<!-- website: watch-the-trip.md -->
+
 Run it with a real web server: [examples/reserve-trip.ts](examples/reserve-trip.ts).
 
+<!-- /website -->
+
 ## Try it
+
+<!-- website: first-run.md -->
 
 Save this as `invoice.ts`, and run it with `node invoice.ts`:
 
@@ -164,6 +171,8 @@ To jane@example.com: Jane, invoice 42, tax 19%, without logo
 ok        sendInvoice > sendEmail (0 ms)
 ok        sendInvoice (130 ms)
 ```
+
+<!-- /website -->
 
 ## The whole API
 
@@ -228,6 +237,8 @@ A few things to keep in mind:
 - [Coming from previous versions](docs/migration.md)
 
 ## Development
+
+The library is in `packages/`, and the website is in [`website/`](website/README.md), with packages of its own.
 
 To work on flow-wing itself, [install pnpm](https://pnpm.io/installation) and run `pnpm install`. Then `pnpm test`,
 `pnpm typecheck` and `pnpm lint` check the source, `pnpm test:package` checks the built package, `pnpm bench` measures what a

@@ -1,0 +1,669 @@
+:root {
+  color-scheme: light dark;
+  --edge: max(5vw, 16px, (100vw - 1200px)/2);
+  --mono: 'Fira Code Variable', ui-monospace, Menlo, Consolas, monospace;
+  /* The same colors as the pictures in the guides */
+  --done: light-dark(#1d4ed8, #7db4ff);
+  --failed: light-dark(#dc2626, #ff8a8a);
+  --undone: light-dark(#b45309, #fbb055);
+}
+/* The colors of code. None of them looks like a run that failed or was undone */
+:root {
+  --c-word: light-dark(#6d28d9, #c4a7ff);
+  --c-text: light-dark(#0c6a62, #7fd6b5);
+  --c-call: light-dark(#a21c74, #f2a6da);
+  --c-type: light-dark(#0e6b85, #8fd3e8);
+  --c-note: light-dark(#5f5676, #a79dbd);
+}
+/* field: the large area behind the title. pick: what is chosen or running */
+:root {
+  --field: light-dark(#d9ceff, #352a5f);
+  --field-ink: light-dark(#24164f, #f5f1ff);
+  --wing: light-dark(#c8b9ff, #443775);
+  --mark: light-dark(#3d2691, #d9ceff);
+  --pick: light-dark(#34207c, #d9ceff);
+  --pick-ink: light-dark(#fff, #24164f);
+  --button: light-dark(#34207c, #d9ceff);
+  --button-ink: light-dark(#fff, #24164f);
+  --close: light-dark(#2a1a5e, #352a5f);
+  --close-ink: #f5f1ff;
+  --word: var(--ink);
+  --bg: light-dark(#fff, #17131f);
+  --ink: light-dark(#24183f, #f1edf9);
+  --soft: light-dark(#645b7b, #b8afcb);
+  --line: light-dark(#e0daee, #3d3553);
+  --panel: light-dark(#fff, #1a1526);
+  --control: light-dark(#8c83a3, #7b7199);
+  --tint: light-dark(#f7f5ff, #1f1a2e);
+}
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+* {
+  box-sizing: border-box;
+  min-width: 0;
+}
+html {
+  scroll-padding-top: 24px;
+  overflow-x: clip;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font:
+    400 17px/1.55 'Familjen Grotesk Variable',
+    system-ui,
+    sans-serif;
+  overflow-x: clip;
+}
+.band {
+  padding: clamp(36px, 5vw, 76px) var(--edge);
+}
+.in {
+  max-width: 1200px;
+  margin: auto;
+}
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+figure,
+pre {
+  margin: 0;
+}
+h1 {
+  font-size: clamp(34px, 5vw, 52px);
+  line-height: 1.04;
+  letter-spacing: -0.02em;
+  font-weight: 700;
+  max-width: 15em;
+  text-wrap: balance;
+}
+h2 {
+  font-size: clamp(28px, 3.6vw, 38px);
+  line-height: 1.08;
+  letter-spacing: -0.015em;
+  font-weight: 700;
+  max-width: 20em;
+  text-wrap: balance;
+}
+h3 {
+  font-size: 20px;
+  line-height: 1.25;
+  font-weight: 700;
+}
+p {
+  max-width: 64ch;
+}
+a {
+  color: inherit;
+  text-underline-offset: 3px;
+}
+a:focus-visible,
+button:focus-visible,
+select:focus-visible {
+  outline: 3px solid var(--done);
+  outline-offset: 2px;
+}
+code {
+  font-family: var(--mono);
+  font-size: 0.86em;
+  overflow-wrap: anywhere;
+}
+pre {
+  font: 400 14px/1.7 var(--mono);
+  font-variant-ligatures: none;
+  overflow-x: auto;
+  tab-size: 2;
+}
+pre code {
+  font: inherit;
+  overflow-wrap: normal;
+}
+.c-word {
+  color: var(--c-word);
+}
+.c-text {
+  color: var(--c-text);
+}
+.c-call {
+  color: var(--c-call);
+}
+.c-type {
+  color: var(--c-type);
+}
+.c-note {
+  color: var(--c-note);
+}
+.field {
+  background: var(--field);
+  color: var(--field-ink);
+}
+
+.field :focus-visible {
+  outline-color: currentColor;
+}
+.tint {
+  background: var(--tint);
+}
+.soft {
+  color: var(--soft);
+}
+.skip {
+  position: absolute;
+  z-index: 10;
+  left: 16px;
+  top: -80px;
+  background: var(--button);
+  color: var(--button-ink);
+  padding: 12px 16px;
+  border-radius: 8px;
+}
+.skip:focus {
+  top: 16px;
+}
+nav a[aria-current] {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 7px;
+}
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 24px;
+  padding: 14px var(--edge);
+  background: var(--field);
+  color: var(--field-ink);
+}
+nav a {
+  text-decoration: none;
+  font-weight: 400;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+nav a:hover {
+  text-decoration: underline;
+}
+nav .brand {
+  font-weight: 700;
+  font-size: 21px;
+  margin-right: auto;
+}
+.brand svg {
+  width: 43px;
+  height: 32px;
+  fill: var(--mark, currentColor);
+}
+.run :focus-visible {
+  outline-color: var(--done);
+}
+:is(.pic img, .picture) {
+  border: 1px solid var(--line);
+}
+.btn {
+  font-family: inherit;
+  font-weight: 700;
+  font-size: 16px;
+  line-height: 1;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 8px;
+  border: 2px solid currentColor;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+.btn.full {
+  background: var(--button);
+  color: var(--button-ink);
+  border-color: var(--button);
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+.two {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: clamp(24px, 4vw, 56px);
+}
+.three {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(20px, 3vw, 40px);
+}
+.stackv {
+  display: grid;
+  gap: 16px;
+  align-content: start;
+}
+.code {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 18px 20px;
+}
+/* A run drawn over time */
+.run {
+  background: var(--panel);
+  color: var(--ink);
+  border-radius: 10px;
+  overflow: clip;
+}
+.run {
+  --names: 180px;
+}
+.lane {
+  display: grid;
+  grid-template-columns: var(--names) minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+  min-height: 46px;
+}
+.lane .name {
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.2;
+}
+.lane select {
+  width: 100%;
+}
+select {
+  font-family: inherit;
+  font-weight: 500;
+  font-size: 16px;
+  line-height: 1;
+  min-height: 44px;
+  padding: 0 6px;
+  border: 1px solid var(--control);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--ink);
+  cursor: pointer;
+}
+.track,
+.player {
+  forced-color-adjust: none;
+}
+.track {
+  position: relative;
+  height: 46px;
+}
+.bar {
+  position: absolute;
+  top: calc(50% - 1px);
+  height: 2px;
+  background: var(--c);
+  transform-origin: 0 0;
+}
+.end {
+  position: absolute;
+  top: 50%;
+  width: 9px;
+  height: 9px;
+  margin: -4.5px 0 0 -4.5px;
+  border-radius: 50%;
+  background: var(--c);
+}
+/* The line stops at a bar */
+.failed .end,
+.stopped .end {
+  width: 2px;
+  height: 14px;
+  margin: -7px 0 0 -1px;
+  border-radius: 0;
+}
+/* A ring, so that undone differs from done and failed without its color too */
+.undone .end {
+  background: var(--panel);
+  border: 2px solid var(--c);
+}
+.note {
+  position: absolute;
+  top: 1px;
+  font-size: 13px;
+  line-height: 1.2;
+  color: var(--soft);
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+.note.last {
+  transform: translateX(-100%);
+  margin-left: 5px;
+}
+.note.first {
+  transform: none;
+  margin-left: -5px;
+}
+.note.under {
+  top: auto;
+  bottom: 1px;
+}
+.done {
+  --c: var(--done);
+}
+.failed,
+.stopped {
+  --c: var(--failed);
+}
+.undone {
+  --c: var(--undone);
+  --go: var(--c);
+}
+.waiting .bar {
+  height: 0;
+  top: 50%;
+  background: none;
+  border-top: 1px dashed var(--soft);
+}
+.axis {
+  position: relative;
+  height: 20px;
+  font-size: 13px;
+  color: var(--soft);
+}
+.axis span {
+  position: absolute;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.axis span:first-child {
+  transform: none;
+}
+/* A terminal, dark on a light page too */
+.log {
+  color-scheme: dark;
+  background: #0f0c16;
+  color: var(--ink);
+  border: 1px solid light-dark(transparent, var(--line));
+  border-radius: 10px;
+  padding: 14px 18px;
+  font-size: 13px;
+  line-height: 1.65;
+}
+.log .command {
+  color: var(--soft);
+}
+.log :is(.done, .failed, .undone) {
+  color: var(--c);
+}
+.play .bar {
+  animation: grow var(--d) linear var(--t) both;
+}
+.play .end,
+.play .note,
+.play .late {
+  animation: show 0.15s var(--t) both;
+}
+.play .hot {
+  animation: hot var(--d) linear var(--t);
+}
+/* The moment that is shown, as a line through all the lanes */
+.run .track::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 calc(100% * var(--now, 0) / var(--all, 1));
+  width: 1px;
+  background: var(--line);
+}
+.run.over .track::after {
+  display: none;
+}
+.player {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  margin: 4px 0 0;
+  color: var(--soft);
+}
+.player .buttons {
+  display: flex;
+  align-items: center;
+  flex: none;
+  margin-left: -13px;
+}
+.player button {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border: 0;
+  padding: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+.player button + button {
+  margin-left: -8px;
+}
+.player button:hover {
+  color: var(--ink);
+}
+.player [data-act='play'] {
+  color: var(--ink);
+}
+.player svg {
+  display: block;
+  width: 18px;
+  height: 18px;
+  margin: auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--icon-line);
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.player input {
+  flex: 1;
+  appearance: none;
+  height: 44px;
+  margin: 0 0 0 8px;
+  background:
+    linear-gradient(var(--ink), var(--ink)) 0 50% / var(--at, 0) 1px no-repeat,
+    linear-gradient(var(--control), var(--control)) 0 50%/100% 1px no-repeat;
+  cursor: pointer;
+}
+.player input::-webkit-slider-thumb {
+  appearance: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--ink);
+  border: 0;
+}
+.player input::-moz-range-thumb {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--ink);
+  border: 0;
+}
+.player output {
+  flex: 1;
+  text-align: right;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.run .player {
+  display: grid;
+  grid-template-columns: var(--names, 140px) minmax(0, 1fr);
+  gap: 0 14px;
+}
+.run .player input {
+  margin: 0 -5px;
+}
+@media (max-width: 560px) {
+  .lane {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    padding-top: 4px;
+  }
+  .track,
+  .axis {
+    margin: 0 8px;
+  }
+  .track {
+    height: 38px;
+  }
+  .run .player {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .run .player input {
+    margin: -8px 3px 0;
+  }
+}
+.picture {
+  display: block;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--panel);
+}
+/* The logo: a wave goes through the feathers, one after the other. Safari only turns them, the others bend them too */
+.brand path {
+  transform-origin: 2px 33px;
+}
+.brand path:nth-child(2) {
+  transform-origin: 13px 39.5px;
+  --n: 1;
+}
+.brand path:nth-child(3) {
+  transform-origin: 25px 44.5px;
+  --n: 2;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .brand:is(:hover, :focus-visible) path {
+    animation: wave 1.5s ease-in-out calc(var(--n, 0) * 0.07s) infinite;
+  }
+  .nav-over .brand:not(:hover, :focus-visible) path {
+    animation: unfold 0.8s ease-out calc(var(--n, 0) * 0.14s) backwards;
+  }
+}
+@keyframes unfold {
+  from {
+    transform: rotate(8deg);
+    opacity: 0;
+  }
+}
+.brand path:nth-child(1) {
+  --up: path('M2 33C25 31 25 2 62 0C46 7 45 35 2 33Z');
+  --down: path('M2 33C20 37.5 27 11 61 6C47 16 39 41 2 33Z');
+}
+.brand path:nth-child(2) {
+  --up: path('M13 39.5C32 39.5 37 19 59 16C48 23 42 44.5 13 39.5Z');
+  --down: path('M13 39.5C28 44 38 26 58 21C49 30 38 49 13 39.5Z');
+}
+.brand path:nth-child(3) {
+  --up: path('M25 44.5C40 44 42 31 55 29.5C47 34 44 48 25 44.5Z');
+  --down: path('M25 44.5C36 48 44 38 54 34.5C49 41 40 52 25 44.5Z');
+}
+@keyframes wave {
+  25% {
+    d: var(--up);
+    transform: rotate(-2.5deg);
+  }
+  75% {
+    d: var(--down);
+    transform: rotate(2.5deg);
+  }
+}
+/* A step that fails looks like any other until it does */
+@keyframes grow {
+  from {
+    transform: scaleX(0);
+    background: var(--go, var(--done));
+  }
+  99.9% {
+    background: var(--go, var(--done));
+  }
+}
+@keyframes show {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes hot {
+  0%,
+  100% {
+    background: color-mix(in srgb, var(--pick) 8%, var(--panel));
+  }
+}
+@media (max-width: 860px) {
+  .two,
+  .three {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 520px) {
+  pre {
+    font-size: 12.5px;
+  }
+  .code {
+    padding: 14px;
+  }
+  nav {
+    gap: 0 18px;
+  }
+}
+@media (max-width: 520px) {
+  nav {
+    gap: 0 15px;
+  }
+  nav a {
+    font-size: 16px;
+    gap: 7px;
+  }
+  nav .brand {
+    font-size: 19px;
+  }
+  .brand svg {
+    width: 34px;
+    height: 26px;
+  }
+}
+
+/* The line under the name starts where the name does */
+.tagline {
+  flex: 0 0 100%;
+  margin: -10px 0 4px;
+  padding-left: 53px;
+  font-size: 15px;
+  line-height: 1.3;
+}
+@media (max-width: 520px) {
+  .tagline {
+    padding-left: 0;
+    font-size: 14px;
+    margin-top: 0;
+  }
+}
+/* Icons from Lucide. The icons of the player have the same line */
+:root {
+  --icon-line: 1.25;
+}
+.lucide {
+  display: block;
+  width: 18px;
+  height: 18px;
+  stroke-width: var(--icon-line);
+}
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

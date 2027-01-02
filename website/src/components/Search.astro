@@ -1,0 +1,138 @@
+---
+// The search over all guides and examples. src/browser/search.js loads what it finds once somebody opens it
+import Magnifier from 'lucide-static/icons/search.svg';
+---
+
+<button type="button" class="search-open" aria-label="Search" aria-keyshortcuts="Control+K Meta+K" title="Search">
+  <Magnifier />
+</button>
+<dialog class="search" aria-label="Search">
+  <div class="inner">
+    <label>
+      <Magnifier />
+      <input
+        type="search"
+        placeholder="Search the guides"
+        aria-label="Search the guides"
+        autocomplete="off"
+        spellcheck="false"
+      />
+    </label>
+    <p role="status"></p>
+    <ul></ul>
+  </div>
+</dialog>
+
+<style>
+  .search-open {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    margin-inline: -10px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    cursor: pointer;
+  }
+  .search-open :global(svg) {
+    width: 20px;
+    height: 20px;
+  }
+  :global(.quiet) .search-open {
+    color: var(--soft);
+  }
+  :global(.quiet) .search-open:hover {
+    color: var(--ink);
+  }
+  dialog {
+    width: min(620px, 100vw - 32px);
+    margin: min(12vh, 90px) auto auto;
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--panel);
+    color: var(--ink);
+  }
+  dialog::backdrop {
+    background: rgb(23 19 31 / 0.45);
+  }
+  .inner {
+    display: flex;
+    flex-direction: column;
+    max-height: 70vh;
+  }
+  label {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 0 16px;
+    border-bottom: 1px solid var(--line);
+    color: var(--soft);
+  }
+  input {
+    flex: 1;
+    min-height: 54px;
+    border: 0;
+    outline: 0;
+    background: none;
+    color: var(--ink);
+    font: inherit;
+  }
+  input::placeholder {
+    color: var(--soft);
+    opacity: 1;
+  }
+  input::-webkit-search-cancel-button {
+    display: none;
+  }
+  p {
+    padding: 14px 16px;
+    color: var(--soft);
+    font-size: 15px;
+  }
+  p:empty {
+    display: none;
+  }
+  ul {
+    margin: 0;
+    padding: 6px;
+    overflow-y: auto;
+    list-style: none;
+  }
+  ul:empty {
+    display: none;
+  }
+  ul :global(a) {
+    display: grid;
+    gap: 2px;
+    padding: 9px 10px;
+    border-radius: 8px;
+    text-decoration: none;
+  }
+  ul :global(a:hover),
+  ul :global(a:focus-visible) {
+    background: var(--tint);
+  }
+  ul :global(.where) {
+    color: var(--soft);
+    font-size: 14px;
+  }
+  ul :global(.around) {
+    overflow: hidden;
+    color: var(--soft);
+    font-size: 14px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  ul :global(mark) {
+    background: none;
+    color: var(--ink);
+    font-weight: 700;
+  }
+</style>
+
+<script>
+  import '../browser/search.js';
+</script>

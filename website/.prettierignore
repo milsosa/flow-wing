@@ -1,0 +1,13 @@
+# Made by scripts
+src/data
+src/browser/flows
+steps.json
+guides/check/out
+pnpm-lock.yaml
+dist
+.astro
+
+# Laid out like trip.ts, so that only real differences are marked
+demo-code/trip/plain.ts
+# The page leaves out its lines that are only there to record
+demo-code/crash/shop.ts

@@ -1,0 +1,152 @@
+---
+import Code from '../components/Code.astro';
+import Demo from '../components/Demo.astro';
+import addPhoto from '../../demo-code/photo-upload/add-photo.ts?raw';
+import server from '../../demo-code/photo-upload/server.ts?raw';
+import services from '../../demo-code/photo-upload/services.ts?raw';
+import { codeOfSteps, parts } from '../../demo-code/photo-upload/steps.json';
+import { withoutRecording } from '../code/recording.js';
+import recorded from '../data/photo-upload.js';
+import ExamplePage from '../layouts/ExamplePage.astro';
+
+const shown = (code) => withoutRecording(code).replace('[logTo(logger), watch]', 'logTo(console)');
+const files = Object.entries({ 'add-photo.ts': addPhoto, 'server.ts': server, 'services.ts': services }).map(
+  ([name, code]) => ({ path: `photo-upload/${name}`, code: shown(code) }),
+);
+
+const plain = `app.post('/photos', async (c) => {
+  const photo = { id: crypto.randomUUID(), bytes: await c.req.arrayBuffer() };
+  if (!(await isAllowed(photo))) {
+    return c.json({ error: 'This photo is not allowed' }, 422);
+  }
+  await uploadFile(photo);
+  await insertRecord(photo);
+  return c.json({ id: photo.id }, 201);
+});`;
+const handler = `const runner = createRunner({ hooks: logTo(logger) }); // logs every run
+
+app.post('/photos', async (c) => {
+  const photo = { id: crypto.randomUUID(), bytes: await c.req.arrayBuffer() };
+  const signal = AbortSignal.any([c.req.raw.signal, AbortSignal.timeout(20_000)]);
+  try {
+    const added = await runner.run(addPhoto, photo, { signal });
+    if (!added) return c.json({ error: 'This photo is not allowed' }, 422);
+    return c.json({ id: photo.id }, 201);
+  } catch {
+    return c.json({ error: 'Please try again in a minute' }, 503);
+  }
+});`;
+---
+
+<ExamplePage
+  title="Accept a photo without leaving a mess"
+  about="One HTTP endpoint scans a photo, stores the file and saves a record. Three things go wrong."
+  page="photo-upload.html"
+>
+  <div class="text">
+    <h1>Accept a photo without leaving a mess</h1>
+    <p class="lead">
+      An endpoint scans a photo, stores the file and saves a record. We write the version where everything works, and
+      then make three things go wrong.
+    </p>
+    <p>
+      A visitor uploads a photo to your site. Three services do the work: a scanner decides if the photo is allowed, a
+      file storage keeps it, and a database gets a record that points to the file.
+    </p>
+    <Code code={plain} />
+    <p>
+      This is easy to read, and most days it works. But if the scanner hangs, so does the visitor. And if the database
+      is away, the file stays in the storage, with no record that anyone could find it by.
+    </p>
+    <h2 id="the-same-three-steps-as-a-flow">The same three steps, as a flow</h2>
+    <p>
+      Each step is called with <code>run</code>. It gets two seconds and three tries, unless it says otherwise: a file
+      needs more time. The two steps that write something name the function that undoes them.
+    </p>
+  </div>
+  <Demo
+    name="photo-upload"
+    title="Four visitors upload a photo"
+    about="We sent real HTTP requests to this endpoint, with stand-ins for the three services."
+    command="node record.ts"
+    {files}
+    {parts}
+    {codeOfSteps}
+    {recorded}
+  />
+  <div class="text">
+    <p>
+      The handler turns HTTP into a call, and the result back into HTTP. This one uses Hono. Any framework that gives
+      you the signal of the request works the same way.
+    </p>
+    <Code code={handler} />
+    <h2 id="the-scanner-hangs">The scanner hangs</h2>
+    <p>
+      It takes the photo and never answers. After two seconds the step stops waiting and asks again. The visitor gets
+      their photo a little later, and doesn't notice more than that.
+    </p>
+    <p>
+      <a href="#demo" data-play="The scanner hangs once">
+        Watch this case
+      </a>
+    </p>
+    <h2 id="the-database-goes-away">The database goes away</h2>
+    <p>
+      The file is already stored when the database stops answering. After three tries the flow gives up and undoes what
+      it did, the newest step first. The visitor hears that it didn't work, and no file is left behind.
+    </p>
+    <p>
+      <a href="#demo" data-play="The database is down">
+        Watch this case
+      </a>
+    </p>
+    <p>
+      Why does the record get an undo, when it was never saved? Because a call that failed may still have arrived. So an
+      undo also runs for the step that failed, and must be safe when there is nothing to undo.
+    </p>
+    <h2 id="the-visitor-closes-the-page">The visitor closes the page</h2>
+    <p>
+      Halfway through the upload, nobody is waiting any more. The signal of the request stops the call to the storage.
+      The file may have arrived anyway, so it is deleted.
+    </p>
+    <p>
+      <a href="#demo" data-play="The visitor leaves">
+        Watch this case
+      </a>
+    </p>
+    <h2 id="what-stays-with-you">What stays with you</h2>
+    <ul>
+      <li>
+        <strong>Is a step safe to repeat?</strong> Here it is, because the photo gets its id before the first try. The
+        second try replaces the same file and the same record.
+      </li>
+      <li>
+        <strong>How long is too long?</strong> Two seconds suit a scanner. The 20 seconds for the whole request are a
+        guess about patience.
+      </li>
+      <li>
+        <strong>What if the server itself stops?</strong> Then nothing is undone. Delete files without a record in a
+        nightly job, or run the flow where <a href="saving.html">its steps are saved</a>.
+      </li>
+    </ul>
+    <h2 id="take-it-further">Take it further</h2>
+    <p>
+      The guide on <a href="failures.html">failures</a> has every option used here. If a photo goes through many
+      services of different teams, let each one undo its own work, and use a flow inside each.
+    </p>
+    <div class="row">
+      <a class="btn full" href="index.html">
+        Break the trip example
+      </a>
+      <a class="btn" href="https://github.com/milsosa/flow-wing/discussions">
+        Ask a question
+      </a>
+    </div>
+  </div>
+</ExamplePage>
+
+<style>
+  .lead {
+    font-size: 19px;
+  }
+</style>

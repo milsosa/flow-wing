@@ -1,0 +1,83 @@
+---
+import Feathers from './Feathers.astro';
+import HappyPath from './HappyPath.astro';
+import Install from './Install.astro';
+import TripDemo from './TripDemo.astro';
+import { happyPath } from '../code/vision.js';
+---
+
+<section class="field hero">
+  <Feathers class="feathers" />
+  <div class="in">
+    <div class="top">
+      <h1>{happyPath.heading}</h1>
+      <div class="stackv">
+        <p>{happyPath.text}</p>
+        <div class="start">
+          <Install />
+          <a href="start.html">Get started</a>
+        </div>
+      </div>
+      <HappyPath />
+    </div>
+    <TripDemo />
+    <p>
+      The same for a shop: <a href="example-orders.html">stock, payment, delivery</a>.
+    </p>
+  </div>
+</section>
+
+<style>
+  .hero {
+    position: relative;
+    overflow: clip;
+    margin-top: -180px;
+    padding: calc(180px + clamp(20px, 3vw, 40px)) var(--edge) clamp(36px, 5vw, 68px);
+  }
+  .in {
+    position: relative;
+  }
+  .top {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    gap: 20px clamp(24px, 5vw, 72px);
+    align-items: start;
+    grid-template-rows: auto 1fr;
+    margin-bottom: clamp(22px, 3vw, 36px);
+  }
+  .hero :global(.feathers) {
+    position: absolute;
+    right: -40px;
+    top: 40px;
+    width: min(760px, 80vw);
+    fill: var(--wing);
+    opacity: 0.5;
+    pointer-events: none;
+  }
+  .stackv {
+    grid-area: 1 / 2 / span 2;
+  }
+  .start {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 20px;
+  }
+  .start > :first-child {
+    flex: 1 1 290px;
+  }
+  .start a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    font-weight: 500;
+  }
+  @media (max-width: 960px) {
+    .top {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .stackv {
+      grid-area: auto;
+    }
+  }
+</style>
