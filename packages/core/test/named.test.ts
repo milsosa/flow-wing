@@ -1,11 +1,11 @@
 import { expect, expectTypeOf, it } from 'vitest';
 import { asResult, createFlow, each, flow, named, withUndo } from '../src/index.ts';
-import type { FlowScope, Hooks, Plugin, Scope } from '../src/index.ts';
+import type { FlowScope, Hook, Plugin, Scope } from '../src/index.ts';
 import { boom, failure } from './helpers.ts';
 
 it('calls a step by its given name, also inside and around other wrappers, and its undo too', async () => {
   const names: string[] = [];
-  const hooks: Hooks = { onStart: ({ path }) => names.push(path.join(' > ')) };
+  const hooks: Hook = { onStart: ({ path }) => names.push(path.join(' > ')) };
   const a = () => {};
   const inner = flow('inner', () => {});
   const f = flow('f', async (_, { run }) => {

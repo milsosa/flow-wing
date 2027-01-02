@@ -28,7 +28,7 @@ undos and the flow itself are included:
 <!-- docs/samples/watching/own-hook.ts -->
 
 ```ts
-const log: Hooks = {
+const log: Hook = {
   onEnd: ({ path, kind }, { ok, ms }) => console.log(ok ? 'ok' : 'failed', kind, path.join(' > '), ms),
 };
 
@@ -60,7 +60,7 @@ repeated, a cancelled step, or a failure that `asResult` turned into a value. Th
 <!-- docs/samples/watching/report-failures.ts -->
 
 ```ts
-const sentry: Hooks = {
+const sentry: Hook = {
   when: ({ path }) => path.length === 1, // the flow itself. The path of the error names the step
   onFail: (_, error) => Sentry.captureException(error),
 };
@@ -71,7 +71,7 @@ const sentry: Hooks = {
 <!-- docs/samples/watching/some-steps.ts -->
 
 ```ts
-const hooks: Hooks[] = [
+const hooks: Hook[] = [
   logTo(console), // every step
   { when: ({ name }) => name === 'chargeCard', onEnd: alertOnDecline }, // a function of your own, for one step
   { ...openTelemetry(), when: ({ path }) => path.length <= 2 }, // the flow and its own steps, nothing deeper

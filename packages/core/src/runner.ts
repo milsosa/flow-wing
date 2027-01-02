@@ -4,12 +4,12 @@ import { isInSavedRun, markOf } from './internal/marks.ts';
 import { OpenRuns } from './internal/open-runs.ts';
 import type { ShutdownOptions } from './internal/open-runs.ts';
 import type { Flow, Journal, RunArgs, RunOptions } from './types/flow.ts';
-import type { Hooks } from './types/hooks.ts';
+import type { Hook } from './types/hooks.ts';
 
 /** What a runner does for every run. */
 export interface RunnerOptions {
   /** Told about every run, together with the hooks that one run is given. */
-  readonly hooks?: Hooks | readonly Hooks[];
+  readonly hooks?: Hook | readonly Hook[];
   /** Gives each run its journal, by the id of the run. A run that is given a journal of its own uses that one. */
   readonly journal?: (id: string) => Journal;
 }

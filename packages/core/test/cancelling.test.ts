@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { flow, withUndo } from '../src/index.ts';
-import type { FlowScope, Hooks, Scope } from '../src/index.ts';
+import type { FlowScope, Hook, Scope } from '../src/index.ts';
 import { boom, failure, sleep } from './helpers.ts';
 
 const ignoresSignal = () => sleep(10_000);
@@ -168,7 +168,7 @@ describe('steps end with the flow that started them', () => {
   it('starts nothing new afterwards, and hooks are not told about it', async () => {
     const late = vi.fn();
     const onStart = vi.fn();
-    const hooks: Hooks = { onStart };
+    const hooks: Hook = { onStart };
     for (const fails of [false, true]) {
       let ended: Promise<unknown> | undefined;
       const f = flow('f', (_, { run }: FlowScope) => {

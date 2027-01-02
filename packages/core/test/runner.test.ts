@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createRunner, flow, withUndo } from '../src/index.ts';
-import type { Flow, FlowScope, Hooks, Journal, Scope, StepInfo, Watcher } from '../src/index.ts';
+import type { Flow, FlowScope, Hook, Journal, Scope, StepInfo, Watcher } from '../src/index.ts';
 import { OpenRuns } from '../src/internal/open-runs.ts';
 import { boom, failure, sleep } from './helpers.ts';
 
@@ -56,7 +56,7 @@ describe('createRunner', () => {
   it('tells its hooks about every run, together with those of the run, and once if they are the same', async () => {
     const recordingHooks = () => {
       const seen: string[] = [];
-      const hooks: Hooks = { onEnd: ({ path }) => seen.push(path.join(' > ')) };
+      const hooks: Hook = { onEnd: ({ path }) => seen.push(path.join(' > ')) };
       return { seen, hooks };
     };
     const app = recordingHooks();
@@ -170,7 +170,7 @@ describe('watch', () => {
       },
     });
     const replays: unknown[] = [];
-    const onReplay: Hooks['onReplay'] = ({ path, kind }, result) =>
+    const onReplay: Hook['onReplay'] = ({ path, kind }, result) =>
       replays.push([path.join(' > '), kind, result.ok ? result.value : result.error.message]);
     const runner = createRunner({ journal, hooks: { onReplay } });
     const { seen, hooks } = recordingHooks();

@@ -1,7 +1,7 @@
 import { context, metrics, SpanStatusCode, trace } from '@opentelemetry/api';
 import type { Attributes, Span } from '@opentelemetry/api';
 import type { FlowError } from './errors.ts';
-import type { Hooks, StepInfo, StepResult } from './types/hooks.ts';
+import type { Hook, StepInfo, StepResult } from './types/hooks.ts';
 
 /** The buckets that OpenTelemetry recommends for the duration of HTTP requests, in seconds. */
 const buckets = [0.005, 0.01, 0.025, 0.05, 0.075, 0.1, 0.25, 0.5, 0.75, 1, 2.5, 5, 7.5, 10];
@@ -22,7 +22,7 @@ export interface TelemetryOptions {
  * Sampling is up to your OpenTelemetry setup. Inputs and outputs are not recorded, because they may be private.
  * @example await placeOrder(order, { hooks: openTelemetry() })
  */
-export function openTelemetry({ spanName = ({ name }) => name }: TelemetryOptions = {}): Hooks {
+export function openTelemetry({ spanName = ({ name }) => name }: TelemetryOptions = {}): Hook {
   const tracer = trace.getTracer('flow-wing');
   const duration = metrics.getMeter('flow-wing').createHistogram('flow.step.duration', {
     description: 'How long a step of a flow took',
