@@ -87,6 +87,10 @@ export function casesOf({ createFlow, createRunner, each, flow, withUndo }: type
     });
   };
   const fiveHooks = tracingHooks(5);
+  const depth = 100;
+  const nested: FlowWing.Flow<number, unknown> = flow('nested', (left: number, { run }) =>
+    left > 0 ? run(nested, left - 1) : left,
+  );
   const runner = createRunner();
   const neverEnds = flow('neverEnds', () => new Promise(() => {}));
   let openRuns = 0;
@@ -124,6 +128,7 @@ export function casesOf({ createFlow, createRunner, each, flow, withUndo }: type
       call: () => makeFlowOf(addOne)(undefined, { journal: { id: 'bench', record: (_, work) => work() } }),
     },
     'each over 10,000 items, with timeout and retry': { steps: items.length, call: list },
+    '100 flows inside each other': { steps: depth, call: () => nested(depth) },
     'joining one of 1,000 open runs': { steps, call: watchRuns },
     // The last one, because Node.js slows down every promise once an `AsyncLocalStorage` is used.
     'with 5 hooks for tracing': { steps, call: () => makeFlowOf(addOne)(undefined, { hooks: fiveHooks }) },

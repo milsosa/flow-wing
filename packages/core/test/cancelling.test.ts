@@ -1,7 +1,7 @@
 import { getEventListeners } from 'node:events';
 import { describe, expect, it, vi } from 'vitest';
 import { flow, withUndo } from '../src/index.ts';
-import type { FlowScope, Hook, Scope } from '../src/index.ts';
+import type { Flow, FlowScope, Hook, Scope, Step } from '../src/index.ts';
 import { boom, failure, sleep } from './helpers.ts';
 
 const ignoresSignal = () => sleep(10_000);
@@ -147,6 +147,32 @@ describe('cancelling', () => {
     });
     await f();
     expect(aborted).not.toHaveBeenCalled();
+  });
+});
+
+describe('a flow that calls itself a thousand times, each time inside the last', () => {
+  const visitThen = (last: Step<void, unknown>, signal?: AbortSignal) => {
+    const visit: Flow<number, unknown> = flow('visit', (left: number, { run }) =>
+      left > 0 ? run(visit, left - 1) : run(last),
+    );
+    return visit(1000, signal && { signal });
+  };
+
+  it('works, and fails like any other', async () => {
+    expect(await visitThen(() => 'done')).toBe('done');
+    expect((await failure(visitThen(boom))).message).toMatch(/visit > boom: boom$/);
+  });
+
+  it('is cancelled at once, down to its last step', async () => {
+    const stop = new AbortController();
+    const lastSignal = Promise.withResolvers<AbortSignal>();
+    const hang = (_: void, { signal }: Scope) => new Promise(() => lastSignal.resolve(signal));
+    const failed = failure(visitThen(hang, stop.signal));
+    const signal = await lastSignal.promise;
+    expect(signal.aborted).toBe(false);
+    stop.abort('left');
+    expect(signal.reason).toBe('left'); // without waiting
+    expect((await failed).cause).toBe('left');
   });
 });
 

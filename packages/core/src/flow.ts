@@ -8,6 +8,7 @@ import { sortPlugins } from './internal/plugins.ts';
 import type { PluginList } from './internal/plugins.ts';
 import { callStep } from './internal/run-step.ts';
 import { runIdOf, startJournal, stepNameIn } from './internal/journal.ts';
+import { spareTheStack } from './internal/spare-the-stack.ts';
 import type { Flow, MakeFlow, MetaOption, RunOptions } from './types/flow.ts';
 import type { FlowDefaults, StepOptions } from './types/options.ts';
 import type { NoPlugins, Plugins } from './types/plugin.ts';
@@ -83,7 +84,9 @@ function makeFlow<In, Out, Context, Given extends Plugins, Meta>(
   };
   const runAsStep = (input: In, outerScope: Scope<Context>) => {
     const scope = setup ? mark(outerScope, { [stepDefaults]: setup }) : outerScope;
-    return withInnerSteps(scope, async (startStep) => fn(input, { ...scope, run: makeRun(startStep) }));
+    return withInnerSteps(scope, (startStep) =>
+      spareTheStack(async () => fn(input, { ...scope, run: makeRun(startStep) })),
+    );
   };
   const group = makeGroup(name, startRun, runAsStep, { options, plugins: setup?.plugins });
   // Left out only when its type is `undefined`: `Meta` is inferred from it.
