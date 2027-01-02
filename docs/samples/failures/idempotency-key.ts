@@ -6,7 +6,7 @@ interface Order {
 
 // #region
 const chargeCard = (order: Order, { signal, idempotencyKey }: Scope) =>
-  fetch('https://bank.example/charges', {
+  fetch('https://payments.example/charges', {
     method: 'POST',
     headers: { 'Idempotency-Key': idempotencyKey },
     body: JSON.stringify(order),

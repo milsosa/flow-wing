@@ -43,7 +43,7 @@ stops it.
 <!-- docs/samples/failures/time-limit.ts -->
 
 ```ts
-await run(callBank, payment, { timeout: 2000 }); // milliseconds
+await run(callPaymentService, payment, { timeout: 2000 }); // milliseconds
 ```
 
 After that the step fails, and its `signal` tells it to stop. An answer that comes later is ignored.
@@ -53,7 +53,7 @@ After that the step fails, and its `signal` tells it to stop. An answer that com
 <!-- docs/samples/failures/try-again.ts -->
 
 ```ts
-await run(callBank, payment, { timeout: 2000, retry: { attempts: 3 } }); // 3 tries, of 2 seconds each
+await run(callPaymentService, payment, { timeout: 2000, retry: { attempts: 3 } }); // 3 tries, of 2 seconds each
 ```
 
 ![One try takes too long, one fails, and the third works](pictures/retry.svg)
@@ -73,7 +73,7 @@ A declined card stays declined, so it can fail at once, while a timeout gets thr
 <!-- docs/samples/failures/which-errors.ts -->
 
 ```ts
-await run(callBank, payment, {
+await run(callPaymentService, payment, {
   retry: { attempts: 3, shouldRetry: ({ cause }) => !(cause instanceof CardDeclined) }, // an error of your own
 });
 ```
@@ -102,7 +102,7 @@ each key. Every call of a step has one, which stays the same when that call is t
 
 ```ts
 const chargeCard = (order: Order, { signal, idempotencyKey }: Scope) =>
-  fetch('https://bank.example/charges', {
+  fetch('https://payments.example/charges', {
     method: 'POST',
     headers: { 'Idempotency-Key': idempotencyKey },
     body: JSON.stringify(order),

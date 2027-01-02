@@ -6,7 +6,7 @@ publish how it ended. Every one of those calls can fail, hang, answer too late o
 [The tests](../test/orders/orders.test.ts) run it through all of that and check that every order ends in one of three ways:
 shipped and charged once, cancelled with nothing left behind, or reported to a person. These are two of them:
 
-![Two orders. In the first, the bank is asked twice and the order is shipped. In the second, the courier refuses and everything is undone](../../docs/pictures/order.svg)
+![Two orders. In the first, the payment service is asked twice and the order is shipped. In the second, the courier refuses and everything is undone](../../docs/pictures/order.svg)
 
 It uses well-known patterns, and the library only provides the first three:
 
@@ -16,7 +16,7 @@ It uses well-known patterns, and the library only provides the first three:
 | A call never answers                                                       | `timeout`                                                                                 |
 | A later step fails                                                         | `withUndo`, which cancels the order: a saga                                               |
 | It worked, but the answer got lost                                         | Calls are idempotent: they carry the order id, and repeating one changes nothing          |
-| A charge arrives after its refund                                          | The bank remembers the refund and refuses the charge                                      |
+| A charge arrives after its refund                                          | The payment service remembers the refund and refuses the charge                           |
 | The process dies halfway                                                   | The broker delivers the message again, and the whole flow runs again                      |
 | The new run doesn't get as far as the old one did                          | One undo cancels everything, not only the steps this run reached                          |
 | The new run would ship while an old, slow cancellation is still on its way | Cancelling is recorded first, and an order that is being cancelled is never started again |

@@ -44,7 +44,7 @@ export interface Scope<Context = unknown> extends Marks {
   readonly id: string;
   /**
    * Different for every call of a step, and the same when that call is tried again, or runs again after a crash with the same `id`.
-   * Pass it on to a service that does the work only once per key, such as a bank.
+   * Pass it on to a service that does the work only once per key, such as one for payments.
    * @example headers: { 'Idempotency-Key': idempotencyKey }
    */
   readonly idempotencyKey: string;

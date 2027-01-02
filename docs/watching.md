@@ -87,8 +87,8 @@ that step knows, with a logger from `context`:
 
 ```ts
 const chargeCard = async (order: Order, { context }: Scope<Services>) => {
-  const answer = await context.bank.charge(order);
-  context.log.info({ orderId: order.id, bankCode: answer.code }, 'charged');
+  const answer = await context.payments.charge(order);
+  context.log.info({ orderId: order.id, paymentCode: answer.code }, 'charged');
 };
 
 await placeOrder(order, { context, hooks: [logTo(console), openTelemetry()] }); // one hook, or several
