@@ -1,31 +1,69 @@
+// Handle a placed order
+//
+// Reserves the stock, charges the card, ships the parcel, and publishes how it ended. Every call can fail or get no answer,
+// and then the order is cancelled, or a person has to look at it.
+//
 // Run it: node examples/orders/demo.ts
-import type { Hook } from 'flow-wing';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { createRunner, logTo } from 'flow-wing';
 import { onOrderPlaced } from './order.ts';
 import { InMemory, Refused } from './services.ts';
 
-const log: Hook = {
-  onEnd: ({ path, kind }, { ok }) => console.log(ok ? '  ok    ' : '  failed', kind, path.join(' > ')),
+/** Makes every call to a service take as long as it might over a network. */
+const overNetwork = <Service extends object>(service: Service, ms: number) =>
+  Object.fromEntries(
+    Object.entries(service).map(([name, call]) => [
+      name,
+      async (...given: unknown[]) => {
+        await sleep(ms);
+        return call(...given);
+      },
+    ]),
+  ) as Service;
+
+/** Runs every flow of the app, and logs each step. One per app. */
+const runner = createRunner({ hooks: logTo(console) });
+
+const handleOrder = async (prepare?: (services: InMemory) => void) => {
+  const services = new InMemory();
+  prepare?.(services);
+  const context = {
+    orders: overNetwork(services.orders, 40),
+    stock: overNetwork(services.stock, 80),
+    bank: overNetwork(services.bank, 260),
+    courier: overNetwork(services.courier, 300),
+    events: overNetwork(services.events, 30),
+    worker: 'worker-1',
+  };
+  const { type } = await runner.run(onOrderPlaced, { id: '42' }, { context });
+  return `published: ${type}`;
 };
 
-async function run(title: string, services: InMemory) {
-  console.log(`\n${title}`);
-  await onOrderPlaced({ id: '42' }, { context: { ...services, worker: 'worker-1' }, hooks: log });
-  console.log(services.published);
+const refuse = (reason: string) => () => Promise.reject(new Refused(reason));
+
+/** What can happen. Each case tells what was published. */
+export const cases = {
+  'Everything works': () => handleOrder(),
+  'The card is declined': () =>
+    handleOrder(({ bank }) => {
+      bank.charge = refuse('card declined');
+    }),
+  'The courier fails once': () =>
+    handleOrder(({ courier }) => {
+      const { ship } = courier;
+      let calls = 0;
+      courier.ship = (orderId) => (++calls === 1 ? Promise.reject(new Error('connection lost')) : ship(orderId));
+    }),
+  'The parcel is refused, and so is the refund': () =>
+    handleOrder(({ bank, courier }) => {
+      courier.ship = refuse('address unknown');
+      bank.refund = refuse('account closed');
+    }),
+};
+
+if (import.meta.main) {
+  for (const [title, run] of Object.entries(cases)) {
+    console.log(title);
+    console.log(`  ${await run()}`);
+  }
 }
-
-await run('Everything works', new InMemory());
-
-const declined = new InMemory();
-declined.bank.charge = () => Promise.reject(new Refused('card declined'));
-await run('The card is declined', declined);
-
-const flaky = new InMemory();
-const { ship } = flaky.courier;
-let calls = 0;
-flaky.courier.ship = (orderId) => (++calls === 1 ? Promise.reject(new Error('connection lost')) : ship(orderId));
-await run('The courier fails once', flaky);
-
-const stuck = new InMemory();
-stuck.courier.ship = () => Promise.reject(new Refused('address unknown'));
-stuck.bank.refund = () => Promise.reject(new Refused('account closed'));
-await run('The parcel is refused, and so is the refund', stuck);

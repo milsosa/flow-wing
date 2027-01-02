@@ -239,5 +239,5 @@ TypeScript compiles this for older versions of Node. Without TypeScript, it need
 ### If the process can crash
 
 If your process can crash and start again, use one undo for the whole flow, because a new run doesn't know which steps the
-old one finished. [The order example](../examples/README.md#orders) shows how, and is tested against thousands of
+old one finished. [The order example](../examples/orders/README.md) shows how, and is tested against thousands of
 combinations of failures. Or run the flow on a platform that [saves its steps](saving.md).

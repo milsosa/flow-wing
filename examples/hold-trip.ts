@@ -1,13 +1,16 @@
-// Runs offline: node examples/hold-trip.ts
+// Hold a flight and a hotel
+//
 // A customer picks a city, and the web shop holds the cheapest flight and a hotel for them, while they wait for the page.
 //
-// It takes about a second, so it doesn't have to survive a crash: the customer tries again, and a hold that nobody
-// confirms ends by itself after 15 minutes.
+// It takes about a second, so it doesn't have to survive a crash: the customer tries again. This relies on the airline
+// and the hotel: they have to end a hold that nobody confirms.
+//
+// Run it: node examples/hold-trip.ts
 import { once } from 'node:events';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { asResult, each, flow, withUndo } from 'flow-wing';
+import { asResult, createRunner, each, flow, logTo, withUndo } from 'flow-wing';
 import type { Scope } from 'flow-wing';
 
 interface Offer {
@@ -37,6 +40,7 @@ const hold = async ({ from }: Offer, { signal }: Scope) => {
   console.log(`  held ${from}`);
 };
 const release = async ({ from }: Offer) => {
+  await sleep(25);
   if (held.delete(from)) console.log(`  released ${from}`);
 };
 
@@ -59,6 +63,9 @@ const holdTrip = flow('holdTrip', async (city: string, { run }) => {
   return { offers: [flight.from, hotel.from], total: flight.price + hotel.price };
 });
 
+/** Runs every flow of the app, and logs each step. One per app. */
+const runner = createRunner({ hooks: logTo(console) });
+
 // How it runs: one call in a web server. When the customer closes the page, `page.signal` cancels the whole flow.
 const server = createServer(async (request, response) => {
   const page = new AbortController();
@@ -67,30 +74,37 @@ const server = createServer(async (request, response) => {
 
   const city = new URL(request.url ?? '', 'http://localhost').searchParams.get('city') ?? 'Lisbon';
   try {
-    const { offers, total } = await holdTrip(city, { signal: page.signal });
+    const { offers, total } = await runner.run(holdTrip, city, { signal: page.signal });
     response.end(`${offers.join(' and ')} for ${total}`);
-  } catch (error) {
-    console.error(`  log: ${(error as Error).message}`);
+  } catch {
     response.writeHead(409).end('Sorry, that trip is not available');
   }
 });
 
-// Three customers visit the shop. The last one closes the page while the hotel is being held.
 await once(server.listen(0, 'localhost'), 'listening');
 const { port } = server.address() as AddressInfo;
 
-const visit = async (title: string, city: string, signal?: AbortSignal) => {
-  console.log(title);
+const visit = async (city: string, signal?: AbortSignal) => {
   try {
     const page = await fetch(`http://localhost:${port}/?city=${city}`, { signal: signal ?? null });
-    console.log(`  the customer sees: ${await page.text()}`);
+    return `the customer sees: ${await page.text()}`;
   } catch {
-    console.log('  the customer is gone');
+    return 'the customer is gone';
   }
 };
 
-await visit('One airline is too slow, so it is left out', 'Lisbon');
-await visit('The hotel is full, so the flight is released', 'Paris');
-await visit('The customer closes the page, so the flight is released', 'Rome', AbortSignal.timeout(250));
-server.close();
-server.closeAllConnections(); // Deno keeps the connection of a customer who left
+/** What can happen. Each case tells how it ended for the customer. */
+export const cases = {
+  'One airline is too slow, so it is left out': () => visit('Lisbon'),
+  'The hotel is full, so the flight is released': () => visit('Paris'),
+  'The customer closes the page, so the flight is released': () => visit('Rome', AbortSignal.timeout(250)),
+};
+
+if (import.meta.main) {
+  for (const [title, run] of Object.entries(cases)) {
+    console.log(title);
+    console.log(`  ${await run()}`);
+  }
+  server.close();
+  server.closeAllConnections(); // Deno keeps the connection of a customer who left
+}

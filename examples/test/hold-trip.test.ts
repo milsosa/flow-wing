@@ -4,7 +4,8 @@ import { expect, it } from 'vitest';
 
 it('holds a trip, or nothing', () => {
   const output = execFileSync(process.execPath, ['examples/hold-trip.ts'], { encoding: 'utf8', stdio: 'pipe' });
-  expect(output).toBe(`One airline is too slow, so it is left out
+  const withoutLog = output.replace(/^(ok|failed|cancelled|handled) .*\n/gm, ''); // it has times, which differ
+  expect(withoutLog).toBe(`One airline is too slow, so it is left out
   held Fly Two
   held Hotel Lisbon
   the customer sees: Fly Two and Hotel Lisbon for 320
