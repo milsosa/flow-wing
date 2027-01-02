@@ -1,6 +1,7 @@
 // Turns the Markdown of the repository into parts of a page
 import { readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
+import { Info, Lightbulb, TriangleAlert } from 'lucide-static';
 import markdownIt from 'markdown-it';
 import { repository } from '../../repository.js';
 import { escape, logLine } from '../browser/timeline.js';
@@ -26,6 +27,28 @@ md.renderer.rules.fence = (tokens, index) => {
   if (!lang && /^(ok|failed) /.test(text)) return terminal(text.split('\n').map(logLine).join('\n'));
   return `<div class="code" data-full="the code">${name ? `<div class="file"><span>${escape(name)}</span><button type="button" class="copy" aria-label="Copy ${escape(name)}">Copy</button></div>` : ''}<pre tabindex="0"><code>${['ts', 'bash'].includes(lang) ? paint(text, lang) : escape(text)}</code></pre></div>
 `;
+};
+// A callout is a quote that starts with its kind, as on GitHub: `> [!WARNING]`
+const callouts = {
+  WARNING: { title: 'Warning', icon: TriangleAlert }, // ignoring it can do harm
+  NOTE: { title: 'Note', icon: Info }, // a limit to know before choosing something
+  TIP: { title: 'Tip', icon: Lightbulb }, // a better way that is easy to miss
+};
+md.core.ruler.before('inline', 'callouts', ({ tokens }) => {
+  for (const [at, quote] of tokens.entries()) {
+    const text = tokens[at + 2];
+    const [start, kind] = (quote.type === 'blockquote_open' && text.content.match(/^\[!(\w+)\]\n/)) || [];
+    if (!kind) continue;
+    if (!callouts[kind]) throw new Error(`There is no callout of the kind ${kind}`);
+    quote.meta = callouts[kind];
+    text.content = text.content.slice(start.length);
+  }
+});
+md.renderer.rules.blockquote_open = (tokens, index) => {
+  const callout = tokens[index].meta;
+  if (!callout) return '<blockquote>';
+  const { title, icon } = callout;
+  return `<blockquote class="callout" data-kind="${title}"><p class="kind">${icon}${title}</p>`;
 };
 md.renderer.rules.heading_open = (tokens, index, _, env) => {
   const title = tokens[index + 1].children.map(({ content }) => content).join('');
@@ -60,8 +83,7 @@ export async function renderPage(text, source) {
     if (code) parts[at] = `${open}${await fit(code)}\`\`\``;
   }
   const env = { source, headings: [] };
-  // GitHub needs a word that says what kind of callout it is. Here they all look alike
-  return { html: md.render(parts.join('').replace(/^> \[!\w+\]\n/gm, ''), env), headings: env.headings };
+  return { html: md.render(parts.join(''), env), headings: env.headings };
 }
 
 export const render = async (text, source) => (await renderPage(text, source)).html;

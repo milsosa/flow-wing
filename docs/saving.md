@@ -50,8 +50,9 @@ await placeOrder(order, { context, journal });
 `work` returns normally when a step failed too, with the failure as plain data. So a step that failed stays failed after a crash,
 and the platform doesn't try it again on top of your own `retry`.
 
-DBOS and AWS durable functions only carry on a run whose steps end in the same order as before. So on these two, call steps one after
-another, and use `each` with `concurrency: 1`.
+> [!NOTE]
+> DBOS and AWS durable functions only carry on a run whose steps end in the same order as before. So on these two, call steps one after
+> another, and use `each` with `concurrency: 1`.
 
 If `record` fails, the step fails, and the run undoes what it did, because some platforms use this to signal that a run is over. So a journal
 of your own should retry on its own when its database is briefly unreachable.
@@ -63,7 +64,7 @@ Besides its `name`, a step has a `kind`, which is `step` or `undo`, and a `posit
 A run that carries on gets the code that is there now. If a step that it has done has another name or place in that code, the step can
 run again, and charge a card twice. Some platforms notice such a change and stop the run, but not all of them.
 
-> [!IMPORTANT]
+> [!WARNING]
 > Leave a flow as it is while runs of it are open.
 
 Add the changed flow next to it, as a workflow of its own on your platform, and
@@ -128,7 +129,8 @@ encrypt that before you start the run.
   its steps in the same order. Put anything that changes between two runs into a step, such as the current time or a random number.
 - **A flow of their own**, if some steps depend on each other and run at once with others. Otherwise the order can change with how
   fast each one is.
-- **No steps inside a step.** A saved step that calls `run` is an error. Make it a flow.
+- **No steps inside a step.** Don't call `run` in a step. Once that step is saved, it doesn't run again after a crash, so the run
+  doesn't know of the steps inside it and can't undo them. Make it a flow.
 
 ## Waiting for days
 

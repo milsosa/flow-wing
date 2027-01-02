@@ -27,7 +27,9 @@ A hook only watches. To change how a step runs, such as letting it wait for its 
 
 Nested steps, undos and the flow itself are included.
 
-- **The step** has a `name`, its `path`, its `input`, and its `kind`, which is `step` or `undo`. All functions get the same object.
+- **The step** has a `name`, its `path`, its `input`, and its `kind`, which is `step` or `undo`. It also has the `id` of the run, its
+  own `idempotencyKey`, and its `signal`: if `signal.aborted` is true in `onEnd`, a step that failed was cancelled. All functions get
+  the same object.
 - **The result** is `{ ok: true, value, ms }` or `{ ok: false, error, ms }`. A failure that `asResult` turned into a value also has
   `handled: true`. `onReplay` gets neither `ms` nor `handled`, because the step didn't run.
 
@@ -43,18 +45,19 @@ Two more functions are not about a moment:
 - **It can't break the run.** If a hook fails, its error goes to `console.error`, even when the hook is async. To send it somewhere
   else, catch it in the hook.
 
-Inputs and outputs are the real objects and not copies, so only read them.
+> [!WARNING]
+> Inputs and outputs are the real objects and not copies, so only read them.
 
 ## Where to put hooks
 
-Give them to the [runner](running.md) for all runs of your app, or to one run. The hooks of both are told:
+Give them to the [runner](running.md) for all runs of your app, or to one run. A run that the runner starts tells the hooks of both:
 
 <!-- docs/samples/hooks/log-to.ts -->
 
 ```ts
 const runner = createRunner({ hooks: logTo(console) }); // every run
 
-await placeOrder(order, { hooks: logTo(console) }); // this run
+await runner.run(placeOrder, order, { hooks: openTelemetry() }); // this run, which is logged too
 ```
 
 Hooks can also [join a run](running.md#joining-a-run) that has started.
@@ -100,7 +103,8 @@ await placeOrder(order, { context, hooks: [logTo(console), openTelemetry()] }); 
 ## Reporting failures
 
 `onFail` is called for the step that failed, for each flow around it, and for an undo that failed. It isn't called for a try that is
-repeated, a cancelled step, or a failure that `asResult` turned into a value. This reports each failed run once:
+repeated, a cancelled step, a failure that `asResult` turned into a value, or one that the journal gave back. This reports each failed
+run once:
 
 <!-- docs/samples/hooks/report-failures.ts -->
 

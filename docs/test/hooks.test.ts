@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import { flow, type FlowError } from '@flow-wing/core';
+import { flow, type FlowError, type Journal } from '@flow-wing/core';
 import { describe, it } from 'vitest';
 import { logInStep } from '../samples/hooks/log-in-step.ts';
-import { logOne, logWith } from '../samples/hooks/log-to.ts';
+import { logWith } from '../samples/hooks/log-to.ts';
 import { measureWith } from '../samples/hooks/measure.ts';
 import { trace } from '../samples/hooks/open-telemetry.ts';
 import { ownHook } from '../samples/hooks/own-hook.ts';
@@ -21,12 +21,12 @@ const outer = flow('outer', (order: number, { run }) => run(placeOrder, order));
 
 describe.concurrent('docs/hooks.md', () => {
   it('logTo, for all runs and for one run', async () => {
-    const all = recorder();
-    await assert.rejects(logWith(all).run(placeOrder, 1));
-    assert.equal(all.lines.length, 3);
-    const one = recorder();
-    await assert.rejects(logOne(placeOrder, 1, one));
-    assert.equal(one.lines.length, 3);
+    const console = recorder();
+    const traced: string[] = [];
+    const openTelemetry = () => ({ onEnd: ({ name }: { name: string }) => void traced.push(name) });
+    await assert.rejects(logWith(placeOrder, 1, { console, openTelemetry }));
+    assert.equal(console.lines.length, 3);
+    assert.deepEqual(traced, ['reserveStock', 'chargeCard', 'placeOrder']);
   });
 
   it('a hook of your own', async () => {
@@ -40,6 +40,22 @@ describe.concurrent('docs/hooks.md', () => {
     await assert.rejects(outer(1, { hooks: reportTo({ captureException }) }));
     const paths = captureException.calls.map(([error]) => (error as FlowError).path);
     assert.deepEqual(paths, [['outer', 'placeOrder', 'chargeCard']]);
+  });
+
+  it('a failure that the journal gave back is only reported for the flow', async () => {
+    const saved = new Map<string, unknown>();
+    const journal: Journal = {
+      id: 'order-1',
+      async record({ name }, work) {
+        if (!saved.has(name)) saved.set(name, await work());
+        return saved.get(name);
+      },
+    };
+    const failed: string[] = [];
+    const run = () => placeOrder(1, { journal, hooks: { onFail: ({ name }) => void failed.push(name) } });
+    await assert.rejects(run());
+    await assert.rejects(run()); // as after a crash
+    assert.deepEqual(failed, ['chargeCard', 'placeOrder', 'placeOrder']);
   });
 
   it('hooks for some steps', async () => {
