@@ -20,6 +20,9 @@ importers:
       '@flow-wing/cloudflare':
         specifier: link:../packages/cloudflare
         version: link:../packages/cloudflare
+      '@flow-wing/core':
+        specifier: link:../packages/core
+        version: link:../packages/core
       '@restatedev/restate-sdk':
         specifier: ^1.19.1
         version: 1.19.1
@@ -29,9 +32,6 @@ importers:
       '@restatedev/restate-server':
         specifier: ^1.8.2
         version: 1.8.2
-      flow-wing:
-        specifier: link:../packages/core
-        version: link:../packages/core
       inngest:
         specifier: ^4.28.1
         version: 4.28.1(@opentelemetry/core@3.2.0(@opentelemetry/api@1.10.0))(supports-color@10.2.2)(typescript@7.1.2)(zod@4.6.6)

@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
+import { cases, reserved } from '../reserve-trip.ts';
 
 it('reserves a trip, or nothing', () => {
   const { stdout, stderr } = spawnSync(process.execPath, ['examples/reserve-trip.ts'], { encoding: 'utf8' });
@@ -21,6 +22,18 @@ The customer closes the page, so the flight is released
   released Fly Two
 `);
   expect(stderr).toMatch(/^failed +reserveTrip > findFlight .*: no airline answered$/m);
+});
+
+it('releases only what the same customer has reserved', async () => {
+  vi.spyOn(console, 'log').mockImplementation(() => {});
+  vi.spyOn(console, 'info').mockImplementation(() => {});
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  await cases['One airline is too slow, so it is left out']();
+  const first = [...reserved];
+  expect(first).toHaveLength(2);
+  await cases['The hotel is full, so the flight is released'](); // the same flight, for another customer
+  expect([...reserved]).toEqual(first);
+  vi.restoreAllMocks();
 });
 
 it('is drawn with the code it has now', () => {

@@ -1,4 +1,4 @@
-import { withCodec, type Codec, type Flow } from 'flow-wing';
+import { withCodec, type Codec, type Flow } from '@flow-wing/core';
 import { cloudflare } from '@flow-wing/cloudflare';
 
 export const runEncrypted = async <Context>(

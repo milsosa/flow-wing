@@ -10,8 +10,8 @@ import {
   PeriodicExportingMetricReader,
 } from '@opentelemetry/sdk-metrics';
 import { afterEach, expect, it, vi } from 'vitest';
-import { asResult, each, flow, withUndo } from 'flow-wing';
-import type { StepInfo } from 'flow-wing';
+import { asResult, each, flow, withUndo } from '@flow-wing/core';
+import type { StepInfo } from '@flow-wing/core';
 import { openTelemetry } from '../src/index.ts';
 import { boom, failure, sleep } from '../../core/test/helpers.ts';
 

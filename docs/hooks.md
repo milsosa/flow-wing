@@ -29,7 +29,7 @@ Nested steps, undos and the flow itself are included.
 
 - **The step** has a `name`, its `path`, its `input`, and its `kind`, which is `step` or `undo`. All functions get the same object.
 - **The result** is `{ ok: true, value, ms }` or `{ ok: false, error, ms }`. A failure that `asResult` turned into a value also has
-  `handled: true`.
+  `handled: true`. `onReplay` gets neither `ms` nor `handled`, because the step didn't run.
 
 Two more functions are not about a moment:
 

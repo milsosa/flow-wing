@@ -1,4 +1,4 @@
-import type { FlowScope, Step } from 'flow-wing';
+import type { FlowScope, Step } from '@flow-wing/core';
 
 export const tryAgain = async (
   run: FlowScope['run'],

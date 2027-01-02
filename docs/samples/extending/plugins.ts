@@ -1,4 +1,4 @@
-import type { Plugin } from 'flow-wing'; // only a type, nothing is loaded
+import type { Plugin } from '@flow-wing/core'; // only a type, nothing is loaded
 
 // What a step gives as its limit
 export interface Limit {

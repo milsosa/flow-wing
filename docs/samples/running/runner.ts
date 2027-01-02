@@ -1,4 +1,4 @@
-import { createRunner, flow, logTo, type FlowScope, type Journal } from 'flow-wing';
+import { createRunner, flow, logTo, type FlowScope, type Journal } from '@flow-wing/core';
 
 interface Order {
   id: string;

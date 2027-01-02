@@ -1,5 +1,5 @@
 import { RestatePromise, type WorkflowContext } from '@restatedev/restate-sdk';
-import type { Journal } from 'flow-wing';
+import type { Journal } from '@flow-wing/core';
 import { setImmediate as nextTick } from 'node:timers/promises';
 
 /**

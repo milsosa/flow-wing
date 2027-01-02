@@ -1,4 +1,4 @@
-import { flow } from 'flow-wing';
+import { flow } from '@flow-wing/core';
 
 interface Photo {
   owner: string;

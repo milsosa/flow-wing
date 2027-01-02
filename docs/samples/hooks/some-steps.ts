@@ -1,4 +1,4 @@
-import { logTo, type Hook, type Logger } from 'flow-wing';
+import { logTo, type Hook, type Logger } from '@flow-wing/core';
 
 interface Around {
   console: Logger;

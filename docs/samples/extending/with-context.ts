@@ -1,4 +1,4 @@
-import { createFlow, type FlowScope, type Scope } from 'flow-wing';
+import { createFlow, type FlowScope, type Scope } from '@flow-wing/core';
 import { callsPerSecond, limits } from './plugins.ts';
 
 interface Db {

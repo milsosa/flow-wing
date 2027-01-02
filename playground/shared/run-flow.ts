@@ -1,5 +1,5 @@
 // The part of the app that is the same on every platform: runs a flow, with the journal that the platform gives it.
-import type { Journal } from 'flow-wing';
+import type { Journal } from '@flow-wing/core';
 import { flowFor, type Services } from './flows.ts';
 
 /** What the tests give to the app. */

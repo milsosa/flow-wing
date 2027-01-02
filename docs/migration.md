@@ -1,6 +1,14 @@
-# Coming from version 1
+# Coming from version 1 or 2
 
-Version 3 is a rewrite, and nothing of the old API stays the same. It needs Node.js 22.12 or later.
+Versions 1 and 2 have almost the same API. Version 3 is a rewrite, and nothing of that API stays the same. It needs Node.js 22.12 or later.
+
+It also has a new name on npm, `@flow-wing/core`. So both versions can be installed while you move one flow after another:
+
+```bash
+npm install @flow-wing/core
+```
+
+When no code uses the old one any more, remove it with `npm uninstall flow-wing`.
 
 This is one flow in both. It loads a user and their orders at once, and then makes a summary.
 
@@ -29,7 +37,7 @@ Now:
 <!-- docs/samples/migration/now.ts -->
 
 ```ts
-import { flow, type FlowScope, type Scope } from 'flow-wing';
+import { flow, type FlowScope, type Scope } from '@flow-wing/core';
 
 interface Services {
   db: Db;
@@ -54,7 +62,7 @@ What changed:
 - The input no longer travels in the context, so TypeScript can check it from step to step.
 - When a step fails, the steps that run beside it are told to stop through their `signal`. Before, they
   kept running.
-- `require` still works, but gives an object: `const { flow } = require('flow-wing')`.
+- `require` still works, but gives an object: `const { flow } = require('@flow-wing/core')`.
 
 ## Everything that has a counterpart
 

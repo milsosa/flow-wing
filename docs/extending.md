@@ -81,7 +81,7 @@ A plugin is a plain object, so its package doesn't need flow-wing to run. These 
 <!-- docs/samples/extending/plugins.ts -->
 
 ```ts
-import type { Plugin } from 'flow-wing'; // only a type, nothing is loaded
+import type { Plugin } from '@flow-wing/core'; // only a type, nothing is loaded
 
 // What a step gives as its limit
 export interface Limit {
@@ -154,7 +154,7 @@ It is always the same, from the outside in:
 
 1. `asResult` turns the failure into a value, and the undo runs, once everything below has given up.
 2. The [`journal`](saving.md): what it recorded is used, and nothing below runs.
-3. The `run` of plugins, and inside it the hooks.
+3. The `run` of plugins, and inside it the hooks. So hooks aren't told about a step whose output comes from a cache.
 4. `retry`.
 5. The `attempt` of plugins. Waiting for a turn doesn't use up the time of a try.
 6. `timeout`, so each try gets the full time.

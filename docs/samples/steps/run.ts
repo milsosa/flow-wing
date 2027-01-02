@@ -1,4 +1,4 @@
-import type { FlowScope, Step } from 'flow-wing';
+import type { FlowScope, Step } from '@flow-wing/core';
 
 interface Services {
   loadRates: () => number[];

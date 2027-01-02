@@ -5,7 +5,7 @@
 //
 // Run it: node examples/orders/demo.ts
 import { setTimeout as sleep } from 'node:timers/promises';
-import { createRunner, logTo } from 'flow-wing';
+import { createRunner, logTo } from '@flow-wing/core';
 import { onOrderPlaced } from './order.ts';
 import { InMemory, Refused } from './services.ts';
 

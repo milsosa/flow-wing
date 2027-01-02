@@ -2,8 +2,8 @@
 import { onOrderPlaced } from '../../../examples/orders/order.ts';
 import { InMemory, Refused } from '../../../examples/orders/services.ts';
 import type { Outcome } from '../../../examples/orders/services.ts';
-import { each, flow, withUndo } from 'flow-wing';
-import type { Scope } from 'flow-wing';
+import { each, flow, withUndo } from '@flow-wing/core';
+import type { Scope } from '@flow-wing/core';
 import { Film } from './film.ts';
 import { draw } from './timeline.ts';
 

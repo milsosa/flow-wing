@@ -1,5 +1,5 @@
 import { setTimeout as sleep } from 'node:timers/promises';
-import { asResult, createFlow, createRunner, logTo, type Scope } from 'flow-wing';
+import { asResult, createFlow, createRunner, logTo, type Scope } from '@flow-wing/core';
 
 interface Order {
   id: number;

@@ -8,7 +8,7 @@ export default defineConfig({
   // The samples and the examples import the library by its name, as its users do
   resolve: {
     alias: [
-      { find: /^flow-wing$/, replacement: path('packages/core/src/index.ts') },
+      { find: /^@flow-wing\/core$/, replacement: path('packages/core/src/index.ts') },
       { find: /^@flow-wing\/cloudflare$/, replacement: path('packages/cloudflare/src/index.ts') },
       { find: /^@flow-wing\/otel$/, replacement: path('packages/otel/src/index.ts') },
       { find: 'cloudflare:workers', replacement: path('docs/samples/saving/cloudflare-workers.ts') },

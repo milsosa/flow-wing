@@ -9,7 +9,7 @@ const path = (file) => fileURLToPath(new URL(file, import.meta.url));
 export default defineConfig({
   resolve: {
     alias: [
-      { find: /^flow-wing$/, replacement: path('packages/core/src/index.ts') },
+      { find: /^@flow-wing\/core$/, replacement: path('packages/core/src/index.ts') },
       { find: /^@flow-wing\/cloudflare$/, replacement: path('packages/cloudflare/src/index.ts') },
       { find: /^@flow-wing\/otel$/, replacement: path('packages/otel/src/index.ts') },
     ],

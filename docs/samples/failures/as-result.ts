@@ -1,4 +1,4 @@
-import { asResult, each, type FlowScope } from 'flow-wing';
+import { asResult, each, type FlowScope } from '@flow-wing/core';
 
 export const inviteAll = async (run: FlowScope['run'], guests: string[], sendInvite: (guest: string) => string) => {
   // #region

@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
-import type { Journal } from 'flow-wing';
+import type { Journal } from '@flow-wing/core';
 
 /** Keeps each step of a run in SQLite, under its position. The name next to it tells if the code has changed since. */
 export function journalIn(db: DatabaseSync, runId: string): Journal {

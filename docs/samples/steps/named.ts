@@ -1,4 +1,4 @@
-import { named, type FlowScope } from 'flow-wing';
+import { named, type FlowScope } from '@flow-wing/core';
 
 interface Db {
   users: { get(id: string): string };

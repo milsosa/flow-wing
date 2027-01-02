@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { createRunner } from 'flow-wing';
+import { createRunner } from '@flow-wing/core';
 import { onOrderPlaced } from '../../orders/order.ts';
 import { InMemory } from '../../orders/services.ts';
 import { faultPairs, simulateAll, singleFaults } from './simulation.ts';

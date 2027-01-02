@@ -1,4 +1,4 @@
-import type { Journal } from 'flow-wing';
+import type { Journal } from '@flow-wing/core';
 
 /** The part of a `WorkflowEvent` that is used here. */
 interface Event {

@@ -4,12 +4,8 @@
 
 > Composable async flows for TypeScript. Retry, time out, cancel, undo and trace any step. No dependencies.
 
-Most of what an application does is a flow: load this, check that, save it, tell someone. We write it as if everything works.
-But real services are slow, fail, or stop halfway, so sooner or later a flow needs retries, time limits, a way to cancel, and
-logs. They often come late and one at a time, until the few lines that matter are hidden among the code that protects them.
-
-JavaScript gives us good building blocks for this, such as `async`/`await` and `AbortSignal`. flow-wing is a small layer on top of
-them. The happy path stays the code you read, and what protects it has a fixed place beside it:
+Most of what an application does is a flow: load this, check that, save it, tell someone. With flow-wing you write it as if
+everything works, and say beside a step what it needs when something doesn't:
 
 <!-- docs/samples/readme/set-once.ts -->
 
@@ -28,23 +24,29 @@ const runner = createRunner({ hooks: logTo(console) });
 await runner.run(sendInvoice, order);
 ```
 
-A **step** is any function, such as `loadCustomer`. A **flow** is an async function that calls its steps with `run`, and it can be
-a step of another flow. Everything else in it is ordinary code.
-
-What stays with you are the decisions that only you can make, such as how long is too long, and whether a step is safe to repeat.
-
-- **Retries, timeouts, and cancellation** set once as defaults or per step, built on `AbortSignal`.
-- **Automatic rollback (`withUndo`)**: in-process sagas that undo finished steps in reverse order on failure or cancel.
-- **Parallel steps and bounded concurrency (`each`)** with `asResult` for partial failures.
-- **Logs, OpenTelemetry, and hooks** without cluttering your flow code.
-- **Crash recovery (`journal`)** to run the same flow on Cloudflare Workflows, DBOS, or your own store.
-- **Zero dependencies**, strict TypeScript types, and works in the browser too.
+A **step** is any function, such as `loadCustomer`. A **flow** is an async function that calls its steps with `run`.
+Everything else in it is ordinary code.
 
 ```bash
-npm install flow-wing
+npm install @flow-wing/core # version 3 is in beta, so its API can still change
 ```
 
-Needs Node 22.12 or later (22.18+ to run `.ts` files directly, as in [Try it](#try-it)).
+Needs Node 22.12 or later (22.18+ to run `.ts` files directly, as in [Try it](#try-it)), and works in the browser too.
+
+## The vision
+
+AI has made software cheaper to write, but the services it depends on still fail. Protecting it from those failures, and recovering
+from them, has to be a goal, not an afterthought. AI can write the code for that too, just not always with the right abstractions.
+
+- **You write the happy path.** Time limits, retries, undo and cancelling come with flow-wing, so you don't build and maintain your
+  own helpers for them. You say beside a step what it needs, and your flow becomes robust with little extra code.
+- **You extend a step without changing it.** Hooks let you log, measure and trace every step. Plugins give steps options of your own,
+  such as a cache or a lock. To carry on after a crash, plug in a journal that saves what each step did.
+- **Good abstractions compose.** In flow-wing, a step is a plain function, and a flow can be a step of another flow. Retries, time
+  limits, cancelling and undo sit beside your happy path, not inside it.
+
+What stays with you are the decisions that only you can make: how long is too long, whether a step is safe to repeat, and how to
+undo it.
 
 ## Where it fits
 
@@ -78,7 +80,7 @@ stay reserved if the hotel is full or the customer closes the page:
 <!-- docs/samples/readme/reserve-trip.ts -->
 
 ```ts
-import { asResult, each, flow, withUndo } from 'flow-wing';
+import { asResult, each, flow, withUndo } from '@flow-wing/core';
 
 const findFlight = flow('findFlight', async (city: string, { run }) => {
   const airlines = await run(listAirlines, city);
@@ -100,8 +102,9 @@ const reserveTrip = flow('reserveTrip', async (city: string, { run }) => {
 const offers = await reserveTrip('Lisbon', { signal }); // aborted when the customer leaves
 ```
 
-`reserve`, `release` and the others are plain functions that call a service. This is what the flow does when the hotel is full,
-with each line of code above the calls it makes:
+`reserve`, `release` and the others are plain functions that call a service. Each search gives its offers new ids, so that a release
+never touches what another customer has reserved. This is what the flow does when the hotel is full, with each line of code above
+the calls it makes:
 
 ![The flight and the hotel are searched at once. Then both are reserved, the hotel turns out to be full, and the flight is released](docs/pictures/reserve-trip.svg)
 
@@ -115,7 +118,7 @@ Save this as `invoice.ts`, and run it with `node invoice.ts`:
 
 ```ts
 import { setTimeout as sleep } from 'node:timers/promises';
-import { asResult, createFlow, createRunner, logTo, type Scope } from 'flow-wing';
+import { asResult, createFlow, createRunner, logTo, type Scope } from '@flow-wing/core';
 
 interface Order {
   id: number;
@@ -222,10 +225,34 @@ A few things to keep in mind:
 - [Steps](docs/steps.md), [failures](docs/failures.md), [running flows](docs/running.md), [hooks](docs/hooks.md),
   [plugins](docs/extending.md) and [carrying on after a crash](docs/saving.md)
 - [Examples](examples/README.md), from a signup to a message handler that is tested against crashes and repeated messages
-- [Coming from version 1](docs/migration.md)
+- [Coming from version 1 or 2](docs/migration.md)
 
 ## Development
 
 To work on flow-wing itself, [install pnpm](https://pnpm.io/installation) and run `pnpm install`. Then `pnpm test`,
 `pnpm typecheck` and `pnpm lint` check the source, `pnpm test:package` checks the built package, `pnpm bench` measures what a
 step costs, and `pnpm pictures` draws the pictures again.
+
+### Releasing
+
+All packages have the same version. Raise it in a pull request, and then run the "Publish to npm" workflow, which publishes the
+version on `main`:
+
+- The next beta: `pnpm --recursive version prerelease --preid beta --no-git-tag-version`
+- Version 3: `pnpm --recursive version major --no-git-tag-version`. Also remove the remark about the beta from the install command.
+
+npm trusts that workflow only for packages that it already has, so the first version of a package is published by hand. On an
+up-to-date `main`:
+
+```bash
+npm login
+pnpm install
+scripts/release.sh
+```
+
+Then let npm trust the workflow, for each new package. This expires if the workflow publishes nothing within 2 days, so do it just
+before the next release:
+
+```bash
+npx npm@latest trust github @flow-wing/core --file publish.yml --repo milsosa/flow-wing --allow-publish
+```
