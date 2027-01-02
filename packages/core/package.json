@@ -35,8 +35,7 @@
   "scripts": {
     "build": "rm -rf dist && tsc -p tsconfig.build.json",
     "test:package": "scripts/check-package.sh",
-    "prepack": "cp ../../README.md ../../LICENSE .",
-    "prepublishOnly": "cd ../.. && pnpm typecheck && pnpm test && pnpm test:package"
+    "prepack": "cp ../../README.md ../../LICENSE ."
   },
   "engines": {
     "node": ">=22.12"

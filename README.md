@@ -223,7 +223,7 @@ A few things to keep in mind:
 - [Steps](docs/steps.md), [failures](docs/failures.md), [running flows](docs/running.md), [hooks](docs/hooks.md),
   [plugins](docs/extending.md) and [carrying on after a crash](docs/saving.md)
 - [Examples](examples/README.md), from a signup to a message handler that is tested against crashes and repeated messages
-- [Coming from version 1](docs/migration.md)
+- [Coming from version 1 or 2](docs/migration.md)
 
 ## Development
 
@@ -238,3 +238,19 @@ version on `main`:
 
 - The next beta: `pnpm --recursive version prerelease --preid beta --no-git-tag-version`
 - Version 3: `pnpm --recursive version major --no-git-tag-version`. Also remove the remark about the beta from the install command.
+
+npm trusts that workflow only for packages that it already has, so the first version of a package is published by hand. On an
+up-to-date `main`:
+
+```bash
+npm login
+pnpm install
+scripts/release.sh
+```
+
+Then let npm trust the workflow, for each new package. This expires if the workflow publishes nothing within 2 days, so do it just
+before the next release:
+
+```bash
+npx npm@latest trust github @flow-wing/core --file publish.yml --repo milsosa/flow-wing --allow-publish
+```
