@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { flow, FlowError, type Scope } from 'flow-wing';
+import { asResult, flow, FlowError, type Scope } from 'flow-wing';
 import { describe, it, vi } from 'vitest';
 import { inviteAll } from '../samples/failures/as-result.ts';
 import { cancelSignup } from '../samples/failures/cancel.ts';
@@ -12,6 +12,7 @@ import { otherService } from '../samples/failures/other-service.ts';
 import { passSignal } from '../samples/failures/pass-signal.ts';
 import { limitTime } from '../samples/failures/time-limit.ts';
 import { tryAgain } from '../samples/failures/try-again.ts';
+import { chargeWithRefund } from '../samples/failures/undo-by-key.ts';
 import { undoUploads } from '../samples/failures/undo.ts';
 import { callsSoFar, waitAsTold } from '../samples/failures/when-server-says.ts';
 import { CardDeclined, whichErrors } from '../samples/failures/which-errors.ts';
@@ -161,4 +162,30 @@ describe.concurrent('docs/failures.md', { timeout: 20_000 }, () => {
     assert.ok(wasOpen, 'the file was closed while its rows were imported');
     assert.equal(close.calls.length, 1);
   });
+});
+
+// Not with the others, because they would share its `fetch`.
+it('a refund for the charge with the key that timed out, and not for another one', async () => {
+  const charges = new Set<string>();
+  const refundKeys: string[] = [];
+  const payments = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, request) => {
+    const key = new Headers(request?.headers).get('Idempotency-Key')!;
+    if (url === 'https://payments.example/refunds') {
+      refundKeys.push(key);
+      charges.delete(JSON.parse(String(request?.body)).chargeKey);
+    } else {
+      charges.add(key);
+      if (charges.size === 2) throw new Error('no answer'); // but the charge has arrived
+    }
+    return new Response();
+  });
+  const charge = chargeWithRefund(chargeWithKey);
+  const payTwice = flow('payTwice', async (order: { id: string }, { run }) => {
+    await run(asResult(charge), order);
+    await run(asResult(charge), order);
+  });
+  await payTwice({ id: 'o1' }, { id: 'run-1' });
+  payments.mockRestore();
+  assert.deepEqual([...charges], ['run-1 > payTwice > chargeCard']);
+  assert.deepEqual(refundKeys, ['run-1 > payTwice > undo chargeCard #2']);
 });
