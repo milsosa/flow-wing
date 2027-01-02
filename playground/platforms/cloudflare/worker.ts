@@ -1,6 +1,6 @@
 import { WorkflowEntrypoint } from 'cloudflare:workers';
 import type { WorkflowEvent, WorkflowStep } from 'cloudflare:workers';
-import { cloudflare } from 'flow-wing/cloudflare';
+import { cloudflare } from '@flow-wing/cloudflare';
 import { runFlow, type AppSettings, type Start } from '../../shared/run-flow.ts';
 
 interface Env extends AppSettings {
@@ -8,8 +8,8 @@ interface Env extends AppSettings {
 }
 
 export class Order extends WorkflowEntrypoint<Env, Start> {
-  override run({ payload }: WorkflowEvent<Start>, step: WorkflowStep) {
-    return runFlow(payload, this.env, cloudflare(step));
+  override run(event: WorkflowEvent<Start>, step: WorkflowStep) {
+    return runFlow(event.payload, this.env, cloudflare(event, step));
   }
 }
 

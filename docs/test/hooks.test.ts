@@ -78,7 +78,7 @@ describe.concurrent('docs/hooks.md', () => {
     ]);
   });
 
-  // What it records is tested in packages/core/test/otel.test.ts
+  // What it records is tested in packages/otel/test/otel.test.ts
   it('OpenTelemetry', async () => {
     await assert.rejects(trace(placeOrder, 1), /declined/);
   });

@@ -128,13 +128,17 @@ const measure: Hook = {
 
 ## OpenTelemetry
 
-If your app already uses [OpenTelemetry](https://opentelemetry.io/docs/languages/js/getting-started/nodejs/), pass the
-hooks from `flow-wing/otel`. They need `@opentelemetry/api`, which such an app has:
+If your app already uses [OpenTelemetry](https://opentelemetry.io/docs/languages/js/getting-started/nodejs/), install
+`@flow-wing/otel` and pass `openTelemetry()` as `hooks`. It needs `@opentelemetry/api`, which such an app has:
+
+```bash
+npm install @flow-wing/otel
+```
 
 <!-- docs/samples/hooks/open-telemetry.ts -->
 
 ```ts
-import { openTelemetry } from 'flow-wing/otel';
+import { openTelemetry } from '@flow-wing/otel';
 
 await placeOrder(order, { hooks: openTelemetry() });
 ```

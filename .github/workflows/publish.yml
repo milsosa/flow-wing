@@ -32,12 +32,15 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Bump version and publish
-        working-directory: packages/core
         run: |
           git config --global user.name "github-actions"
           git config --global user.email "github-actions@github.com"
-          pnpm version "$VERSION_TYPE" --message "chore(release): %s"
-          pnpm publish
+          # All packages have the same version
+          pnpm --recursive version "$VERSION_TYPE" --no-git-tag-version
+          version=$(node -p "require('./packages/core/package.json').version")
+          git commit --all --message "chore(release): $version"
+          git tag --annotate "v$version" --message "v$version"
+          pnpm --recursive publish
           git push --follow-tags
         env:
           VERSION_TYPE: ${{ github.event.inputs.version-type }}

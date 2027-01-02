@@ -34,14 +34,6 @@
     "prepack": "cp ../../README.md ../../LICENSE .",
     "prepublishOnly": "cd ../.. && pnpm typecheck && pnpm test && pnpm test:package"
   },
-  "peerDependencies": {
-    "@opentelemetry/api": "^1.9.0"
-  },
-  "peerDependenciesMeta": {
-    "@opentelemetry/api": {
-      "optional": true
-    }
-  },
   "engines": {
     "node": ">=22.12"
   },
@@ -49,14 +41,6 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
-    },
-    "./otel": {
-      "types": "./dist/otel.d.ts",
-      "default": "./dist/otel.js"
-    },
-    "./cloudflare": {
-      "types": "./dist/cloudflare.d.ts",
-      "default": "./dist/cloudflare.js"
     }
   },
   "sideEffects": false

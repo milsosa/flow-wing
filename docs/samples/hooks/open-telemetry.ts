@@ -1,5 +1,5 @@
 // #region
-import { openTelemetry } from 'flow-wing/otel';
+import { openTelemetry } from '@flow-wing/otel';
 // #endregion
 import type { Flow } from 'flow-wing';
 

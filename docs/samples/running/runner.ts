@@ -12,6 +12,7 @@ interface Db {
 export const lines: string[] = [];
 const console = { info: (line: string) => lines.push(line), error: (line: string) => lines.push(line) };
 const saveIn = (db: Db, id: string): Journal => ({
+  id,
   async record({ name }, work) {
     const key = `${id}: ${name}`;
     if (!db.steps.has(key)) db.steps.set(key, await work());

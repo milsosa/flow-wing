@@ -29,5 +29,5 @@ export async function runFlow(
   };
   const cancelled = (await (await fetch(`${WORLD}/cancelled?run=${id}`)).json()) as boolean;
   const signal = cancelled ? AbortSignal.abort(new Error('the customer cancelled')) : undefined;
-  return flowFor(kind, DEPLOYED)(undefined, { id, context, journal, signal: signal ?? new AbortController().signal });
+  return flowFor(kind, DEPLOYED)(undefined, { context, journal, signal: signal ?? new AbortController().signal });
 }

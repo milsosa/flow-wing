@@ -7,31 +7,39 @@ starts the run again, and the steps that were done give back their saved output.
 This makes one flow in one service reliable. Between services that should work without each other, it doesn't replace events or a
 queue: see [Where it fits](../README.md#where-it-fits).
 
-The flow stays the same. The run, or the [runner](running.md) of your app, gets a `journal`, which remembers what each step did:
+The flow stays the same. The run, or the [runner](running.md) of your app, gets a `journal`, which remembers what each step did.
+For Cloudflare Workflows, install `@flow-wing/cloudflare`:
+
+```bash
+npm install @flow-wing/cloudflare
+```
 
 <!-- docs/samples/saving/cloudflare.ts -->
 
 ```ts
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from 'cloudflare:workers';
-import { cloudflare } from 'flow-wing/cloudflare';
+import { cloudflare } from '@flow-wing/cloudflare';
 
 // Cloudflare Workflows
 export class OrderWorkflow extends WorkflowEntrypoint<Env, Order> {
-  async run({ payload }: WorkflowEvent<Order>, step: WorkflowStep) {
+  async run(event: WorkflowEvent<Order>, step: WorkflowStep) {
     const context = { db: this.env.DB }; // whatever your steps need
-    return placeOrder(payload, { context, journal: cloudflare(step) });
+    return placeOrder(event.payload, { context, journal: cloudflare(event, step) });
   }
 }
 ```
 
-For any other platform, a journal is an object with one method. It does the work and saves what that returns, or returns what it
-saved for this step before:
+For any other platform, a journal is an object with the `id` of the run and one method. `id` is the id that the platform gives
+the run, which has to stay the same after a crash so that [idempotency keys](failures.md#trying-again) stay the same too.
+`record` does the work and saves what that returns, or returns what it saved for this step before:
 
 <!-- docs/samples/saving/dbos.ts -->
 
 ```ts
-// DBOS, which saves to your Postgres database
-const journal: Journal = { record: ({ name }, work) => DBOS.runStep(work, { name }) };
+// DBOS, which saves to your Postgres database. Inside your workflow:
+const id = DBOS.workflowID;
+if (!id) throw new Error('expected a DBOS workflow');
+const journal: Journal = { id, record: ({ name }, work) => DBOS.runStep(work, { name }) };
 await placeOrder(order, { context, journal });
 ```
 
@@ -98,7 +106,7 @@ const encryption: Codec = {
   },
 };
 
-await placeOrder(order, { context, journal: withCodec(cloudflare(step), encryption) });
+await placeOrder(order, { context, journal: withCodec(cloudflare(event, step), encryption) });
 ```
 
 Names of steps stay readable, so keep private data out of them. The input of the run goes to the platform without flow-wing, so

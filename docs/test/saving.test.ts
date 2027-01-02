@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { flow } from 'flow-wing';
+import { flow, type Scope } from 'flow-wing';
 import { describe, it, vi } from 'vitest';
 import { OrderWorkflow } from '../samples/saving/cloudflare.ts';
 import { runOnDbos } from '../samples/saving/dbos.ts';
@@ -7,7 +7,7 @@ import { runEncrypted } from '../samples/saving/encrypt.ts';
 import { waitForDays } from '../samples/saving/wait-for-days.ts';
 import { spy } from './helpers.ts';
 
-// Cloudflare's own module only exists there. What the adapter does with it is tested in packages/core/test/cloudflare.test.ts
+// Cloudflare's own module only exists there. What the adapter does with it is tested in packages/cloudflare/test/cloudflare.test.ts
 vi.mock('cloudflare:workflows', () => ({ NonRetryableError: class extends Error {} }));
 
 /** Stands for a platform that saves steps, and keeps their names. */
@@ -24,19 +24,49 @@ describe.concurrent('docs/saving.md', () => {
   it('Cloudflare', async () => {
     const { names, save } = platform();
     const workflow = new OrderWorkflow(undefined, { DB: { save: (order) => `order ${order}` } });
-    assert.equal(await workflow.run({ payload: 1 }, { do: save }), 'order 1');
+    assert.equal(await workflow.run({ payload: 1, instanceId: 'order-1' }, { do: save }), 'order 1');
     assert.deepEqual(names, ['placeOrder > saveOrder']);
+  });
+
+  it('the same idempotency key after a crash between the work and the save', async () => {
+    const keys: string[] = [];
+    const workflow = new OrderWorkflow(undefined, {
+      DB: {
+        save: (order, key) => {
+          keys.push(key);
+          return `order ${order}`;
+        },
+      },
+    });
+    const workDone = Promise.withResolvers<void>();
+    const crashAfterWork = async (_: string, work: () => Promise<unknown>) => {
+      await work();
+      workDone.resolve();
+      return new Promise<never>(() => {});
+    };
+    const event = { payload: 42, instanceId: 'order-42' };
+    // The process dies after the work and before the platform saves it, so `do` never resolves.
+    void workflow.run(event, { do: crashAfterWork });
+    await workDone.promise;
+    await workflow.run(event, { do: <T>(_: string, work: () => Promise<T>) => work() });
+    assert.deepEqual(keys, ['order-42 > placeOrder > saveOrder', 'order-42 > placeOrder > saveOrder']);
   });
 
   it('one line for DBOS, and its names', async () => {
     const { names, save } = platform();
-    const charge = () => {};
+    const keys: string[] = [];
+    const charge = (_: number, { idempotencyKey }: Scope) => void keys.push(idempotencyKey);
     const placeOrder = flow('placeOrder', async (order: number, { run }) => {
       await run(charge, order);
       await run(charge, order);
     });
-    await runOnDbos(placeOrder, 1, {}, { runStep: (work, { name }) => save(name, work) });
+    await runOnDbos(placeOrder, 1, {}, { workflowID: 'order-1', runStep: (work, { name }) => save(name, work) });
     assert.deepEqual(names, ['placeOrder > charge', 'placeOrder > charge #2']);
+    assert.deepEqual(keys, ['order-1 > placeOrder > charge', 'order-1 > placeOrder > charge #2']);
+    await assert.rejects(
+      runOnDbos(placeOrder, 1, {}, { workflowID: undefined, runStep: (work, { name }) => save(name, work) }),
+      /expected a DBOS workflow/,
+    );
   });
 
   it('encrypting what is saved, which still comes back', async () => {
@@ -50,17 +80,20 @@ describe.concurrent('docs/saving.md', () => {
     const key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
     const loadCard = spy(() => 'card 4242');
     const shown: string[] = [];
+    let idempotencyKey: string | undefined;
     const placeOrder = flow('placeOrder', async (_: number, { run }) => {
       shown.push(
-        await run(function load() {
+        await run(function load(_: undefined, scope: Scope) {
+          idempotencyKey = scope.idempotencyKey;
           return loadCard();
         }),
       );
     });
-    await runEncrypted(placeOrder, 1, {}, step, key);
-    await runEncrypted(placeOrder, 1, {}, step, key); // as after a crash
+    await runEncrypted(placeOrder, 1, {}, { instanceId: 'order-1' }, step, key);
+    await runEncrypted(placeOrder, 1, {}, { instanceId: 'order-1' }, step, key); // as after a crash
     assert.deepEqual(shown, ['card 4242', 'card 4242']);
     assert.equal(loadCard.calls.length, 1);
+    assert.equal(idempotencyKey, 'order-1 > placeOrder > load');
     assert.ok(!JSON.stringify([...saved]).includes('4242'));
   });
 

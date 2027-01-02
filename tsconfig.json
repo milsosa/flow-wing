@@ -13,7 +13,8 @@
     "noEmit": true,
     "paths": {
       "flow-wing": ["./packages/core/src/index.ts"],
-      "flow-wing/*": ["./packages/core/src/*.ts"],
+      "@flow-wing/cloudflare": ["./packages/cloudflare/src/index.ts"],
+      "@flow-wing/otel": ["./packages/otel/src/index.ts"],
       "cloudflare:workers": ["./docs/samples/saving/cloudflare-workers.ts"]
     }
   },

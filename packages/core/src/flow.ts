@@ -7,7 +7,7 @@ import { isInSavedRun, journalPlace, mark, markOf, plugins, stepDefaults } from 
 import { sortPlugins } from './internal/plugins.ts';
 import type { PluginList } from './internal/plugins.ts';
 import { callStep } from './internal/run-step.ts';
-import { startJournal, stepNameIn } from './internal/journal.ts';
+import { runIdOf, startJournal, stepNameIn } from './internal/journal.ts';
 import type { Flow, MakeFlow, MetaOption, RunOptions } from './types/flow.ts';
 import type { FlowDefaults, StepOptions } from './types/options.ts';
 import type { NoPlugins, Plugins } from './types/plugin.ts';
@@ -65,8 +65,9 @@ function makeFlow<In, Out, Context, Given extends Plugins, Meta>(
   options: (StepOptions & MetaOption<Meta>) | undefined,
 ): Flow<In, Awaited<Out>, Context, Meta> {
   checkOptions(options);
-  const startRun = (input: In, runOptions: Partial<RunOptions<Context>> = {}): Promise<Awaited<Out>> => {
-    const { signal = new AbortController().signal, path = [], id = crypto.randomUUID(), journal } = runOptions;
+  const startRun = async (input: In, runOptions: Partial<RunOptions<Context>> = {}): Promise<Awaited<Out>> => {
+    const { signal = new AbortController().signal, path = [], journal } = runOptions;
+    const id = runIdOf(runOptions, [...path, name]);
     // Left out only when the flow declares no context: `Flow` requires it otherwise.
     const context = runOptions.context as Context;
     const place = startJournal(journal, { ...runOptions, id, path });
