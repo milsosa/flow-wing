@@ -1,37 +1,70 @@
 import type { Scope } from '../types/step.ts';
 import { onAbort } from './cancel.ts';
-import { longestWait, markOf } from './marks.ts';
+import { longestWait, markOf, workTracker } from './marks.ts';
 import type { Marks } from './marks.ts';
 import { sleep } from './timers.ts';
 
-export type ReportWork = (work: Promise<unknown>, scope: WorkScope) => void;
 type WorkScope = Marks & Pick<Scope, 'signal'>;
 
-/** Remembers what works inside a step, also after the step has given up on it. */
-export function makeWorkTracker(reportToOuter: ReportWork | undefined) {
-  const executions = new Map<Promise<unknown>, undefined>();
-  const runningFunctions = new Map<Promise<unknown>, () => number>();
-  const reportWork: ReportWork = (promise, scope) => {
-    reportToOuter?.(promise, scope);
-    const { timeLeft, stopListening } = makeCountdown(scope);
-    keepUntilSettled(runningFunctions, promise, timeLeft);
-    whenSettled(promise, stopListening);
-  };
-  /** For the step itself, which is also busy while it waits for another try. */
-  const trackExecution = <Out>(promise: Promise<Out>) => {
-    keepUntilSettled(executions, promise, undefined);
-    return promise;
-  };
-  const waitUntilEnded = async () => {
-    while (executions.size > 0) await Promise.allSettled(executions.keys());
-    await Promise.all([...runningFunctions].map(([work, timeLeft]) => waitAtMost(timeLeft(), work)));
-  };
-  return { reportWork, trackExecution, waitUntilEnded };
+/** A function that was started and has not ended yet. */
+interface Work {
+  readonly promise: Promise<unknown>;
+  /** How much longer to wait for it, in milliseconds. */
+  readonly timeLeft: () => number;
 }
 
-function keepUntilSettled<Value>(unsettled: Map<Promise<unknown>, Value>, promise: Promise<unknown>, value: Value) {
-  unsettled.set(promise, value);
-  whenSettled(promise, () => unsettled.delete(promise));
+/** Tells everything around a step that waits for its work, also after the step has given up on it. */
+export function reportWork(promise: Promise<unknown>, scope: WorkScope): void {
+  const tracker = markOf(scope, workTracker);
+  if (!tracker) return;
+  const { timeLeft, stopListening } = makeCountdown(scope);
+  const work = { promise, timeLeft };
+  tracker.add(work);
+  whenSettled(promise, () => {
+    stopListening();
+    tracker.remove(work);
+  });
+}
+
+/**
+ * Remembers what works inside a step. A tracker with work left is itself work of the one around it, so each function is kept in one
+ * place, however many undos and plugins are around it.
+ */
+export class WorkTracker {
+  private readonly outer: WorkTracker | undefined;
+  private readonly executions = new Set<Promise<unknown>>();
+  readonly running = new Set<Work | WorkTracker>();
+
+  constructor(outer: WorkTracker | undefined) {
+    this.outer = outer;
+  }
+
+  add(work: Work | WorkTracker): void {
+    // Stryker disable next-line ConditionalExpression: adding it again changes nothing, but would take longer with every plugin
+    if (this.running.size === 0) this.outer?.add(this);
+    this.running.add(work);
+  }
+
+  remove(work: Work | WorkTracker): void {
+    this.running.delete(work);
+    if (this.running.size === 0) this.outer?.remove(this);
+  }
+
+  /** For the step itself, which is also busy while it waits for another try. */
+  trackExecution<Out>(promise: Promise<Out>): Promise<Out> {
+    this.executions.add(promise);
+    whenSettled(promise, () => this.executions.delete(promise));
+    return promise;
+  }
+
+  async waitUntilEnded(): Promise<void> {
+    while (this.executions.size > 0) await Promise.allSettled(this.executions);
+    await Promise.all(this.allWork().map(({ promise, timeLeft }) => waitAtMost(timeLeft(), promise)));
+  }
+
+  private allWork(): Work[] {
+    return [...this.running].flatMap((work) => (work instanceof WorkTracker ? work.allWork() : work));
+  }
 }
 
 const whenSettled = (promise: Promise<unknown>, react: () => void) => void promise.then(react, react);

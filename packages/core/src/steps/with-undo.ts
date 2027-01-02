@@ -3,9 +3,9 @@ import { wrapStep } from '../internal/wrap-step.ts';
 import { checkOptions, mergeOptions } from '../internal/options.ts';
 import { callStep } from '../internal/run-step.ts';
 import { outOfReach } from '../internal/cancel.ts';
-import { mark, markOf, undoList, workReporter } from '../internal/marks.ts';
+import { mark, markOf, undoList, workTracker } from '../internal/marks.ts';
 import { EndedTooLate, NeverStarted, nextPlace, trustOutputType } from '../internal/journal.ts';
-import { makeWorkTracker } from '../internal/track-work.ts';
+import { WorkTracker } from '../internal/track-work.ts';
 import { passUndosTo, rollBack } from '../internal/undo.ts';
 import type { StepOptions } from '../types/options.ts';
 import type { Scope, Step, Undo, UndoScope } from '../types/step.ts';
@@ -35,10 +35,10 @@ export function withUndo<In, Out, Context, UndoContext = Context>(
     // Another `withUndo` around this one may have given the step its place already.
     const stepPlace = call.place ?? nextPlace(scope, call.label);
     const stepIdempotencyKey = stepPlace.idempotencyKey;
-    const { reportWork, waitUntilEnded } = makeWorkTracker(markOf(scope, workReporter));
+    const tracker = new WorkTracker(markOf(scope, workTracker));
     const undoStep = async (output?: Awaited<Out>) => {
       // A step that was cut short may still do its work, and then there is nothing to undo yet.
-      await waitUntilEnded();
+      await tracker.waitUntilEnded();
       const undoInItsScope = withScope(
         undo,
         (ownScope: Scope<UndoContext>): UndoScope<Awaited<Out>, UndoContext> => ({
@@ -56,7 +56,7 @@ export function withUndo<In, Out, Context, UndoContext = Context>(
     let output: Awaited<Out>;
     try {
       // This undo covers the whole step, so the undos of the steps inside it are not needed once it's done.
-      const stepScope = mark(scope, { [undoList]: undefined, [workReporter]: reportWork });
+      const stepScope = mark(scope, { [undoList]: undefined, [workTracker]: tracker });
       output = await callStep(step, input, stepScope, { ...call, place: stepPlace });
     } catch (cause) {
       if (cause instanceof NeverStarted) throw cause;

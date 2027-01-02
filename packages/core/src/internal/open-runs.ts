@@ -33,7 +33,8 @@ const defaultTimeout = 5000;
 
 /** The runs of an app that have not ended yet, so that it can stop without leaving work half done. */
 export class OpenRuns {
-  readonly runs = new Set<OpenRun>();
+  /** By their ids, which more than one can have. */
+  readonly runsById = new Map<string, Set<OpenRun>>();
   private isShutDown = false;
 
   /**
@@ -45,27 +46,29 @@ export class OpenRuns {
     options: StartOptions,
     work: (signal: AbortSignal, watching: Hook | undefined) => Promise<Out>,
   ): Promise<Out> {
-    const { signal, isPartOfRun } = options;
+    const { id, signal, isPartOfRun } = options;
     if (this.isShutDown && !isPartOfRun) throw new FlowError([name], new Error('the app is shutting down'));
     const cancel = new AbortController();
     const { promise: ended, resolve: end } = Promise.withResolvers<void>();
     const watchers = isPartOfRun ? undefined : new Set<Watcher>();
     const run = { ...options, ended, cancel, watchers };
-    this.runs.add(run);
+    const runsWithId = this.runsById.get(id) ?? new Set();
+    this.runsById.set(id, runsWithId.add(run));
     try {
       return await work(
         signal ? AbortSignal.any([signal, cancel.signal]) : cancel.signal,
         watchers && passOnTo(watchers),
       );
     } finally {
-      this.runs.delete(run);
+      runsWithId.delete(run);
+      if (runsWithId.size === 0) this.runsById.delete(id);
       end();
     }
   }
 
   /** Lets hooks join the open run with this id. Returns what makes them leave, or `undefined` if there is no such run. */
   watch(id: string, watcher: Watcher): (() => void) | undefined {
-    const joined = [...this.runs].flatMap((run) => (run.id === id && run.watchers ? [run.watchers] : []));
+    const joined = [...(this.runsById.get(id) ?? new Set<OpenRun>())].flatMap(({ watchers }) => watchers ?? []);
     if (joined.length === 0) return undefined;
     for (const watchers of joined) watchers.add(watcher);
     return () => {
@@ -73,15 +76,19 @@ export class OpenRuns {
     };
   }
 
+  private allRuns(): OpenRun[] {
+    return [...this.runsById.values()].flatMap((runs) => [...runs]);
+  }
+
   async shutdown({ timeout = defaultTimeout }: ShutdownOptions = {}): Promise<void> {
     assertTimerCanWait('timeout', timeout);
     this.isShutDown = true;
     const allEnded = new AbortController();
-    void waitFor([...this.runs]).then(() => allEnded.abort());
+    void waitFor(this.allRuns()).then(() => allEnded.abort());
     await sleep(timeout, allEnded.signal);
 
     // A run with a journal is not cancelled, or each deploy would undo it. It carries on when the app starts again.
-    const toCancel = [...this.runs].filter(({ canCarryOn }) => !canCarryOn);
+    const toCancel = this.allRuns().filter(({ canCarryOn }) => !canCarryOn);
     for (const { cancel } of toCancel) cancel.abort(new Error('the app is shutting down'));
     await waitFor(toCancel);
   }

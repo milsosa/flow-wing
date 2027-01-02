@@ -5,7 +5,7 @@ import type { Scope, Step } from '../types/step.ts';
 import { stepFunctionOf, isGroup, ownSettingsOf } from './group.ts';
 import { runWithHooks, tellReplay } from './hooks.ts';
 import { callWrapped, isWrapped } from './wrap-step.ts';
-import { journalPlace, longestWait, mark, markOf, plugins, stepDefaults, workReporter } from './marks.ts';
+import { journalPlace, longestWait, mark, markOf, plugins, stepDefaults } from './marks.ts';
 import { mergeOptions } from './options.ts';
 import { canRunInside, runInsidePlugins } from './plugins.ts';
 import { runTries } from './run-tries.ts';
@@ -13,6 +13,7 @@ import { hasJournal, nextPlace, runWithJournal } from './journal.ts';
 import type { JournalPlace } from './journal.ts';
 import { withTimeLimit } from './timers.ts';
 import { undoOnFailure } from './undo.ts';
+import { reportWork } from './track-work.ts';
 import { untilAborted } from './until-aborted.ts';
 
 /** How a step is called, next to its input. */
@@ -97,6 +98,6 @@ const callFunction = <In, Out, Context>(
     if (!isGroup(step) || !hasJournal(scope)) signal.throwIfAborted();
     // Async, so that it never throws, and a query builder that is only like a promise becomes a real one.
     const running = (async () => stepFunctionOf(step)(input, innerScope))();
-    markOf(scope, workReporter)?.(running, scope);
+    reportWork(running, scope);
     return await (isGroup(step) ? running : untilAborted(running, signal));
   });

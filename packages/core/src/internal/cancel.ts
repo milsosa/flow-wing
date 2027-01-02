@@ -20,7 +20,7 @@ export function onAbort(signal: AbortSignal, react: () => void): () => void {
 
 /** The same scope, but nothing that cancels the one around it reaches it. Undoing has to work after a cancel. */
 export const outOfReach = <Given extends CancelScope>(scope: Given): Given =>
-  mark({ ...scope, signal: new AbortController().signal }, { [outerFlowHasEnded]: undefined, [cancellers]: undefined });
+  mark(scope, { signal: new AbortController().signal, [outerFlowHasEnded]: undefined, [cancellers]: undefined });
 
 /** Runs `work` in a scope that can be cancelled without the ones around it. It is also cancelled when they are. */
 export async function withCanceller<Out, Context>(
@@ -33,7 +33,7 @@ export async function withCanceller<Out, Context>(
   const stopListening = onAbort(signal, () => canceller.abort(signal.reason));
   try {
     const all = [...(markOf(scope, cancellers) ?? []), canceller];
-    return await work(mark({ ...scope, signal: canceller.signal }, { [cancellers]: all }), canceller);
+    return await work(mark(scope, { signal: canceller.signal, [cancellers]: all }), canceller);
   } finally {
     stopListening();
   }

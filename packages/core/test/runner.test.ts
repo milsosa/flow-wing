@@ -224,6 +224,17 @@ describe('watch', () => {
     expect(seen).toEqual(['end step', 'end inner', 'end byHand', 'end outer']);
   });
 
+  it('joins every open run with the id, also when another one has ended', async () => {
+    const runner = createRunner();
+    const onEnd = vi.fn();
+    const wait = flow('wait', (ms: number, { run }) => run(sleep, ms));
+    const runs = [1, 10, 10].map((ms) => runner.run(wait, ms, { id: 'a' }));
+    await runs[0];
+    runner.watch('a', { when: ({ name }) => name === 'wait', onEnd });
+    await Promise.all(runs);
+    expect(onEnd).toHaveBeenCalledTimes(2);
+  });
+
   it('uses the id of a run journal to join it with watch', async () => {
     for (const hasJournal of [false, true]) {
       const journalOf = vi.fn((id: string): Journal => ({ id, record: (_, work) => work() }));
@@ -381,9 +392,9 @@ describe('shutdown', () => {
     const openRuns = new OpenRuns();
     const options = { id: 'a', signal: undefined, isPartOfRun: false, canCarryOn: false };
     const open = openRuns.track('f', options, () => sleep(5));
-    expect(openRuns.runs.size).toBe(1);
+    expect(openRuns.runsById.size).toBe(1);
     await open;
     await openRuns.track('f', options, () => Promise.reject(new Error('no'))).catch(() => {});
-    expect(openRuns.runs.size).toBe(0);
+    expect(openRuns.runsById.size).toBe(0);
   });
 });
