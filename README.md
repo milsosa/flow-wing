@@ -28,7 +28,7 @@ A **step** is any function, such as `loadCustomer`. A **flow** is an async funct
 Everything else in it is ordinary code.
 
 ```bash
-npm install @flow-wing/core # version 3 is in beta, so its API can still change
+npm install @flow-wing/core # before 1.0, the API can still change in a minor version
 ```
 
 Needs Node 22.12 or later (22.18+ to run `.ts` files directly, as in [Try it](#try-it)), and works in the browser too.
@@ -234,7 +234,7 @@ A few things to keep in mind:
 - [Steps](docs/steps.md), [failures](docs/failures.md), [running flows](docs/running.md), [hooks](docs/hooks.md),
   [plugins](docs/extending.md) and [carrying on after a crash](docs/saving.md)
 - [Examples](examples/README.md), from a signup to a message handler that is tested against crashes and repeated messages
-- [Coming from version 1 or 2](docs/migration.md)
+- [Coming from previous versions](docs/migration.md)
 
 ## Development
 
@@ -243,27 +243,3 @@ The library is in `packages/`, and the website is in [`website/`](website/README
 To work on flow-wing itself, [install pnpm](https://pnpm.io/installation) and run `pnpm install`. Then `pnpm test`,
 `pnpm typecheck` and `pnpm lint` check the source, `pnpm test:package` checks the built package, `pnpm bench` measures what a
 step costs, and `pnpm pictures` draws the pictures again.
-
-### Releasing
-
-All packages have the same version. Raise it in a pull request, and then run the "Publish to npm" workflow, which publishes the
-version on `main`:
-
-- The next beta: `pnpm --recursive version prerelease --preid beta --no-git-tag-version`
-- Version 3: `pnpm --recursive version major --no-git-tag-version`. Also remove the remark about the beta from the install command.
-
-npm trusts that workflow only for packages that it already has, so the first version of a package is published by hand. On an
-up-to-date `main`:
-
-```bash
-npm login
-pnpm install
-scripts/release.sh
-```
-
-Then let npm trust the workflow, for each new package. This expires if the workflow publishes nothing within 2 days, so do it just
-before the next release:
-
-```bash
-npx npm@latest trust github @flow-wing/core --file publish.yml --repo milsosa/flow-wing --allow-publish
-```

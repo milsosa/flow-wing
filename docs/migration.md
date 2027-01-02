@@ -1,14 +1,15 @@
-# Coming from version 1 or 2
+# Coming from previous versions
 
-Versions 1 and 2 have almost the same API. Version 3 is a rewrite, and nothing of that API stays the same. It needs Node.js 22.12 or later.
+`@flow-wing/core` replaces the package `flow-wing`, whose versions 1 and 2 have almost the same API. It is a rewrite with its own
+version numbers, and nothing of the old API stays the same. It needs Node.js 22.12 or later.
 
-It also has a new name on npm, `@flow-wing/core`. So both versions can be installed while you move one flow after another:
+Both packages can be installed while you move one flow after another:
 
 ```bash
 npm install @flow-wing/core
 ```
 
-When no code uses the old one any more, remove it with `npm uninstall flow-wing`.
+When no code uses the old package any more, remove it with `npm uninstall flow-wing`.
 
 This is one flow in both. It loads a user and their orders at once, and then makes a summary.
 

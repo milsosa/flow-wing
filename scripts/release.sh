@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Publishes the commit that `main` is at, with the version that is in its package.json files. Used by the "Publish to npm" workflow.
+# See RELEASING.md.
 # After a failure, run it again on the same commit: packages that are already on npm are skipped.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -10,13 +11,6 @@ stop() {
 }
 
 version=$(node -p "require('./packages/core/package.json').version")
-# What `npm install` picks. The betas of version 3 too, because there is no final version under these names yet.
-# A later beta, such as 4.0.0-beta.0, must not replace the final version before it.
-case $version in
-  3.0.0-*) tag=latest ;;
-  *-*) tag=beta ;;
-  *) tag=latest ;;
-esac
 
 commit_at() { git ls-remote origin "$1" | cut -f1; }
 commit=$(git rev-parse HEAD)
@@ -37,4 +31,4 @@ pnpm test
 pnpm test:package
 git push origin "$commit:refs/tags/v$version"
 # pnpm's own Git checks would refuse a second try once `main` has moved on
-pnpm --recursive publish --tag "$tag" --no-git-checks
+pnpm --recursive publish --no-git-checks
