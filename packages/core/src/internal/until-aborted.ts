@@ -1,3 +1,5 @@
+import { onAbort } from './cancel.ts';
+
 /**
  * Settles like `output`, unless the run is cancelled first: JavaScript can't stop a running function. Then it rejects with
  * the reason, after `cleanUp`. If `output` settles during that, it still counts.
@@ -12,8 +14,7 @@ export function untilAborted<Out>(
       await cleanUp?.();
       reject(signal.reason);
     };
-    if (signal.aborted) void cancel(); // the step itself cancelled the run
-    signal.addEventListener('abort', cancel);
-    output.finally(() => signal.removeEventListener('abort', cancel)).then(resolve, reject);
+    const stopListening = onAbort(signal, () => void cancel()); // at once if the step itself cancelled the run
+    output.finally(stopListening).then(resolve, reject);
   });
 }

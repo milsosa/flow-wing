@@ -30,6 +30,26 @@ it('logs a failure once as an error, and then the undos', async () => {
   ]);
 });
 
+it('logs a failure once, also when a step throws something else than an error and an undo fails', async () => {
+  const reserve = withUndo(
+    function reserve() {},
+    () => Promise.reject(new Error('no connection')),
+  );
+  const refuse = () => Promise.reject('sold out');
+  const order = flow('order', async (_, { run }) => {
+    await run(reserve);
+    await run(refuse);
+  });
+  const f = flow('f', (_, { run }) => run(order));
+  expect(await logLinesOf((hooks) => f(undefined, { hooks }))).toEqual([
+    'info ok        f > order > reserve',
+    'error failed    f > order > refuse: sold out',
+    'error failed    f > order > undo reserve: no connection',
+    'info failed    f > order',
+    'info failed    f',
+  ]);
+});
+
 it('says which failures were handled', async () => {
   const f = flow('f', (list: number[], { run }) => run(each(asResult((n: number) => (n === 2 ? soldOut() : n))), list));
   expect(await logLinesOf((hooks) => f([1, 2], { hooks }))).toEqual([

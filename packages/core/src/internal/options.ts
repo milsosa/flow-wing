@@ -27,7 +27,8 @@ function retryFunctionFrom({ attempts, delay = 200, backoff, shouldRetry }: Retr
   return (error, failures) => {
     if (failures >= attempts || shouldRetry?.(error) === false) return false;
     if (typeof delay === 'function') return delay(failures);
-    if (backoff === 'constant') return delay;
+    // Doubling 0 often enough gives `0 * Infinity`, which is NaN.
+    if (backoff === 'constant' || delay === 0) return delay;
     const wait = Math.min(delay * 2 ** (failures - 1), Math.max(delay, longestDoubledDelay));
     return wait * (0.5 + Math.random() / 2);
   };

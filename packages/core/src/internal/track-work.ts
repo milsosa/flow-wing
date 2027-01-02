@@ -1,4 +1,5 @@
 import type { Scope } from '../types/step.ts';
+import { onAbort } from './cancel.ts';
 import { longestWait, markOf } from './marks.ts';
 import type { Marks } from './marks.ts';
 import { sleep } from './timers.ts';
@@ -12,7 +13,9 @@ export function makeWorkTracker(reportToOuter: ReportWork | undefined) {
   const runningFunctions = new Map<Promise<unknown>, () => number>();
   const reportWork: ReportWork = (promise, scope) => {
     reportToOuter?.(promise, scope);
-    keepUntilSettled(runningFunctions, promise, makeCountdown(scope));
+    const { timeLeft, stopListening } = makeCountdown(scope);
+    keepUntilSettled(runningFunctions, promise, timeLeft);
+    whenSettled(promise, stopListening);
   };
   /** For the step itself, which is also busy while it waits for another try. */
   const trackExecution = <Out>(promise: Promise<Out>) => {
@@ -28,9 +31,10 @@ export function makeWorkTracker(reportToOuter: ReportWork | undefined) {
 
 function keepUntilSettled<Value>(unsettled: Map<Promise<unknown>, Value>, promise: Promise<unknown>, value: Value) {
   unsettled.set(promise, value);
-  const remove = () => unsettled.delete(promise);
-  promise.then(remove, remove);
+  whenSettled(promise, () => unsettled.delete(promise));
 }
+
+const whenSettled = (promise: Promise<unknown>, react: () => void) => void promise.then(react, react);
 
 /** Without a `timeout`. Docker ends a process 10 seconds after it asks it to stop, so this leaves time for the undos. */
 const longestWaitWithoutTimeout = 5000;
@@ -39,11 +43,12 @@ const longestWaitWithoutTimeout = 5000;
 function makeCountdown(scope: WorkScope) {
   const wait = markOf(scope, longestWait) ?? longestWaitWithoutTimeout;
   let givenUpAt: number | undefined;
-  scope.signal.addEventListener('abort', () => (givenUpAt = performance.now()));
-  return () => {
+  const stopListening = onAbort(scope.signal, () => (givenUpAt = performance.now()));
+  const timeLeft = () => {
     const now = performance.now();
     return Math.max(0, (givenUpAt ?? now) + wait - now);
   };
+  return { timeLeft, stopListening };
 }
 
 /** A function that never ends would keep a lock forever, and would never be undone. */

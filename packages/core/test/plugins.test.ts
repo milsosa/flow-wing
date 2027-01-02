@@ -192,6 +192,16 @@ describe('a plugin', () => {
     expect(log).toEqual(['a starts', 'a ends']);
   });
 
+  it('can have the name of something that every object has', async () => {
+    const log: string[] = [];
+    const f = createFlow({ plugins: { toString: loggingPlugin(log) } })('f', async (_, { run }) => {
+      await run(() => {});
+      await run(() => {}, undefined, { toString: 'a' });
+    });
+    await f();
+    expect(log).toEqual(['a starts', 'a ends']);
+  });
+
   it('with the highest priority goes around the others, however the object is written', async () => {
     const log: string[] = [];
     const [high, low] = [loggingPlugin(log, 2), loggingPlugin(log, 1)];
