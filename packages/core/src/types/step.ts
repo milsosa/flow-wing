@@ -1,5 +1,5 @@
 import type { Marks } from '../internal/marks.ts';
-import type { Hooks } from './hooks.ts';
+import type { Hook } from './hooks.ts';
 import type { NoPlugins, OptionsWith, Plugins } from './plugin.ts';
 
 /** Any function, sync or async, that takes an input. Flows are steps too. */
@@ -49,5 +49,5 @@ export interface Scope<Context = unknown> extends Marks {
    */
   readonly idempotencyKey: string;
   /** Told about every step, given by the caller. One, or several. */
-  readonly hooks?: Hooks | readonly Hooks[] | undefined;
+  readonly hooks?: Hook | readonly Hook[] | undefined;
 }
