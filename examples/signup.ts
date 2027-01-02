@@ -46,7 +46,7 @@ const signup = flow('signup', async (text: string, { run }: FlowScope<Context>) 
 
 const context: Context = { log: (line) => console.log(`  ${line}`) };
 
-const visit = async (text: string, signal?: AbortSignal) => {
+const runSignup = async (text: string, signal?: AbortSignal) => {
   try {
     const { user, plan, invited } = await signup(text, { context, signal });
     return `${user.email} is on the ${plan} plan, and ${invited.join(' and ')} got an invitation`;
@@ -57,9 +57,9 @@ const visit = async (text: string, signal?: AbortSignal) => {
 
 /** What can happen. Each case tells how it ended. */
 export const cases = {
-  'Everything works': () => visit('  Jane@Example.com '),
-  'The email is wrong': () => visit('not an email'),
-  'It takes too long': () => visit('jane@example.com', AbortSignal.timeout(150)),
+  'Everything works': () => runSignup('  Jane@Example.com '),
+  'The email is wrong': () => runSignup('not an email'),
+  'It takes too long': () => runSignup('jane@example.com', AbortSignal.timeout(150)),
 };
 
 if (import.meta.main) {

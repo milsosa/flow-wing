@@ -70,10 +70,10 @@ or DBOS. The flow stays the same: see [Carrying on after a crash](docs/saving.md
 
 ## In practice
 
-A web shop holds a flight and a hotel while the customer waits. A slow airline must not keep them waiting, and nothing may
-stay held if the hotel is full or the customer closes the page:
+A web shop reserves a flight and a hotel while the customer waits. A slow airline must not keep them waiting, and nothing may
+stay reserved if the hotel is full or the customer closes the page:
 
-<!-- docs/samples/readme/hold-trip.ts -->
+<!-- docs/samples/readme/reserve-trip.ts -->
 
 ```ts
 import { asResult, each, flow, withUndo } from 'flow-wing';
@@ -84,26 +84,26 @@ const findFlight = flow('findFlight', async (city: string, { run }) => {
   return pickCheapest(answers);
 });
 
-const holdOffer = withUndo(hold, release);
+const reserveOffer = withUndo(reserve, release);
 
-const holdTrip = flow('holdTrip', async (city: string, { run }) => {
+const reserveTrip = flow('reserveTrip', async (city: string, { run }) => {
   const [flight, hotel] = await Promise.all([
     run(findFlight, city),
     run(askHotels, city, { timeout: 200, retry: { attempts: 2 } }),
   ]);
-  await run(each(holdOffer), [flight, hotel]); // one can't be held? release the other
+  await run(each(reserveOffer), [flight, hotel]); // one can't be reserved? release the other
   return [flight, hotel];
 });
 
-const offers = await holdTrip('Lisbon', { signal }); // aborted when the customer leaves
+const offers = await reserveTrip('Lisbon', { signal }); // aborted when the customer leaves
 ```
 
-`hold`, `release` and the others are plain functions that call a service. This is what the flow does when the hotel is full,
+`reserve`, `release` and the others are plain functions that call a service. This is what the flow does when the hotel is full,
 with each line of code above the calls it makes:
 
-![The flight and the hotel are searched at once. Then both are held, the hotel turns out to be full, and the flight is released](docs/pictures/hold-trip.svg)
+![The flight and the hotel are searched at once. Then both are reserved, the hotel turns out to be full, and the flight is released](docs/pictures/reserve-trip.svg)
 
-Run it with a real web server: [examples/hold-trip.ts](examples/hold-trip.ts).
+Run it with a real web server: [examples/reserve-trip.ts](examples/reserve-trip.ts).
 
 ## Try it
 

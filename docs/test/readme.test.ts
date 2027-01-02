@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { flow, type FlowScope, type Result } from 'flow-wing';
 import { expect, it, vi } from 'vitest';
-import { holdOffers } from '../samples/readme/hold-trip.ts';
+import { reserveOffers } from '../samples/readme/reserve-trip.ts';
 import { runWithOptions } from '../samples/readme/run-options.ts';
 import { setOnce } from '../samples/readme/set-once.ts';
 import { never, recorder, spy } from './helpers.ts';
@@ -33,10 +33,10 @@ it('the example to try prints what the text shows', async () => {
   expect(withoutTimes(shown.lines.join('\n'))).toBe(withoutTimes(saved));
 });
 
-it('holding a trip', async () => {
-  const held = new Set<string>();
+it('reserving a trip', async () => {
+  const reserved = new Set<string>();
   const prices: Record<string, number> = { 'Air One': 180, 'Fly Two': 120 };
-  const services = (hotelIsFull: boolean): Parameters<typeof holdOffers>[0] => ({
+  const services = (hotelIsFull: boolean): Parameters<typeof reserveOffers>[0] => ({
     listAirlines: () => ['Air One', 'Sky Three', 'Fly Two'],
     askAirline: (from, scope) => (from === 'Sky Three' ? never(from, scope) : { from, price: prices[from] ?? 0 }),
     pickCheapest: (answers: Result<{ from: string; price: number }>[]) => {
@@ -44,20 +44,20 @@ it('holding a trip', async () => {
       return offers.sort((a, b) => a.price - b.price)[0] ?? assert.fail('no offers');
     },
     askHotels: () => ({ from: 'hotel', price: 200 }),
-    hold: ({ from }) => {
+    reserve: ({ from }) => {
       if (hotelIsFull && from === 'hotel') throw new Error('full');
-      held.add(from);
+      reserved.add(from);
     },
-    release: ({ from }) => void held.delete(from),
+    release: ({ from }) => void reserved.delete(from),
   });
-  const offers = await holdOffers(services(false));
+  const offers = await reserveOffers(services(false));
   assert.deepEqual(
     offers.map(({ from }) => from),
     ['Fly Two', 'hotel'],
   );
-  held.clear();
-  await assert.rejects(holdOffers(services(true)), /holdTrip > each > \[1\]: full/);
-  assert.equal(held.size, 0);
+  reserved.clear();
+  await assert.rejects(reserveOffers(services(true)), /reserveTrip > each > \[1\]: full/);
+  assert.equal(reserved.size, 0);
 });
 
 it('options of a run', async () => {

@@ -12,12 +12,12 @@ interface Services {
   askAirline: Step<string, Offer | Promise<Offer>>;
   pickCheapest: (answers: Result<Offer>[]) => Offer;
   askHotels: Step<string, Offer | Promise<Offer>>;
-  hold: Step<Offer, void | Promise<void>>;
+  reserve: Step<Offer, void | Promise<void>>;
   release: (offer: Offer) => void;
 }
 
-export const holdOffers = async (services: Services, signal?: AbortSignal) => {
-  const { listAirlines, askAirline, pickCheapest, askHotels, hold, release } = services;
+export const reserveOffers = async (services: Services, signal?: AbortSignal) => {
+  const { listAirlines, askAirline, pickCheapest, askHotels, reserve, release } = services;
   // #region
   const findFlight = flow('findFlight', async (city: string, { run }) => {
     const airlines = await run(listAirlines, city);
@@ -25,18 +25,18 @@ export const holdOffers = async (services: Services, signal?: AbortSignal) => {
     return pickCheapest(answers);
   });
 
-  const holdOffer = withUndo(hold, release);
+  const reserveOffer = withUndo(reserve, release);
 
-  const holdTrip = flow('holdTrip', async (city: string, { run }) => {
+  const reserveTrip = flow('reserveTrip', async (city: string, { run }) => {
     const [flight, hotel] = await Promise.all([
       run(findFlight, city),
       run(askHotels, city, { timeout: 200, retry: { attempts: 2 } }),
     ]);
-    await run(each(holdOffer), [flight, hotel]); // one can't be held? release the other
+    await run(each(reserveOffer), [flight, hotel]); // one can't be reserved? release the other
     return [flight, hotel];
   });
 
-  const offers = await holdTrip('Lisbon', { signal }); // aborted when the customer leaves
+  const offers = await reserveTrip('Lisbon', { signal }); // aborted when the customer leaves
   // #endregion
   return offers;
 };

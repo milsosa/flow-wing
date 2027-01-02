@@ -4,7 +4,7 @@ What to do when a step fails, takes too long, or isn't needed any more.
 
 A flow rejects with a `FlowError`:
 
-- `path` names the step that failed, such as `['holdTrip', 'findFlight', 'listAirlines']`. The message has it too, so you still
+- `path` names the step that failed, such as `['reserveTrip', 'findFlight', 'listAirlines']`. The message has it too, so you still
   see it where a stack trace gets cut off.
 - `cause` is the original error, with its stack.
 - `undoErrors` lists the [undos](#undoing) that failed too.

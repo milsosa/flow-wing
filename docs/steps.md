@@ -188,4 +188,4 @@ const checkout = flow('checkout', async (payment: Payment, { run }) =>
 
 [examples/checkout.ts](../examples/checkout.ts) puts all of this together:
 
-![The checkout example: check the stock and add up at once, branch on the payment, and turn every failure into an answer for the customer](pictures/checkout.svg)
+![The checkout example: check the stock and calculate the total in parallel, branch on the payment, and turn every failure into an answer for the customer](pictures/checkout.svg)
