@@ -30,6 +30,15 @@ describe('flow', () => {
     expect(started.slice(20).sort()).toEqual([11, 11, 12, 12]);
   });
 
+  it('starts at once, however many others are running side by side, in a flow or not', async () => {
+    let started = 0;
+    const serve = flow('serve', (_, { run }) => run(() => (started++, sleep(1))));
+    const serveAll = flow('serveAll', (_, { run }) => Promise.all(Array.from({ length: 1000 }, () => run(serve))));
+    const requests = [serveAll(), ...Array.from({ length: 1000 }, () => serve())];
+    expect(started).toBe(2000);
+    await Promise.all(requests);
+  });
+
   it('needs no input if its function takes none, and neither do its steps', async () => {
     const load = flow('load', async (_, { run }) => (await run(now)) + 1);
     expectTypeOf(load).toEqualTypeOf<Flow<void, number, unknown, undefined>>();
