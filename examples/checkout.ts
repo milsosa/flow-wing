@@ -35,12 +35,17 @@ const checkStock = async (item: string) => {
 const addUp = async (order: Order) => order.items.length * 400;
 const review = async (bill: Bill) => sleep(120, `a person will review the ${bill.total} transfer`);
 
-let bankIsBusyFor = 0; // how many calls
-const callBank = async ({ card, total }: { card: string; total: number }) => {
+const bankAttempts = new WeakMap<object, number>();
+const callBank = async (payment: { card: string; total: number }) => {
   await sleep(240);
-  if (card === '4000') throw new CardDeclined('no funds');
-  if (card === '5000' || bankIsBusyFor-- > 0) throw new BankTimeout('no answer');
-  return `charged ${total} to ${card}`;
+  if (payment.card === '4000') throw new CardDeclined('no funds');
+  if (payment.card === '5000') throw new BankTimeout('no answer');
+  if (payment.card === '4222') {
+    const tries = (bankAttempts.get(payment) ?? 0) + 1;
+    bankAttempts.set(payment, tries);
+    if (tries < 3) throw new BankTimeout('no answer');
+  }
+  return `charged ${payment.total} to ${payment.card}`;
 };
 
 // Retry on a condition: a timeout is worth another try, a declined card is not.
@@ -86,10 +91,7 @@ const lamp = (payment: Payment) => checkout({ items: ['lamp'], payment });
 
 /** What can happen. Each case tells what the customer reads. */
 export const cases = {
-  'The bank answers the third time': () => {
-    bankIsBusyFor = 2;
-    return lamp({ type: 'card', number: '4111' });
-  },
+  'The bank answers the third time': () => lamp({ type: 'card', number: '4222' }),
   'The card has no funds': () => lamp({ type: 'card', number: '4000' }),
   'The bank never answers': () => lamp({ type: 'card', number: '5000' }),
   'An item is sold out': () => checkout({ items: ['lamp', 'unicorn'], payment: { type: 'voucher', code: 'XMAS' } }),

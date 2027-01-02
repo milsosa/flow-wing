@@ -31,6 +31,13 @@ a step of another flow. Everything else in it is ordinary code.
 
 What stays with you are the decisions that only you can make, such as how long is too long, and whether a step is safe to repeat.
 
+- **Retries, timeouts, and cancellation** set once as defaults or per step, built on `AbortSignal`.
+- **Automatic rollback (`withUndo`)**: in-process sagas that undo finished steps in reverse order on failure or cancel.
+- **Parallel steps and bounded concurrency (`each`)** with `asResult` for partial failures.
+- **Logs, OpenTelemetry, and hooks** without cluttering your flow code.
+- **Crash recovery (`journal`)** to run the same flow on Cloudflare Workflows, DBOS, Restate, or your own store.
+- **Zero dependencies**, strict TypeScript types, Node 22.12+ and browsers.
+
 ```bash
 npm install flow-wing
 ```

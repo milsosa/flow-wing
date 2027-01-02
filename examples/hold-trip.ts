@@ -81,12 +81,16 @@ const server = createServer(async (request, response) => {
   }
 });
 
-await once(server.listen(0, 'localhost'), 'listening');
-const { port } = server.address() as AddressInfo;
+let listening: Promise<number> | undefined;
+const startServer = () =>
+  (listening ??= once(server.listen(0, 'localhost'), 'listening').then(() => {
+    server.unref();
+    return (server.address() as AddressInfo).port;
+  }));
 
 const visit = async (city: string, signal?: AbortSignal) => {
   try {
-    const page = await fetch(`http://localhost:${port}/?city=${city}`, { signal: signal ?? null });
+    const page = await fetch(`http://localhost:${await startServer()}/?city=${city}`, { signal: signal ?? null });
     return `the customer sees: ${await page.text()}`;
   } catch {
     return 'the customer is gone';

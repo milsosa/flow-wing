@@ -1,6 +1,6 @@
 // Sign up a new user
 //
-// Creates the user, loads the plan and the friends at once, and invites the friends two at a time. A friend without an
+// Creates the user, loads the plan and friends in parallel, and invites the friends two at a time. A friend without an
 // address is left out.
 //
 // Run it: node examples/signup.ts
@@ -29,7 +29,7 @@ const loadProfile = flow('loadProfile', async (user: { id: number; email: string
   return { user, plan, friends };
 });
 
-const invite = async (name: string, { context }: { context: Context }) => {
+const invite = async (name: string, { context }: Scope<Context>) => {
   await sleep(110);
   if (name === 'unknown') throw new Error('no address');
   context.log(`invited ${name}`);
