@@ -1,4 +1,4 @@
-import { combineHooks, passOnTo } from './internal/hooks.ts';
+import { combineHooks } from './internal/hooks.ts';
 import type { Watcher } from './internal/hooks.ts';
 import { isInSavedRun, markOf } from './internal/marks.ts';
 import { OpenRuns } from './internal/open-runs.ts';
@@ -49,14 +49,13 @@ export function createRunner({ hooks, journal: journalOf }: RunnerOptions = {}):
   function run<In, Out, Context>(flow: Flow<In, Out, Context>, input: In, ...options: RunArgs<Context>): Promise<Out>;
   function run<In, Out>(flow: Flow<In | undefined, Out>, input?: In, options: Partial<RunOptions<unknown>> = {}) {
     const { id = crypto.randomUUID(), signal, path = [] } = options;
-    // A flow that a step runs by hand isn't saved on its own, because that step is.
-    const journal = options.journal ?? (path.length === 0 ? journalOf?.(id) : undefined);
-    const watchers = path.length === 0 ? new Set<Watcher>() : undefined;
-    const allHooks = combineHooks(options.hooks, hooks, watchers && passOnTo(watchers));
-    // But a shutdown has to leave it alone then, as all of the run that it's part of.
-    const hasJournal = journal !== undefined || markOf(options, isInSavedRun) === true;
-    return openRuns.track(flow.name, { id, signal, path, hasJournal, watchers }, (signal) =>
-      flow(input, { ...options, id, journal, hooks: allHooks, signal }),
+    /** A step runs this flow by hand. */
+    const isPartOfRun = path.length > 0;
+    // Then it isn't saved on its own, because that step is.
+    const journal = options.journal ?? (isPartOfRun ? undefined : journalOf?.(id));
+    const canCarryOn = journal !== undefined || markOf(options, isInSavedRun) === true;
+    return openRuns.track(flow.name, { id, signal, isPartOfRun, canCarryOn }, (signal, watching) =>
+      flow(input, { ...options, id, journal, hooks: combineHooks(options.hooks, hooks, watching), signal }),
     );
   }
   return {

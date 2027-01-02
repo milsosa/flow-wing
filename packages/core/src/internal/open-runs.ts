@@ -1,23 +1,26 @@
 import { FlowError } from '../errors.ts';
+import type { Hook } from '../types/hooks.ts';
+import { passOnTo } from './hooks.ts';
 import type { Watcher } from './hooks.ts';
 import { assertTimerCanWait } from './assert.ts';
 import { sleep } from './timers.ts';
 
-interface OpenRun extends Pick<StartOptions, 'id' | 'hasJournal' | 'watchers'> {
+/** How a run is started. */
+interface StartOptions {
+  readonly id: string;
+  readonly signal: AbortSignal | undefined;
+  /** Whether a step called this flow by hand, so that it belongs to a run that is open already. */
+  readonly isPartOfRun: boolean;
+  /** Whether it can carry on in another process, and so doesn't have to end in this one. */
+  readonly canCarryOn: boolean;
+}
+
+interface OpenRun extends StartOptions {
   readonly ended: Promise<void>;
   /** Cancels it. */
   readonly cancel: AbortController;
-}
-
-/** How a run is started. */
-interface StartOptions {
-  readonly signal: AbortSignal | undefined;
-  readonly path: readonly string[];
-  readonly id: string;
-  /** Whether it can carry on in another process, and so doesn't have to end in this one. */
-  readonly hasJournal: boolean;
-  /** Hooks that joined the run after it started. A flow that a step runs by hand has none, because its run has them. */
-  readonly watchers?: Set<Watcher> | undefined;
+  /** Hooks that joined after it started. Missing when it is part of another run, because that one has them. */
+  readonly watchers: Set<Watcher> | undefined;
 }
 
 export interface ShutdownOptions {
@@ -33,21 +36,27 @@ export class OpenRuns {
   readonly runs = new Set<OpenRun>();
   private isShutDown = false;
 
-  /** Starts a run, unless the app is stopping. Calls `work` with a signal that also aborts when the app can't wait any longer. */
+  /**
+   * Starts a run, unless the app is stopping. Calls `work` with a signal that also aborts when the app can't wait any longer, and with
+   * the hooks that tell those who watch.
+   */
   async track<Out>(
     name: string,
-    { signal, path, id, hasJournal, watchers }: StartOptions,
-    work: (signal: AbortSignal) => Promise<Out>,
+    options: StartOptions,
+    work: (signal: AbortSignal, watching: Hook | undefined) => Promise<Out>,
   ): Promise<Out> {
-    // A flow that a step calls by hand is part of a run that is open already.
-    if (this.isShutDown && path.length === 0) throw new FlowError([name], new Error('the app is shutting down'));
+    const { signal, isPartOfRun } = options;
+    if (this.isShutDown && !isPartOfRun) throw new FlowError([name], new Error('the app is shutting down'));
     const cancel = new AbortController();
-    let end = () => {};
-    const ended = new Promise<void>((resolve) => (end = resolve));
-    const run = { ended, cancel, id, hasJournal, watchers };
+    const { promise: ended, resolve: end } = Promise.withResolvers<void>();
+    const watchers = isPartOfRun ? undefined : new Set<Watcher>();
+    const run = { ...options, ended, cancel, watchers };
     this.runs.add(run);
     try {
-      return await work(signal ? AbortSignal.any([signal, cancel.signal]) : cancel.signal);
+      return await work(
+        signal ? AbortSignal.any([signal, cancel.signal]) : cancel.signal,
+        watchers && passOnTo(watchers),
+      );
     } finally {
       this.runs.delete(run);
       end();
@@ -72,7 +81,7 @@ export class OpenRuns {
     await sleep(timeout, allEnded.signal);
 
     // A run with a journal is not cancelled, or each deploy would undo it. It carries on when the app starts again.
-    const toCancel = [...this.runs].filter(({ hasJournal }) => !hasJournal);
+    const toCancel = [...this.runs].filter(({ canCarryOn }) => !canCarryOn);
     for (const { cancel } of toCancel) cancel.abort(new Error('the app is shutting down'));
     await waitFor(toCancel);
   }
