@@ -2,14 +2,14 @@ import { flow } from 'flow-wing';
 
 interface Services {
   openFile: (path: string) => AsyncDisposable;
-  importRows: (file: AsyncDisposable) => number;
+  importRows: (file: AsyncDisposable) => Promise<number>;
 }
 
 export const closeFile = ({ openFile, importRows }: Services) => {
   // #region
   const importFile = flow('importFile', async (path: string, { run }) => {
     await using file = await run(openFile, path); // closed when the flow ends, whether it worked or not
-    return run(importRows, file);
+    return await run(importRows, file); // without `await`, the file closes before its rows are imported
   });
   // #endregion
   return importFile;

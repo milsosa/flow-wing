@@ -1,7 +1,12 @@
-// Runs offline: node examples/signup.ts
+// Sign up a new user
+//
+// Creates the user, loads the plan and the friends at once, and invites the friends two at a time. A friend without an
+// address is left out.
+//
+// Run it: node examples/signup.ts
 import { setTimeout as sleep } from 'node:timers/promises';
-import { asResult, each, flow, FlowError } from 'flow-wing';
-import type { FlowScope, Scope } from 'flow-wing';
+import { asResult, each, flow } from 'flow-wing';
+import type { FlowError, FlowScope, Scope } from 'flow-wing';
 
 interface Context {
   log: (line: string) => void;
@@ -13,10 +18,10 @@ const parseEmail = (raw: string) => {
   return email;
 };
 
-const createUser = async (email: string) => ({ id: 1, email });
+const createUser = async (email: string) => sleep(90, { id: 1, email });
 
-const loadPlan = async (_id: number, { signal }: Scope) => sleep(50, 'free', { signal });
-const loadFriends = async () => ['ana', 'luis', 'unknown'];
+const loadPlan = async (_id: number, { signal }: Scope) => sleep(140, 'free', { signal });
+const loadFriends = async () => sleep(90, ['ana', 'luis', 'unknown']);
 
 // A flow is an async function, so it can be a step of another flow.
 const loadProfile = flow('loadProfile', async (user: { id: number; email: string }, { run }) => {
@@ -25,6 +30,7 @@ const loadProfile = flow('loadProfile', async (user: { id: number; email: string
 });
 
 const invite = async (name: string, { context }: { context: Context }) => {
+  await sleep(110);
   if (name === 'unknown') throw new Error('no address');
   context.log(`invited ${name}`);
   return name;
@@ -38,18 +44,27 @@ const signup = flow('signup', async (text: string, { run }: FlowScope<Context>) 
   return { ...profile, invited: invites.flatMap((i) => (i.ok ? [i.value] : [])) };
 });
 
-const context: Context = { log: (line) => console.log('-', line) };
+const context: Context = { log: (line) => console.log(`  ${line}`) };
 
-console.log(await signup('  Jane@Example.com ', { context }));
+const visit = async (text: string, signal?: AbortSignal) => {
+  try {
+    const { user, plan, invited } = await signup(text, { context, signal });
+    return `${user.email} is on the ${plan} plan, and ${invited.join(' and ')} got an invitation`;
+  } catch (error) {
+    return (error as FlowError).message;
+  }
+};
 
-try {
-  await signup('not an email', { context });
-} catch (error) {
-  if (error instanceof FlowError) console.log(error.message);
-}
+/** What can happen. Each case tells how it ended. */
+export const cases = {
+  'Everything works': () => visit('  Jane@Example.com '),
+  'The email is wrong': () => visit('not an email'),
+  'It takes too long': () => visit('jane@example.com', AbortSignal.timeout(150)),
+};
 
-try {
-  await signup('a@b.c', { context, signal: AbortSignal.timeout(10) });
-} catch (error) {
-  if (error instanceof FlowError) console.log(error.message);
+if (import.meta.main) {
+  for (const [title, run] of Object.entries(cases)) {
+    console.log(title);
+    console.log(`  ${await run()}`);
+  }
 }

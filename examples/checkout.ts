@@ -1,5 +1,9 @@
-// Runs offline: node examples/checkout.ts
-// One checkout that combines most of flow-wing. The README has a diagram of it.
+// Pay for an order
+//
+// One checkout with three ways to pay. It retries when the bank doesn't answer, but not when the card is declined.
+//
+// Run it: node examples/checkout.ts
+import { setTimeout as sleep } from 'node:timers/promises';
 import { isMatching, match, P } from 'ts-pattern';
 import { asResult, each, flow } from 'flow-wing';
 
@@ -24,16 +28,18 @@ class SoldOut extends Error {}
 
 // Plain functions. None of them knows about flow-wing.
 const checkStock = async (item: string) => {
+  await sleep(70);
   if (item === 'unicorn') throw new SoldOut('the unicorn is sold out');
   return item;
 };
 const addUp = async (order: Order) => order.items.length * 400;
-const review = async (bill: Bill) => `a person will review the ${bill.total} transfer`;
+const review = async (bill: Bill) => sleep(120, `a person will review the ${bill.total} transfer`);
 
-let bankCalls = 0;
+let bankIsBusyFor = 0; // how many calls
 const callBank = async ({ card, total }: { card: string; total: number }) => {
+  await sleep(240);
   if (card === '4000') throw new CardDeclined('no funds');
-  if (card === '5000' || ++bankCalls < 3) throw new BankTimeout('no answer');
+  if (card === '5000' || bankIsBusyFor-- > 0) throw new BankTimeout('no answer');
   return `charged ${total} to ${card}`;
 };
 
@@ -70,27 +76,32 @@ const checkout = flow('checkout', async (order: Order, { run }) => {
     .with({ error: { cause: P.instanceOf(CardDeclined) } }, () => 'Sorry: try another card')
     .with({ error: { cause: P.instanceOf(SoldOut) } }, ({ error }) => `Sorry: ${error.cause.message}`)
     .with({ ok: false }, ({ error }) => {
-      console.error(`[log] ${error.message}`);
+      console.error(`  log: ${error.message}`);
       return 'Sorry: something went wrong, and we are looking into it';
     })
     .exhaustive();
 });
 
-const orders: Order[] = [
-  { items: ['lamp'], payment: { type: 'card', number: '4111' } },
-  { items: ['lamp'], payment: { type: 'card', number: '4000' } },
-  { items: ['lamp'], payment: { type: 'transfer', iban: 'DE89' } },
-  { items: ['lamp', 'desk', 'sofa'], payment: { type: 'transfer', iban: 'DE89' } },
-  { items: ['lamp'], payment: { type: 'voucher', code: 'XMAS' } },
-  { items: ['lamp', 'unicorn'], payment: { type: 'voucher', code: 'XMAS' } },
-  { items: ['lamp'], payment: { type: 'card', number: '5000' } },
-];
+const lamp = (payment: Payment) => checkout({ items: ['lamp'], payment });
 
-for (const order of orders) console.log(await checkout(order));
+/** What can happen. Each case tells what the customer reads. */
+export const cases = {
+  'The bank answers the third time': () => {
+    bankIsBusyFor = 2;
+    return lamp({ type: 'card', number: '4111' });
+  },
+  'The card has no funds': () => lamp({ type: 'card', number: '4000' }),
+  'The bank never answers': () => lamp({ type: 'card', number: '5000' }),
+  'An item is sold out': () => checkout({ items: ['lamp', 'unicorn'], payment: { type: 'voucher', code: 'XMAS' } }),
+  'A small transfer': () => lamp({ type: 'transfer', iban: 'DE89' }),
+  'A large transfer': () => checkout({ items: ['lamp', 'desk', 'sofa'], payment: { type: 'transfer', iban: 'DE89' } }),
+  'A voucher': () => lamp({ type: 'voucher', code: 'XMAS' }),
+  'Only the card, without the rest': () => chargeCard({ card: '4111', total: 400 }),
+};
 
-// Watch it run: hooks are told about every step.
-bankCalls = 0;
-await chargeCard(
-  { card: '4111', total: 400 },
-  { hooks: { onEnd: ({ path }, { ms }) => console.log(path.join(' > '), `${ms.toFixed(1)} ms`) } },
-);
+if (import.meta.main) {
+  for (const [title, run] of Object.entries(cases)) {
+    console.log(title);
+    console.log(`  ${await run()}`);
+  }
+}
