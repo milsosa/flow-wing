@@ -36,28 +36,33 @@ it('the example to try prints what the text shows', async () => {
 it('reserving a trip', async () => {
   const reserved = new Set<string>();
   const prices: Record<string, number> = { 'Air One': 180, 'Fly Two': 120 };
+  let offersMade = 0;
+  const newId = () => `offer-${++offersMade}`;
   const services = (hotelIsFull: boolean): Parameters<typeof reserveOffers>[0] => ({
     listAirlines: () => ['Air One', 'Sky Three', 'Fly Two'],
-    askAirline: (from, scope) => (from === 'Sky Three' ? never(from, scope) : { from, price: prices[from] ?? 0 }),
-    pickCheapest: (answers: Result<{ from: string; price: number }>[]) => {
+    askAirline: (from, scope) =>
+      from === 'Sky Three' ? never(from, scope) : { id: newId(), from, price: prices[from] ?? 0 },
+    pickCheapest: (answers: Result<{ id: string; from: string; price: number }>[]) => {
       const offers = answers.flatMap((answer) => (answer.ok ? [answer.value] : []));
       return offers.sort((a, b) => a.price - b.price)[0] ?? assert.fail('no offers');
     },
-    askHotels: () => ({ from: 'hotel', price: 200 }),
-    reserve: ({ from }) => {
+    askHotels: () => ({ id: newId(), from: 'hotel', price: 200 }),
+    reserve: ({ id, from }) => {
       if (hotelIsFull && from === 'hotel') throw new Error('full');
-      reserved.add(from);
+      reserved.add(id);
     },
-    release: ({ from }) => void reserved.delete(from),
+    release: ({ id }) => void reserved.delete(id),
   });
   const offers = await reserveOffers(services(false));
   assert.deepEqual(
     offers.map(({ from }) => from),
     ['Fly Two', 'hotel'],
   );
-  reserved.clear();
   await assert.rejects(reserveOffers(services(true)), /reserveTrip > each > \[1\]: full/);
-  assert.equal(reserved.size, 0);
+  assert.deepEqual(
+    [...reserved],
+    offers.map(({ id }) => id),
+  ); // the first trip is still reserved
 });
 
 it('options of a run', async () => {

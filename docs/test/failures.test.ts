@@ -132,6 +132,23 @@ describe.concurrent('docs/failures.md', { timeout: 20_000 }, () => {
     assert.deepEqual(did, ['upload photo', 'upload preview', 'delete preview', 'delete photo']);
   });
 
+  it('publishing the same photo twice: undoing the second leaves the first', async () => {
+    const [photos, previews] = [new Set<string>(), new Set<string>()];
+    let records = 0;
+    const publishPhoto = undoUploads({
+      uploadPhoto: ({ id }) => void photos.add(id),
+      deletePhoto: ({ id }) => void photos.delete(id),
+      uploadPreview: ({ id }) => void previews.add(id),
+      deletePreview: ({ id }) => void previews.delete(id),
+      saveRecord: () => (++records === 2 ? broken() : undefined),
+    });
+    await publishPhoto({ name: 'beach' });
+    const first = [...photos];
+    await assert.rejects(publishPhoto({ name: 'beach' }));
+    assert.equal(first.length, 1);
+    assert.deepEqual([[...photos], [...previews]], [first, first]);
+  });
+
   it.each([() => 3, broken])('a file is closed in any case', async (readRows) => {
     const close = spy(async () => {});
     let wasOpen = false;
