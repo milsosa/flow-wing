@@ -27,38 +27,40 @@ export const first = order(async ({ run }) => {
 
 /** What a deploy can change in `first`. A run that is open then has reserved and charged, and has not shipped. */
 export const changes = {
-  'a step added that the run has not reached': order(async ({ run }) => {
+  'add-unreached': order(async ({ run }) => {
     await run(reserve);
     await run(charge);
     await run(step('pack'));
     return run(ship);
   }),
-  'a done step renamed': order(async ({ run }) => {
+  'rename-done': order(async ({ run }) => {
     await run(reserve);
     await run(withUndo(step('chargeCard', 'charge'), step('undo charge')));
     return run(ship);
   }),
-  'a step added before a done one': order(async ({ run }) => {
+  'insert-before-done': order(async ({ run }) => {
     await run(step('check'));
     await run(reserve);
     await run(charge);
     return run(ship);
   }),
-  'a done step removed': order(async ({ run }) => {
+  'remove-done': order(async ({ run }) => {
     await run(charge);
     return run(ship);
   }),
-  'the order of done steps changed': order(async ({ run }) => {
+  'reorder-done': order(async ({ run }) => {
     await run(charge);
     await run(reserve);
     return run(ship);
   }),
-  'a done step moved into a flow': order(async ({ run }) => {
+  'move-into-subflow': order(async ({ run }) => {
     await run(reserve);
     await run(flow('pay', (_: void, { run }: S) => run(charge)));
     return run(ship);
   }),
 } satisfies Record<string, Flow<void, string, Services>>;
+
+export type ChangeId = keyof typeof changes;
 
 const both = (name: string, one: string, two: string) =>
   flow(name, async (_: void, { run }: S) => {

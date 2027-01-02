@@ -54,8 +54,8 @@ testPlatform(
   },
   {
     // It compares the steps, and tries again until the old code is back
-    limits: { 'while a run is open': 'waits' },
+    limits: { 'code-change.': 'waits' },
     patience: 8000,
-    skip: [/two apps/], // the platform decides which app gets a run
+    skip: [/^concurrency\.two-workers$/], // the platform decides which app gets a run
   },
 );
