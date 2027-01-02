@@ -12,4 +12,4 @@ import { openTelemetry } from '@flow-wing/otel';
 await placeOrder(order, { hooks: openTelemetry() });
 ```
 
-See the [watching guide](https://github.com/milsosa/flow-wing/blob/main/docs/watching.md) for the spans, the `flow.step.duration` metric, custom span names, and sampling.
+See the [hooks guide](https://github.com/milsosa/flow-wing/blob/main/docs/hooks.md) for the spans, the `flow.step.duration` metric, custom span names, and sampling.

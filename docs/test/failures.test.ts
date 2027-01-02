@@ -43,9 +43,9 @@ describe.concurrent('docs/failures.md', { timeout: 20_000 }, () => {
   });
 
   it('three tries of two seconds each', async () => {
-    const callBank = spy(never);
-    const { ms } = await timed(() => inFlow((run) => tryAgain(run, callBank, 1)));
-    assert.equal(callBank.calls.length, 3);
+    const callPaymentService = spy(never);
+    const { ms } = await timed(() => inFlow((run) => tryAgain(run, callPaymentService, 1)));
+    assert.equal(callPaymentService.calls.length, 3);
     assert.ok(ms >= 6280 && ms < 6900, `${ms} ms`); // the waits are 100 to 200 and 200 to 400
   });
 
@@ -54,9 +54,9 @@ describe.concurrent('docs/failures.md', { timeout: 20_000 }, () => {
       [new CardDeclined(), 1],
       [new Error('no connection'), 3],
     ] as const) {
-      const callBank = spy(() => Promise.reject(error));
-      await assert.rejects(inFlow((run) => whichErrors(run, callBank, 1)));
-      assert.equal(callBank.calls.length, tries);
+      const callPaymentService = spy(() => Promise.reject(error));
+      await assert.rejects(inFlow((run) => whichErrors(run, callPaymentService, 1)));
+      assert.equal(callPaymentService.calls.length, tries);
     }
   });
 
@@ -78,7 +78,7 @@ describe.concurrent('docs/failures.md', { timeout: 20_000 }, () => {
 
   it('an idempotency key, which stays the same when a charge is tried again', async () => {
     const keys: (string | null)[] = [];
-    const bank = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_, request) => {
+    const payments = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_, request) => {
       keys.push(new Headers(request?.headers).get('Idempotency-Key'));
       if (keys.length === 1) throw new Error('no connection');
       return new Response();
@@ -88,7 +88,7 @@ describe.concurrent('docs/failures.md', { timeout: 20_000 }, () => {
       await run(chargeWithKey, order);
     });
     await charge({ id: 'o1' }, { id: 'o1' });
-    bank.mockRestore();
+    payments.mockRestore();
     assert.deepEqual(keys, ['o1 > charge > chargeCard', 'o1 > charge > chargeCard', 'o1 > charge > chargeCard #2']);
   });
 
