@@ -26,34 +26,58 @@ const wide = {
     { settingsAt: [78, 134, 190], bricksAt: [250], label: [-28, -46] },
     { settingsAt: [-118, -62], bricksAt: [126, 74], label: [-34, -12] },
     { settingsAt: [-118, -62], bricksAt: [130], label: [-34, -12] },
-    { settingsAt: [90, 146], bricksAt: [-28, 28], label: [0, -34] },
+    {
+      settingsAt: [90, 146],
+      bricksAt: [-28, 28],
+      label: [0, -34],
+      brickNamesAt: {
+        anchor: 'start',
+        offsets: [
+          [16.5, 5],
+          [16.5, 5],
+        ],
+      },
+    },
   ],
 };
-// For phones: steeper, so that it is as easy to read
+// For phones: steeper, so that it is as easy to read. The names of the bricks stand above and below them, so that the last step is
+// as far from the right edge as the first one is from the left
 const narrow = {
   name: 'narrow',
   width: 351,
-  height: 290,
+  height: 308,
   edge: [
-    [28, 240],
-    [140, 250],
-    [150, 62],
-    [250, 48],
+    [33, 254],
+    [150, 264],
+    [180, 70],
+    [318, 54],
   ],
   lowerEdge: [
-    [232, 130],
-    [200, 290],
+    [292, 150],
+    [236, 300],
   ],
   undoCurve: [
-    [180, 170],
-    [350, 290],
+    [230, 190],
+    [390, 302],
   ],
-  undoLabel: [90, 286],
+  undoLabel: [116, 302],
   around: [
     { settingsAt: [78, 134, 190], bricksAt: [250], label: [-28, -46] },
     { settingsAt: [-153, -98], bricksAt: [162, 80], label: [-39, -14] },
     { settingsAt: [-153, -98], bricksAt: [162], label: [-39, -14] },
-    { settingsAt: [95, -140], bricksAt: [-28, 28], label: [0, -36] },
+    {
+      settingsAt: [-28, 28],
+      bricksAt: [-90, 90],
+      label: [-39, -14],
+      anchor: 'end',
+      brickNamesAt: {
+        anchor: 'middle',
+        offsets: [
+          [0, -16],
+          [0, 24],
+        ],
+      },
+    },
   ],
 };
 ---
