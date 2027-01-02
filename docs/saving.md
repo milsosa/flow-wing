@@ -41,8 +41,8 @@ and the platform doesn't try it again on top of your own `retry`.
 DBOS and AWS durable functions only carry on a run whose steps end in the same order as before. So on these two, call steps one after
 another, and use `each` with `concurrency: 1`.
 
-If `record` fails, the step fails, and the run undoes what it did, because some platforms say in this way that a run is over. So a journal
-of your own should try again by itself when its database is away for a moment.
+If `record` fails, the step fails, and the run undoes what it did, because some platforms use this to signal that a run is over. So a journal
+of your own should retry on its own when its database is briefly unreachable.
 
 Besides its `name`, a step has a `kind`, which is `step` or `undo`, and a `position`, such as `1.2`.
 
@@ -63,7 +63,7 @@ and does nothing new.
 
 - **Every function that you call with `run`**, with all its tries, and every undo. A flow itself is not saved, only the steps in it.
   So work that should survive a crash goes into a step.
-- **Under a name of its own**, also in a loop: `pay > charge`, then `pay > charge #2`. So with a journal, a step without a name fails.
+- **Under a name of its own**, even in a loop: `pay > charge`, then `pay > charge #2`. So with a journal, a step without a name fails.
   Use a function that has one, or [`named`](steps.md).
 - **As no longer needed**, when the flow around it ended first. So the slower step in a `Promise.race` can't win after a crash.
   One exception: a step that was being saved just as it lost can still win then.
@@ -73,7 +73,7 @@ and does nothing new.
 A saved step doesn't run again, so its plugins aren't called either, and hooks are only told with `onReplay`. Its undo is known again, because the flow itself runs
 again. So if a later step fails after a crash, the steps from before the crash are undone too. The same goes for flows side by side.
 
-Put work that takes time into a step, also when it only reads something. A flow that is cancelled, or that stops because one beside
+Put work that takes time into a step, even when it only reads something. A flow that is cancelled, or that stops because one beside
 it failed, doesn't wait for other work. So the saved steps after that work are not undone after a crash.
 
 ## Encrypting what is saved

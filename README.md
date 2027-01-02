@@ -211,7 +211,7 @@ It needs Node 22.12 or later, and works in the browser too. To run a `.ts` file 
 
 ## More
 
-- [Steps](docs/steps.md), [failures](docs/failures.md), [watching a run](docs/watching.md),
+- [Steps](docs/steps.md), [failures](docs/failures.md), [running flows](docs/running.md), [watching a run](docs/watching.md),
   [plugins](docs/extending.md) and [carrying on after a crash](docs/saving.md)
 - [Examples](examples/README.md), from a signup to a message handler that is tested against crashes and repeated messages
 - [Coming from version 1](docs/migration.md)

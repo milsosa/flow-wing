@@ -43,7 +43,7 @@ them.
 The options are explained in [Failures](failures.md): [`timeout`](failures.md#limiting-the-time) and
 [`retry`](failures.md#trying-again).
 
-A step is called after its function in errors, logs and saved runs. `named` gives it a name of its own, for a function without one, or
+A step is named after its function in errors, logs and saved runs. `named` gives it a name of its own, for a function without one, or
 when a minifier changes the names of your functions:
 
 <!-- docs/samples/steps/named.ts -->
@@ -81,7 +81,7 @@ An error names the whole way to the step that failed, `sendReport > loadAccount 
 
 A step is called as `step(input, scope)`. Most steps only need the input. The scope has the rest:
 
-|                  |                                                                                                  |
+| Property         | Meaning                                                                                          |
 | ---------------- | ------------------------------------------------------------------------------------------------ |
 | `context`        | what the caller passed as `context`, the same for all steps                                      |
 | `signal`         | an `AbortSignal`, to pass on to `fetch` and other calls                                          |
@@ -113,7 +113,7 @@ If you forget the context, TypeScript tells you.
 
 An ordinary step gets no `run`. If it has to call other steps, make it a flow.
 
-## Steps at once
+## Running steps in parallel
 
 Use `Promise.all`, as in any async function:
 
