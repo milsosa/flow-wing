@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import { flow, withCodec, withUndo } from '../../src/index.ts';
-import type { Codec, Journal } from '../../src/index.ts';
+import type { Codec, Journal, Scope } from '../../src/index.ts';
 import { failure } from '../helpers.ts';
 
 const newKey = () => crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, true, ['encrypt', 'decrypt']);
@@ -23,6 +23,7 @@ const encryptWith = (key: Awaited<ReturnType<typeof newKey>>): Codec => ({
 it('encrypts outputs and errors, and a run carries on with them', async () => {
   const saved = new Map<string, unknown>();
   const journal: Journal = {
+    id: 'order-1',
     async record({ name }, work) {
       if (!saved.has(name)) saved.set(name, await work());
       return saved.get(name);
@@ -53,4 +54,14 @@ it('encrypts outputs and errors, and a run carries on with them', async () => {
   const stranger = withCodec(journal, encryptWith(await newKey()));
   await failure(f(undefined, { journal: stranger }));
   for (const step of [loadCard, pay, refund]) expect(step).toHaveBeenCalledOnce();
+});
+
+it('keeps the id of the journal inside', async () => {
+  const inner: Journal = { id: 'order-42', record: (_, work) => work() };
+  const wrapped = withCodec(inner, encryptWith(await newKey()));
+  expect(wrapped.id).toBe('order-42');
+  const seen: [string, string][] = [];
+  const charge = (_: void, { id, idempotencyKey }: Scope) => void seen.push([id, idempotencyKey]);
+  await flow('f', (_, { run }) => run(charge))(undefined, { journal: wrapped });
+  expect(seen).toEqual([['order-42', 'order-42 > f > charge']]);
 });

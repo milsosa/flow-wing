@@ -188,7 +188,7 @@ To run flows in an app, see what they do, and add your own parts:
 | `hooks: logTo(console)`                  | logs a line for every step                      | [Watching](docs/watching.md)               |
 | `openTelemetry()` from `@flow-wing/otel` | makes traces and metrics                        | [Watching](docs/watching.md#opentelemetry) |
 | `plugins: { lock, limit, … }`            | adds options of your own to steps, experimental | [Extending](docs/extending.md)             |
-| `journal: cloudflare(step)`              | saves each step, to carry on after a crash      | [Saving](docs/saving.md)                   |
+| `journal: cloudflare(event, step)`       | saves each step, to carry on after a crash      | [Saving](docs/saving.md)                   |
 
 ### Calling a flow
 

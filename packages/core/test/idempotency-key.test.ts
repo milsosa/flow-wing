@@ -84,7 +84,7 @@ describe('idempotencyKey', () => {
   it('is told to hooks, and is the name in the journal with the id in front', async () => {
     const seen: string[] = [];
     const names: string[] = [];
-    const journal: Journal = { record: ({ name }, work) => (names.push(name), work()) };
+    const journal: Journal = { id: 'a', record: ({ name }, work) => (names.push(name), work()) };
     const f = flow('f', async (_, { run }) => {
       await run(boom).catch(() => {});
       await run(boom).catch(() => {});

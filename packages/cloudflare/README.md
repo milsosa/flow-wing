@@ -11,9 +11,9 @@ import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from 'cloud
 import { cloudflare } from '@flow-wing/cloudflare';
 
 export class OrderWorkflow extends WorkflowEntrypoint<Env, Order> {
-  async run({ payload }: WorkflowEvent<Order>, step: WorkflowStep) {
+  async run(event: WorkflowEvent<Order>, step: WorkflowStep) {
     const context = { db: this.env.DB };
-    return placeOrder(payload, { context, journal: cloudflare(step) });
+    return placeOrder(event.payload, { context, journal: cloudflare(event, step) });
   }
 }
 ```

@@ -1,5 +1,5 @@
 import { FlowError, messageOf, toFlowError } from '../errors.ts';
-import type { Journal, JournalStep } from '../types/flow.ts';
+import type { Journal, JournalStep, RunOptions } from '../types/flow.ts';
 import type { StepInfo, StepReplay } from '../types/hooks.ts';
 import type { Scope } from '../types/step.ts';
 import type { CancelScope } from './cancel.ts';
@@ -32,6 +32,25 @@ export function stepNameIn(scope: Marks & Pick<Scope, 'path'>, ownName: string):
   if (!hasJournal(scope)) return name;
   const message = "a run with a journal needs a name for each step: use a named function, or named('loadUser', fn)";
   throw new FlowError([...scope.path, name], new TypeError(message));
+}
+
+/**
+ * Decides the id of a run. A journal brings its own, so that idempotency keys stay the same after a crash. An `id` option
+ * next to it has to match.
+ */
+export function runIdOf(
+  { id, journal }: Pick<Partial<RunOptions<unknown>>, 'id' | 'journal'>,
+  path: readonly string[],
+): string {
+  if (!journal) return id ?? crypto.randomUUID();
+  if (!journal.id) {
+    const message = 'a journal needs the id of its run, the one that the platform gives it';
+    throw new FlowError(path, new TypeError(message));
+  }
+  if (id !== undefined && id !== journal.id) {
+    throw new FlowError(path, new TypeError(`the run has the id '${id}', but its journal is for '${journal.id}'`));
+  }
+  return journal.id;
 }
 
 /** The place of a whole run, around its first flow. A flow that a step calls by hand counts as one more call of that step. */

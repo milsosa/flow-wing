@@ -19,8 +19,10 @@ const order = inngest.createFunction(
     triggers: [{ event: 'order' }],
     cancelOn: [{ event: 'cancel', match: 'data.id' }],
   },
-  ({ event, step }) =>
-    runFlow(event.data as Start, settings, { record: ({ name }, work) => step.run(name, work) }).catch(giveUp),
+  ({ event, step }) => {
+    const run = event.data as Start;
+    return runFlow(run, settings, { id: run.id, record: ({ name }, work) => step.run(name, work) }).catch(giveUp);
+  },
 );
 
 createServer(serve({ client: inngest, functions: [order] })).listen(Number(process.env.PORT), '127.0.0.1');

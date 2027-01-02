@@ -35,9 +35,16 @@ export interface JournalStep {
  *
  * A crash can come between the work and the record, so each step has to be safe to repeat. And a flow has to call its steps in the
  * same order when it runs again. Put steps that depend on each other into a flow of their own before running several at once.
- * @example const journal: Journal = { record: ({ name }, work) => DBOS.runStep(work, { name }) };
+ * @example
+ * const journal: Journal = { id: workflowId, record: ({ name }, work) => DBOS.runStep(work, { name }) };
+ * await placeOrder(order, { context, journal });
  */
 export interface Journal {
+  /**
+   * The id that the platform gives the run, which stays the same when it starts again after a crash. Every step's
+   * `idempotencyKey` starts with it.
+   */
+  readonly id: string;
   /**
    * Does the work and saves what it returns, or returns what was saved for this step before. `work` also returns normally when
    * the step failed, with the failure as plain data, so a platform has no reason to try it again. If it calls `work` again because
@@ -50,7 +57,10 @@ export interface Journal {
 export type RunOptions<Context> = Partial<Pick<Scope, 'id' | 'signal' | 'path' | 'hooks'>> &
   Marks & {
     readonly context: Context;
-    /** Remembers what every step did, so that the run can carry on after a crash. Given by the platform that it runs on. */
+    /**
+     * Remembers what every step did, so that the run can carry on after a crash. Given by the platform that it runs on. The run
+     * gets its `id` from it.
+     */
     readonly journal?: Journal;
   };
 

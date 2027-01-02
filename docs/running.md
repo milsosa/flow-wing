@@ -18,7 +18,8 @@ await runner.run(placeOrder, order, { id: order.id, context: { db } });
 - **`hooks`** are told about every run. See [Watching a run](watching.md).
 - **`journal`** gets the id of a run and returns its [journal](saving.md). Nobody can forget to save one run, or to encrypt it. On a
   platform that gives each run its own journal, such as Cloudflare, pass it to `run` instead.
-- **`id`** is random if you leave it out. Use one that you know, such as the id of the order, for a run that has to carry on later.
+- **`id`** is random if you leave it out, unless the run gets a `journal`. A runner with a `journal` needs an `id` for each run,
+  such as the id of the order, so that it can carry on later.
 
 What belongs to the steps stays with the flow: time limits, tries and plugins are set with [`createFlow`](failures.md#set-it-once).
 
