@@ -25,9 +25,11 @@ const airlines: Record<string, { ms: number; price: number }> = {
   'Fly Two': { ms: 50, price: 120 },
   'Sky Three': { ms: 900, price: 90 },
 };
-const askAirline = async (name: string, { signal }: Scope): Promise<Offer> => {
-  await sleep(airlines[name]!.ms, undefined, { signal });
-  return { from: name, price: airlines[name]!.price };
+const askAirline = async ({ airline, city }: { airline: string; city: string }, { signal }: Scope): Promise<Offer> => {
+  const { ms, price } = airlines[airline]!;
+  await sleep(ms, undefined, { signal });
+  if (city === 'Oslo') throw new Error('no connection');
+  return { from: airline, price };
 };
 const askHotels = async (city: string, { signal }: Scope): Promise<Offer> => {
   await sleep(40, undefined, { signal });
@@ -45,8 +47,9 @@ const release = async ({ from }: Offer) => {
 };
 
 // An airline that fails or takes too long is left out.
-const findFlight = flow('findFlight', async (_city: string, { run }) => {
-  const answers = await run(each(asResult(askAirline), { timeout: 200 }), Object.keys(airlines));
+const findFlight = flow('findFlight', async (city: string, { run }) => {
+  const requests = Object.keys(airlines).map((airline) => ({ airline, city }));
+  const answers = await run(each(asResult(askAirline), { timeout: 200 }), requests);
   const offers = answers.flatMap((answer) => (answer.ok ? [answer.value] : []));
   if (offers.length === 0) throw new Error('no airline answered');
   return offers.reduce((best, offer) => (offer.price < best.price ? offer : best));
@@ -100,6 +103,7 @@ const visit = async (city: string, signal?: AbortSignal) => {
 /** What can happen. Each case tells how it ended for the customer. */
 export const cases = {
   'One airline is too slow, so it is left out': () => visit('Lisbon'),
+  'No airline answers, so nothing is reserved': () => visit('Oslo'),
   'The hotel is full, so the flight is released': () => visit('Paris'),
   'The customer closes the page, so the flight is released': () => visit('Rome', AbortSignal.timeout(250)),
 };
