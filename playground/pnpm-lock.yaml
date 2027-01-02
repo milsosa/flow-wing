@@ -17,6 +17,9 @@ importers:
       '@dbos-inc/dbos-sdk':
         specifier: ^5.9.0
         version: 5.9.0
+      '@flow-wing/cloudflare':
+        specifier: link:../packages/cloudflare
+        version: link:../packages/cloudflare
       '@restatedev/restate-sdk':
         specifier: ^1.19.1
         version: 1.19.1

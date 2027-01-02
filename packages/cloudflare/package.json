@@ -1,0 +1,54 @@
+{
+  "name": "@flow-wing/cloudflare",
+  "version": "2.0.0",
+  "description": "Cloudflare Workflows journal for flow-wing.",
+  "keywords": [
+    "cloudflare",
+    "cloudflare-workers",
+    "cloudflare-workflows",
+    "durable-execution",
+    "flow-wing",
+    "typescript"
+  ],
+  "homepage": "https://github.com/milsosa/flow-wing/tree/main/packages/cloudflare#readme",
+  "bugs": {
+    "url": "https://github.com/milsosa/flow-wing/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/milsosa/flow-wing.git",
+    "directory": "packages/cloudflare"
+  },
+  "license": "MIT",
+  "author": "Milton Sosa <sosamilton19@gmail.com>",
+  "publishConfig": {
+    "access": "public"
+  },
+  "type": "module",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p test-types/tsconfig.json",
+    "test:package": "bash scripts/check-package.sh",
+    "prepack": "cp ../../LICENSE ."
+  },
+  "peerDependencies": {
+    "flow-wing": "workspace:^"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261229.1",
+    "flow-wing": "workspace:*"
+  },
+  "engines": {
+    "node": ">=22.12"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "sideEffects": false
+}

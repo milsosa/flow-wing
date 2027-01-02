@@ -10,10 +10,10 @@ import {
   PeriodicExportingMetricReader,
 } from '@opentelemetry/sdk-metrics';
 import { afterEach, expect, it, vi } from 'vitest';
-import { asResult, each, flow, withUndo } from '../src/index.ts';
-import type { StepInfo } from '../src/index.ts';
-import { openTelemetry } from '../src/otel.ts';
-import { boom, failure, sleep } from './helpers.ts';
+import { asResult, each, flow, withUndo } from 'flow-wing';
+import type { StepInfo } from 'flow-wing';
+import { openTelemetry } from '../src/index.ts';
+import { boom, failure, sleep } from '../../core/test/helpers.ts';
 
 class Refused extends Error {}
 

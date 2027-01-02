@@ -1,5 +1,5 @@
 import { flow, logTo, type FlowScope, type Logger, type Scope } from 'flow-wing';
-import { openTelemetry } from 'flow-wing/otel';
+import { openTelemetry } from '@flow-wing/otel';
 
 interface Order {
   id: number;
