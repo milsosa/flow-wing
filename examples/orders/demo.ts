@@ -30,7 +30,7 @@ const handleOrder = async (prepare?: (services: InMemory) => void) => {
   const context = {
     orders: overNetwork(services.orders, 40),
     stock: overNetwork(services.stock, 80),
-    bank: overNetwork(services.bank, 260),
+    payments: overNetwork(services.payments, 260),
     courier: overNetwork(services.courier, 300),
     events: overNetwork(services.events, 30),
     worker: 'worker-1',
@@ -45,8 +45,8 @@ const refuse = (reason: string) => () => Promise.reject(new Refused(reason));
 export const cases = {
   'Everything works': () => handleOrder(),
   'The card is declined': () =>
-    handleOrder(({ bank }) => {
-      bank.charge = refuse('card declined');
+    handleOrder(({ payments }) => {
+      payments.charge = refuse('card declined');
     }),
   'The courier fails once': () =>
     handleOrder(({ courier }) => {
@@ -55,9 +55,9 @@ export const cases = {
       courier.ship = (orderId) => (++calls === 1 ? Promise.reject(new Error('connection lost')) : ship(orderId));
     }),
   'The parcel is refused, and so is the refund': () =>
-    handleOrder(({ bank, courier }) => {
+    handleOrder(({ payments, courier }) => {
       courier.ship = refuse('address unknown');
-      bank.refund = refuse('account closed');
+      payments.refund = refuse('account closed');
     }),
 };
 

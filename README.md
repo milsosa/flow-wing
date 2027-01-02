@@ -184,13 +184,13 @@ To handle what goes wrong:
 
 To run flows in an app, see what they do, and add your own parts:
 
-| You write                                | It does                                         | More                                       |
-| ---------------------------------------- | ----------------------------------------------- | ------------------------------------------ |
-| `createRunner({ hooks, journal })`       | runs the flows of your app, and can stop them   | [Running](docs/running.md)                 |
-| `hooks: logTo(console)`                  | logs a line for every step                      | [Watching](docs/watching.md)               |
-| `openTelemetry()` from `@flow-wing/otel` | makes traces and metrics                        | [Watching](docs/watching.md#opentelemetry) |
-| `plugins: { lock, limit, … }`            | adds options of your own to steps, experimental | [Extending](docs/extending.md)             |
-| `journal: cloudflare(event, step)`       | saves each step, to carry on after a crash      | [Saving](docs/saving.md)                   |
+| You write                                | It does                                         | More                                 |
+| ---------------------------------------- | ----------------------------------------------- | ------------------------------------ |
+| `createRunner({ hooks, journal })`       | runs the flows of your app, and can stop them   | [Running](docs/running.md)           |
+| `hooks: logTo(console)`                  | logs a line for every step                      | [Hooks](docs/hooks.md)               |
+| `openTelemetry()` from `@flow-wing/otel` | makes traces and metrics                        | [Hooks](docs/hooks.md#opentelemetry) |
+| `plugins: { lock, limit, … }`            | adds options of your own to steps, experimental | [Extending](docs/extending.md)       |
+| `journal: cloudflare(event, step)`       | saves each step, to carry on after a crash      | [Saving](docs/saving.md)             |
 
 ### Calling a flow
 
@@ -219,7 +219,7 @@ A few things to keep in mind:
 
 ## More
 
-- [Steps](docs/steps.md), [failures](docs/failures.md), [running flows](docs/running.md), [watching a run](docs/watching.md),
+- [Steps](docs/steps.md), [failures](docs/failures.md), [running flows](docs/running.md), [hooks](docs/hooks.md),
   [plugins](docs/extending.md) and [carrying on after a crash](docs/saving.md)
 - [Examples](examples/README.md), from a signup to a message handler that is tested against crashes and repeated messages
 - [Coming from version 1](docs/migration.md)

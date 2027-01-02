@@ -2,10 +2,10 @@
 
 Two things can be added from outside, and each has one job:
 
-| To                   | Use       | It can                                              |
-| -------------------- | --------- | --------------------------------------------------- |
-| see what happens     | `hooks`   | only watch. See [Watching a run](watching.md#hooks) |
-| change how steps run | `plugins` | make a step wait, skip it, or run it somewhere else |
+| To                   | Use       | It can                                                                     |
+| -------------------- | --------- | -------------------------------------------------------------------------- |
+| see what happens     | `hooks`   | only watch. See [Hooks](hooks.md)                                          |
+| change how steps run | `plugins` | make a step wait, skip it, or run it somewhere else. See [below](#plugins) |
 
 For something special around one step, you need neither. Put the step in a small flow, as in
 [Carrying on](failures.md#carrying-on).

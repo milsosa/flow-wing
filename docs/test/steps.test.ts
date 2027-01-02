@@ -91,7 +91,7 @@ describe.concurrent('docs/steps.md', { timeout: 20_000 }, () => {
   it('choosing a step, and matching a failure', async () => {
     const chargeCard = ({ number }: { number: string }) => {
       if (number === 'declined') throw new CardDeclined();
-      if (number === 'no bank') throw new Error('no connection');
+      if (number === 'offline') throw new Error('no connection');
       return 'charged';
     };
     const pay = payWith({ chargeCard, review: () => 'in review', debit: () => 'debited' });
@@ -102,6 +102,6 @@ describe.concurrent('docs/steps.md', { timeout: 20_000 }, () => {
     const checkout = checkOut(pay);
     assert.equal(await checkout({ type: 'card', number: '1' }), 'charged');
     assert.equal(await checkout({ type: 'card', number: 'declined' }), 'try another card');
-    await assert.rejects(checkout({ type: 'card', number: 'no bank' }), /no connection/);
+    await assert.rejects(checkout({ type: 'card', number: 'offline' }), /no connection/);
   });
 });
