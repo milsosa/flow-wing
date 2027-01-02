@@ -151,7 +151,7 @@ async function order() {
   return draw(
     'Two orders: one is shipped after a second try to charge the card, and one is undone because the courier refuses',
     {
-      title: 'The payment service doesn’t answer at first, and the order is shipped',
+      title: 'The payment times out once, and the order is shipped',
       film: await filmOrder(false),
       ...sharedLabels,
     },
