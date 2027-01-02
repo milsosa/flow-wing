@@ -128,7 +128,8 @@ encrypt that before you start the run.
   its steps in the same order. Put anything that changes between two runs into a step, such as the current time or a random number.
 - **A flow of their own**, if some steps depend on each other and run at once with others. Otherwise the order can change with how
   fast each one is.
-- **No steps inside a step.** A saved step that calls `run` is an error. Make it a flow.
+- **No steps inside a step.** Don't call `run` in a step. Once that step is saved, it doesn't run again after a crash, so the run
+  doesn't know of the steps inside it and can't undo them. Make it a flow.
 
 ## Waiting for days
 

@@ -1,13 +1,14 @@
 # Extending flow-wing
 
-Two things can be added from outside, and each has one job:
+Three things can be added from outside, and each has one job:
 
-| To                   | Use       | It can                                                                     |
-| -------------------- | --------- | -------------------------------------------------------------------------- |
-| see what happens     | `hooks`   | only watch. See [Hooks](hooks.md)                                          |
-| change how steps run | `plugins` | make a step wait, skip it, or run it somewhere else. See [below](#plugins) |
+| To                     | Use       | It can                                                                                                    |
+| ---------------------- | --------- | --------------------------------------------------------------------------------------------------------- |
+| see what happens       | `hooks`   | only watch. See [Hooks](hooks.md)                                                                         |
+| change how steps run   | `plugins` | make a step wait, skip it, or run it somewhere else. See [below](#plugins)                                |
+| carry on after a crash | `journal` | save what each step did, and give it back. See [Giving a run a journal](saving.md#giving-a-run-a-journal) |
 
-For something special around one step, you need neither. Put the step in a small flow, as in
+For something special around one step, you need none of them. Put the step in a small flow, as in
 [Carrying on](failures.md#carrying-on).
 
 ## Plugins
@@ -72,6 +73,9 @@ const importCustomer = flow('importCustomer', async (id: string, { run }: FlowSc
 });
 ```
 
+Make such a flow with the `flow` of your `createFlow`. TypeScript doesn't notice if you use the plain `flow` by mistake, and called on
+its own, that one ignores the options of plugins.
+
 flow-wing has no plugins of its own. Their API is **experimental** and can still change in a minor version.
 
 ### Writing one
@@ -130,8 +134,8 @@ A plugin can have:
 | `skipUndo` | `true` leaves out the undo of a step. Otherwise an undo gets the same plugin options as its step |
 | `priority` | the highest goes around the others. 0 by default                                                 |
 
-Both functions get the value of the option, and the `step`. It has the `name`, `path`, `kind`, `input`, `signal` and `options` of the
-step, and:
+Both functions get the value of the option, and the `step`. It has the `options` of the step, [what a hook is
+told about it](hooks.md#what-a-hook-is-told), such as its `name` and `input`, and:
 
 | Method                | What it does                                                                                                                                                                                                                  |
 | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -145,15 +149,17 @@ step, and:
 - A value that is itself a function has to come from a function: `{ pool: () => pool }`.
 - `priority` decides the order, and not the order in which you write them. If two plugins that meet have the same one, `createFlow`
   fails and names both. To change it, copy the plugin: `lock: { ...locks(), priority: 350 }`.
-- A flow inside another one needs the same plugins under the same names. Otherwise it fails with a clear error, because leaving one
-  out could charge a card without its lock.
+- A flow with plugins fits inside another one only if both have the same plugins, no more and no fewer. That means the same objects
+  under the same names: calling `locks()` twice makes two plugins, which don't know of each other's locks. Otherwise the inner
+  flow fails with a clear error, because it could charge a card without its lock. A flow without plugins fits anywhere.
 
 ## The order around a step
 
 It is always the same, from the outside in:
 
 1. `asResult` turns the failure into a value, and the undo runs, once everything below has given up.
-2. The [`journal`](saving.md): what it recorded is used, and nothing below runs.
+2. The [`journal`](saving.md): what it recorded is used, and nothing below runs. A flow itself isn't recorded, so its plugins and
+   hooks are called again after a crash.
 3. The `run` of plugins, and inside it the hooks. So hooks aren't told about a step whose output comes from a cache.
 4. `retry`.
 5. The `attempt` of plugins. Waiting for a turn doesn't use up the time of a try.

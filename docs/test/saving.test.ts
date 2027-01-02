@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { flow, type Scope } from '@flow-wing/core';
+import { flow, named, withUndo, type JournalStep, type Scope } from '@flow-wing/core';
 import { describe, it, vi } from 'vitest';
 import { OrderWorkflow } from '../samples/saving/cloudflare.ts';
 import { runOnDbos } from '../samples/saving/dbos.ts';
@@ -67,6 +67,37 @@ describe.concurrent('docs/saving.md', () => {
       runOnDbos(placeOrder, 1, {}, { workflowID: undefined, runStep: (work, { name }) => save(name, work) }),
       /expected a DBOS workflow/,
     );
+  });
+
+  it('after a crash, steps inside a saved step are not undone, and those inside a flow are', async () => {
+    const undone: string[] = [];
+    const reserve = withUndo(named('reserve', String), (from) => void undone.push(from));
+    const reserveInFlow = flow('reserveInFlow', (_: void, { run }) => run(reserve, 'flow'));
+    const placeOrder = flow('placeOrder', async (_: void, { run }) => {
+      await run(reserveInFlow);
+      await run(function reserveInStep() {
+        return run(reserve, 'step');
+      });
+      await run(function ship() {
+        throw new Error('refused');
+      });
+    });
+
+    const saved = new Map<string, unknown>();
+    const save = async ({ name }: JournalStep, work: () => Promise<unknown>) => {
+      if (!saved.has(name)) saved.set(name, await work());
+      return saved.get(name);
+    };
+    const shipping = Promise.withResolvers<void>();
+    const crashWhileShipping = (step: JournalStep, work: () => Promise<unknown>) => {
+      if (step.name !== 'placeOrder > ship') return save(step, work);
+      shipping.resolve();
+      return new Promise<never>(() => {});
+    };
+    void placeOrder(undefined, { journal: { id: 'order-1', record: crashWhileShipping } });
+    await shipping.promise;
+    await assert.rejects(placeOrder(undefined, { journal: { id: 'order-1', record: save } }), /refused/);
+    assert.deepEqual(undone, ['flow']);
   });
 
   it('encrypting what is saved, which still comes back', async () => {
