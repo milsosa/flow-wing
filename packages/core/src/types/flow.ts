@@ -1,5 +1,5 @@
 import type { NoPlugins, OptionsWith, Plugins } from './plugin.ts';
-import type { journalPlace } from '../internal/journal.ts';
+import type { Marks } from '../internal/marks.ts';
 import type { StepInfo } from './hooks.ts';
 import type { FlowScope, Scope } from './step.ts';
 
@@ -47,11 +47,12 @@ export interface Journal {
 }
 
 /** What the caller passes to a flow. A flow that declares a context requires it. */
-export type RunOptions<Context> = Partial<Pick<Scope, 'id' | 'signal' | 'path' | 'hooks' | typeof journalPlace>> & {
-  readonly context: Context;
-  /** Remembers what every step did, so that the run can carry on after a crash. Given by the platform that it runs on. */
-  readonly journal?: Journal;
-};
+export type RunOptions<Context> = Partial<Pick<Scope, 'id' | 'signal' | 'path' | 'hooks'>> &
+  Marks & {
+    readonly context: Context;
+    /** Remembers what every step did, so that the run can carry on after a crash. Given by the platform that it runs on. */
+    readonly journal?: Journal;
+  };
 
 /** The options can only be left out when the flow declares no context. */
 export type RunArgs<Context> = unknown extends Context

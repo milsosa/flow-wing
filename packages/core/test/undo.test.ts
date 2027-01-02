@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 import { asResult, createFlow, each, flow, withUndo } from '../src/index.ts';
-import type { FlowError, FlowScope, Scope, Step } from '../src/index.ts';
+import type { FlowError, FlowScope, Plugin, Scope, Step } from '../src/index.ts';
 import { boom, failure, sleep } from './helpers.ts';
 
 const hang = () => sleep(10_000);
@@ -108,6 +108,50 @@ describe('undo', () => {
       })();
       expect(log.splice(0)).toEqual(['refund', 'note']);
     }
+  });
+
+  it('is not undone itself when the flow fails later', async () => {
+    const { log, logStep } = setup();
+    const refund = flow('refund', (_: unknown, { run }) => run(withUndo(logStep('refund'), logStep('charge again'))));
+    const charge = withUndo(boom, refund);
+    const f = flow('f', async (_, { run }) => {
+      await run(asResult(charge));
+      await run(boom);
+    });
+    await failure(f());
+    expect(log).toEqual(['refund']);
+  });
+
+  it('waits for an earlier try of a step inside, which has an undo of its own', async () => {
+    const { log, logStep } = setup();
+    let tries = 0;
+    const charge = async () => {
+      if (++tries > 1) return;
+      await sleep(60); // it takes too long, and goes on after that
+      log.push('charged late');
+    };
+    const retry = { attempts: 2, delay: 0 };
+    const pay = flow('pay', (_, { run }) =>
+      run(withUndo(charge, logStep('refund')), undefined, { timeout: 40, retry }),
+    );
+    await failure(flow('f', (_, { run }) => run(withUndo(pay, logStep('refund all'))).then(boom))());
+    expect(log).toEqual(['charged late', 'refund all']);
+  });
+
+  it('waits for a step that a plugin stopped waiting for', async () => {
+    const { log, logStep } = setup();
+    const impatient: Plugin<true> = {
+      async run(_, step) {
+        step.execute().catch(() => {});
+        await sleep(5);
+        throw new Error('no time');
+      },
+    };
+    const appFlow = createFlow({ plugins: { impatient: { ...impatient, skipUndo: true } } });
+    const charge = () => sleep(30).then(() => void log.push('charged late'));
+    const f = appFlow('f', (_, { run }) => run(withUndo(charge, logStep('refund')), undefined, { impatient: true }));
+    await failure(f());
+    expect(log).toEqual(['charged late', 'refund']);
   });
 
   it('is named after its step', async () => {
