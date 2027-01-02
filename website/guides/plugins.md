@@ -14,10 +14,7 @@ These are recipes to copy:
 | stop calling a service that is down         | a circuit breaker | [Copy `breaker.ts`](#circuit-breaker) |
 
 They are short, because well-known packages do the work. Limits, locks and circuit breakers count for one process.
-[Extending](extending.md) explains how to write one.
-
-> [!NOTE]
-> The plugin API is experimental and can still change in a minor version.
+The plugin API is **experimental**, so a minor version can still change it. [Extending](extending.md) explains how to write one.
 
 Together they look like this:
 
@@ -59,6 +56,11 @@ const twoAtOnce: Limit = pLimit(2);
 
 await run(loadRate, currency, { limit: () => tenPerSecond });
 ```
+
+> [!TIP]
+> Take the number from the service you protect, not from your own traffic: the connection pool of a database, or the calls per second
+> that an API allows. The limit counts in one process, so several servers share that number: with 100 connections and 5 servers, each
+> one gets 20.
 
 ## Caching
 
