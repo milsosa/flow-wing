@@ -22,6 +22,8 @@ export default tseslint.config(
     rules: {
       // A flow called without `await` loses its errors.
       '@typescript-eslint/no-floating-promises': 'error',
+      // Without `await`, `using` and `finally` clean up too early, and `catch` misses the error.
+      '@typescript-eslint/return-await': ['error', 'error-handling-correctness-only'],
       // A promise in a condition is always true. Async callbacks, such as event listeners, are fine.
       '@typescript-eslint/no-misused-promises': ['error', { checksVoidReturn: false }],
     },
