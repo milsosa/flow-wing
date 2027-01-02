@@ -8,6 +8,9 @@ Three things can be added from outside, and each has one job:
 | change how steps run   | `plugins` | make a step wait, skip it, or run it somewhere else. See [below](#plugins)                                |
 | carry on after a crash | `journal` | save what each step did, and give it back. See [Giving a run a journal](saving.md#giving-a-run-a-journal) |
 
+Plugins belong to the flow, so you name them in `createFlow`. Hooks and the journal belong to the app that runs it, so you give them
+to the [runner](running.md), which uses them for every run. You can also give them to a single run.
+
 For something special around one step, you need none of them. Put the step in a small flow, as in
 [Carrying on](failures.md#carrying-on).
 
