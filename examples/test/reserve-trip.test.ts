@@ -1,14 +1,16 @@
-import { execFileSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 
 it('reserves a trip, or nothing', () => {
-  const output = execFileSync(process.execPath, ['examples/reserve-trip.ts'], { encoding: 'utf8', stdio: 'pipe' });
-  const withoutLog = output.replace(/^(ok|failed|cancelled|handled) .*\n/gm, ''); // it has times, which differ
+  const { stdout, stderr } = spawnSync(process.execPath, ['examples/reserve-trip.ts'], { encoding: 'utf8' });
+  const withoutLog = stdout.replace(/^(ok|failed|cancelled|handled) .*\n/gm, ''); // it has times, which differ
   expect(withoutLog).toBe(`One airline is too slow, so it is left out
   reserved Fly Two
   reserved Hotel Lisbon
   the customer sees: Fly Two and Hotel Lisbon for 320
+No airline answers, so nothing is reserved
+  the customer sees: Sorry, that trip is not available
 The hotel is full, so the flight is released
   reserved Fly Two
   released Fly Two
@@ -18,6 +20,7 @@ The customer closes the page, so the flight is released
   the customer is gone
   released Fly Two
 `);
+  expect(stderr).toMatch(/^failed +reserveTrip > findFlight .*: no airline answered$/m);
 });
 
 it('is drawn with the code it has now', () => {
