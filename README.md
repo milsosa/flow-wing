@@ -26,7 +26,7 @@ A **step** is any function, such as `loadCustomer`. A **flow** is an async funct
 Everything else in it is ordinary code.
 
 ```bash
-npm install flow-wing
+npm install flow-wing@beta # version 3 is in beta, so its API can still change
 ```
 
 Needs Node 22.12 or later (22.18+ to run `.ts` files directly, as in [Try it](#try-it)), and works in the browser too.
@@ -230,3 +230,12 @@ A few things to keep in mind:
 To work on flow-wing itself, [install pnpm](https://pnpm.io/installation) and run `pnpm install`. Then `pnpm test`,
 `pnpm typecheck` and `pnpm lint` check the source, `pnpm test:package` checks the built package, `pnpm bench` measures what a
 step costs, and `pnpm pictures` draws the pictures again.
+
+### Releasing
+
+All packages have the same version. Raise it in a pull request, and then run the "Publish to npm" workflow, which publishes the
+version on `main`:
+
+- The next beta: `pnpm --recursive version prerelease --preid beta --no-git-tag-version`. It gets the npm tag `beta`.
+- Version 3: `pnpm --recursive version major --no-git-tag-version`. It becomes the version that `npm install` picks, so also remove
+  `@beta` from the install commands.

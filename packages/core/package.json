@@ -1,6 +1,6 @@
 {
   "name": "flow-wing",
-  "version": "2.0.0",
+  "version": "3.0.0-beta.0",
   "description": "Composable async flows for TypeScript. Retry, time out, cancel and trace any step. No dependencies.",
   "keywords": [
     "async",

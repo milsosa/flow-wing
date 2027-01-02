@@ -3,7 +3,7 @@
 [OpenTelemetry](https://opentelemetry.io/) traces and metrics for [flow-wing](https://github.com/milsosa/flow-wing). Needs `@opentelemetry/api` alongside `flow-wing`.
 
 ```bash
-npm install flow-wing @flow-wing/otel @opentelemetry/api
+npm install flow-wing@beta @flow-wing/otel@beta @opentelemetry/api
 ```
 
 ```ts
