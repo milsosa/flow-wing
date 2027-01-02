@@ -1,5 +1,5 @@
 import { withCodec, type Codec, type Flow } from 'flow-wing';
-import { cloudflare } from 'flow-wing/cloudflare';
+import { cloudflare } from '@flow-wing/cloudflare';
 
 export const runEncrypted = async <Context>(
   placeOrder: Flow<number, void, Context>,

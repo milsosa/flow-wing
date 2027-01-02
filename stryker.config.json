@@ -3,7 +3,7 @@
   "plugins": ["@stryker-mutator/vitest-runner"],
   "vitest": { "configFile": "vitest.mutation.config.js" },
   "coverageAnalysis": "perTest",
-  "mutate": ["packages/core/src/**/*.ts", "!packages/core/src/index.ts"],
+  "mutate": ["packages/*/src/**/*.ts", "!packages/core/src/index.ts"],
   "ignoreStatic": true,
   "ignorePatterns": ["docs", "coverage", "dist"],
   "timeoutMS": 3000,

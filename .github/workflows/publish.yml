@@ -32,12 +32,17 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Bump version and publish
-        working-directory: packages/core
         run: |
           git config --global user.name "github-actions"
           git config --global user.email "github-actions@github.com"
-          pnpm version "$VERSION_TYPE" --message "chore(release): %s"
-          pnpm publish
+          for pkg in packages/core packages/cloudflare packages/otel; do
+            (cd "$pkg" && pnpm version "$VERSION_TYPE" --no-git-tag-version)
+          done
+          version=$(node -p "require('./packages/core/package.json').version")
+          git add packages/core/package.json packages/cloudflare/package.json packages/otel/package.json
+          git commit -m "chore(release): $version"
+          git tag -a "v$version" -m "v$version"
+          pnpm --recursive publish
           git push --follow-tags
         env:
           VERSION_TYPE: ${{ github.event.inputs.version-type }}

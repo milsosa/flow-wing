@@ -1,0 +1,58 @@
+{
+  "name": "@flow-wing/otel",
+  "version": "2.0.0",
+  "description": "OpenTelemetry traces and metrics for flow-wing.",
+  "keywords": [
+    "flow-wing",
+    "metrics",
+    "observability",
+    "opentelemetry",
+    "otel",
+    "tracing",
+    "typescript"
+  ],
+  "homepage": "https://github.com/milsosa/flow-wing/tree/main/packages/otel#readme",
+  "bugs": {
+    "url": "https://github.com/milsosa/flow-wing/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/milsosa/flow-wing.git",
+    "directory": "packages/otel"
+  },
+  "license": "MIT",
+  "author": "Milton Sosa <sosamilton19@gmail.com>",
+  "publishConfig": {
+    "access": "public"
+  },
+  "type": "module",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "test:package": "bash scripts/check-package.sh",
+    "prepack": "cp ../../LICENSE ."
+  },
+  "peerDependencies": {
+    "@opentelemetry/api": "^1.9.0",
+    "flow-wing": "workspace:^"
+  },
+  "devDependencies": {
+    "@opentelemetry/api": "^1.10.0",
+    "@opentelemetry/context-async-hooks": "^3.2.0",
+    "@opentelemetry/sdk-metrics": "^3.2.0",
+    "@opentelemetry/sdk-trace": "^3.2.0",
+    "flow-wing": "workspace:*"
+  },
+  "engines": {
+    "node": ">=22.12"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "sideEffects": false
+}
