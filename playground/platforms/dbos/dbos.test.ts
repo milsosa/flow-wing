@@ -30,11 +30,11 @@ testPlatform(
       'a done step renamed': 'undoes it all',
       'moved into a flow': 'undoes it all',
       'while a run is open': 'stops',
-      'trip, killed after ship': /^ends with .*was recorded when/,
+      'trip, killed after ship': /^(ends with .*was recorded when|right$)/,
       'by the platform': 'never undoes reserve, charge', // it refuses the undos too, so cancel with the signal
     },
-    // The steps of two flows at once come back in another order after a crash, and DBOS stops the run then. How it ends depends on
-    // how fast each step is, so only one of these is tested
+    // The steps of two flows at once usually come back in another order after a crash, and DBOS stops the run then. How it ends
+    // depends on how fast each step is, so only one of these is tested. That one is stopped, or now and then it carries on
     skip: [/^trip, killed (?!after ship)/, /^trip that fails at breakfast, killed/],
   },
 );

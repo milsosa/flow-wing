@@ -47,8 +47,8 @@ Cloudflare and AWS have not been tried with a real account.
 
 ## What they found
 
-- **Two flows at once** only carry on after a crash where the order of the steps doesn't count. DBOS and AWS stop such a run. Restate
-  needs a journal that waits for several steps at once (`platforms/restate/journal.ts`).
+- **Two flows at once** only carry on after a crash where the order of the steps doesn't count. DBOS and AWS stop such a run,
+  though DBOS sometimes carries on by luck. Restate needs a journal that waits for several steps at once (`platforms/restate/journal.ts`).
 - **Changed code:** Cloudflare and Inngest find a step by its name only. If you rename a done step while a run is open, it runs again.
   DBOS, Restate and AWS notice it. A journal of your own that compares the names at each position misses some changes, because an
   undo takes a position too. So let open runs end before you change their flow.
