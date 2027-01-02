@@ -1,5 +1,5 @@
 import { FlowError } from '../errors.ts';
-import type { Hooks } from '../types/hooks.ts';
+import type { Hook } from '../types/hooks.ts';
 import { passOnTo } from './hooks.ts';
 import type { Watcher } from './hooks.ts';
 import { assertTimerCanWait } from './assert.ts';
@@ -43,7 +43,7 @@ export class OpenRuns {
   async track<Out>(
     name: string,
     options: StartOptions,
-    work: (signal: AbortSignal, watching: Hooks | undefined) => Promise<Out>,
+    work: (signal: AbortSignal, watching: Hook | undefined) => Promise<Out>,
   ): Promise<Out> {
     const { signal, isPartOfRun } = options;
     if (this.isShutDown && !isPartOfRun) throw new FlowError([name], new Error('the app is shutting down'));
