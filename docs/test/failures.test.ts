@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { asResult, flow, FlowError, type Scope } from 'flow-wing';
+import { asResult, flow, FlowError, type Scope } from '@flow-wing/core';
 import { describe, it, vi } from 'vitest';
 import { inviteAll } from '../samples/failures/as-result.ts';
 import { cancelSignup } from '../samples/failures/cancel.ts';

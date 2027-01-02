@@ -1,4 +1,4 @@
-import { flow, withUndo } from 'flow-wing';
+import { flow, withUndo } from '@flow-wing/core';
 
 interface Photo {
   name: string;

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { flow, type FlowScope, type Result } from 'flow-wing';
+import { flow, type FlowScope, type Result } from '@flow-wing/core';
 import { expect, it, vi } from 'vitest';
 import { reserveOffers } from '../samples/readme/reserve-trip.ts';
 import { runWithOptions } from '../samples/readme/run-options.ts';

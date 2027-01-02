@@ -5,8 +5,11 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 version=$(node -p "require('./packages/core/package.json').version")
+# What `npm install` picks. The betas of version 3 too, because there is no final version under these names yet.
+# A later beta, such as 4.0.0-beta.0, must not replace the final version before it.
 case $version in
-  *-*) tag=beta ;; # such as 3.0.0-beta.0
+  3.0.0-*) tag=latest ;;
+  *-*) tag=beta ;;
   *) tag=latest ;;
 esac
 

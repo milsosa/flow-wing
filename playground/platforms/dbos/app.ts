@@ -1,5 +1,5 @@
 import { DBOS } from '@dbos-inc/dbos-sdk';
-import type { Journal } from 'flow-wing';
+import type { Journal } from '@flow-wing/core';
 import { runFlow, type AppSettings, type Start } from '../../shared/run-flow.ts';
 import { serveApp } from '../../shared/serve-app.ts';
 

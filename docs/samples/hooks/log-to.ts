@@ -1,4 +1,4 @@
-import { createRunner, logTo, type Flow, type Logger } from 'flow-wing';
+import { createRunner, logTo, type Flow, type Logger } from '@flow-wing/core';
 
 export const logWith = (console: Logger) => {
   // #region

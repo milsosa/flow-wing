@@ -219,6 +219,9 @@ importers:
       '@flow-wing/cloudflare':
         specifier: workspace:*
         version: link:packages/cloudflare
+      '@flow-wing/core':
+        specifier: workspace:*
+        version: link:packages/core
       '@flow-wing/otel':
         specifier: workspace:*
         version: link:packages/otel
@@ -243,9 +246,6 @@ importers:
       eslint-config-prettier:
         specifier: ^10.1.8
         version: 10.1.8(eslint@10.17.0)
-      flow-wing:
-        specifier: workspace:*
-        version: link:packages/core
       globals:
         specifier: ^16.3.0
         version: 16.3.0
@@ -273,7 +273,7 @@ importers:
       '@cloudflare/workers-types':
         specifier: ^5.20261229.1
         version: 5.20261229.1
-      flow-wing:
+      '@flow-wing/core':
         specifier: workspace:*
         version: link:../core
 
@@ -281,6 +281,9 @@ importers:
 
   packages/otel:
     devDependencies:
+      '@flow-wing/core':
+        specifier: workspace:*
+        version: link:../core
       '@opentelemetry/api':
         specifier: ^1.10.0
         version: 1.10.0
@@ -293,9 +296,6 @@ importers:
       '@opentelemetry/sdk-trace':
         specifier: ^3.2.0
         version: 3.2.0(@opentelemetry/api@1.10.0)
-      flow-wing:
-        specifier: workspace:*
-        version: link:../core
 
 packages:
 

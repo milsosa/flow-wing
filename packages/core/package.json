@@ -1,5 +1,5 @@
 {
-  "name": "flow-wing",
+  "name": "@flow-wing/core",
   "version": "3.0.0-beta.0",
   "description": "Composable async flows for TypeScript. Retry, time out, cancel and trace any step. No dependencies.",
   "keywords": [
@@ -8,6 +8,7 @@
     "concurrency",
     "context",
     "flow",
+    "flow-wing",
     "parallel",
     "resilience",
     "retry",
@@ -24,6 +25,9 @@
   },
   "license": "MIT",
   "author": "Milton Sosa <sosamilton19@gmail.com>",
+  "publishConfig": {
+    "access": "public"
+  },
   "type": "module",
   "files": [
     "dist"

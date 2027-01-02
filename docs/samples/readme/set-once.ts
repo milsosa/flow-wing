@@ -1,4 +1,4 @@
-import { createFlow, createRunner, logTo, type Logger, type Scope } from 'flow-wing';
+import { createFlow, createRunner, logTo, type Logger, type Scope } from '@flow-wing/core';
 
 interface Order {
   id: number;

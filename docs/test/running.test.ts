@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { createRunner, flow } from 'flow-wing';
+import { createRunner, flow } from '@flow-wing/core';
 import { describe, it } from 'vitest';
 import { db, lines, start } from '../samples/running/runner.ts';
 import { stopWith } from '../samples/running/shutdown.ts';

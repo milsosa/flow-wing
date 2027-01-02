@@ -1,4 +1,4 @@
-import { createFlow, each, type Plugin } from 'flow-wing';
+import { createFlow, each, type Plugin } from '@flow-wing/core';
 
 interface Withdrawal {
   account: string;

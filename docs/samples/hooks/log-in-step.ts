@@ -1,4 +1,4 @@
-import { flow, logTo, type FlowScope, type Logger, type Scope } from 'flow-wing';
+import { flow, logTo, type FlowScope, type Logger, type Scope } from '@flow-wing/core';
 import { openTelemetry } from '@flow-wing/otel';
 
 interface Order {

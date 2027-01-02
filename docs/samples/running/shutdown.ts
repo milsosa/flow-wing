@@ -1,4 +1,4 @@
-import type { Runner } from 'flow-wing';
+import type { Runner } from '@flow-wing/core';
 
 export const stopWith = (
   process: { once(signal: 'SIGTERM', listener: () => void): unknown; exit(): void },

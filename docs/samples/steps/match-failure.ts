@@ -1,4 +1,4 @@
-import { asResult, flow, type Flow } from 'flow-wing';
+import { asResult, flow, type Flow } from '@flow-wing/core';
 import { match, P } from 'ts-pattern';
 import type { Payment } from './choose.ts';
 

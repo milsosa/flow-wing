@@ -35,11 +35,11 @@
     "prepack": "cp ../../LICENSE ."
   },
   "peerDependencies": {
-    "flow-wing": "workspace:^"
+    "@flow-wing/core": "workspace:^"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261229.1",
-    "flow-wing": "workspace:*"
+    "@flow-wing/core": "workspace:*"
   },
   "engines": {
     "node": ">=22.12"

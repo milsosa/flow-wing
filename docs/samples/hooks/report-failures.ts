@@ -1,4 +1,4 @@
-import type { Hook } from 'flow-wing';
+import type { Hook } from '@flow-wing/core';
 
 export const reportTo = (Sentry: { captureException: (error: unknown) => void }) => {
   // #region

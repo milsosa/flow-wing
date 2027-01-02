@@ -1,4 +1,4 @@
-import type { Hook } from 'flow-wing';
+import type { Hook } from '@flow-wing/core';
 
 interface Histogram {
   observe(labels: { step: string; ok: string }, seconds: number): void;

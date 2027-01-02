@@ -81,7 +81,7 @@ A plugin is a plain object, so its package doesn't need flow-wing to run. These 
 <!-- docs/samples/extending/plugins.ts -->
 
 ```ts
-import type { Plugin } from 'flow-wing'; // only a type, nothing is loaded
+import type { Plugin } from '@flow-wing/core'; // only a type, nothing is loaded
 
 // What a step gives as its limit
 export interface Limit {

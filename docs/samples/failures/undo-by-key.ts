@@ -1,5 +1,5 @@
-import { withUndo } from 'flow-wing';
-import type { Scope, UndoScope } from 'flow-wing';
+import { withUndo } from '@flow-wing/core';
+import type { Scope, UndoScope } from '@flow-wing/core';
 
 interface Order {
   id: string;

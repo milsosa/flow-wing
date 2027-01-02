@@ -10,8 +10,8 @@ import { once } from 'node:events';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { asResult, createRunner, each, flow, logTo, withUndo } from 'flow-wing';
-import type { Scope } from 'flow-wing';
+import { asResult, createRunner, each, flow, logTo, withUndo } from '@flow-wing/core';
+import type { Scope } from '@flow-wing/core';
 
 interface Offer {
   /** New for each search, so that releasing one customer's offer leaves the others alone. */

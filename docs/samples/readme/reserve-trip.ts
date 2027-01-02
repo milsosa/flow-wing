@@ -1,7 +1,7 @@
 // #region
-import { asResult, each, flow, withUndo } from 'flow-wing';
+import { asResult, each, flow, withUndo } from '@flow-wing/core';
 // #endregion
-import type { Result, Step } from 'flow-wing';
+import type { Result, Step } from '@flow-wing/core';
 
 interface Offer {
   id: string;

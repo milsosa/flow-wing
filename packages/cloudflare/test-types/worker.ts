@@ -1,6 +1,6 @@
 // Checks that Cloudflare's real `WorkflowEvent` and `WorkflowStep` fit the smaller interfaces in `src/index.ts`.
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from 'cloudflare:workers';
-import { flow } from 'flow-wing';
+import { flow } from '@flow-wing/core';
 import { cloudflare } from '../src/index.ts';
 
 const double = flow('double', (n: number, { run }) => run((m: number) => m * 2, n));

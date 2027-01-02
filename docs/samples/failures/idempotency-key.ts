@@ -1,4 +1,4 @@
-import type { Scope } from 'flow-wing';
+import type { Scope } from '@flow-wing/core';
 
 interface Order {
   id: string;

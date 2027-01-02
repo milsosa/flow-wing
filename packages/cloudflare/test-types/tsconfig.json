@@ -3,7 +3,7 @@
   "compilerOptions": {
     "types": ["@cloudflare/workers-types"],
     "paths": {
-      "flow-wing": ["../../core/src/index.ts"]
+      "@flow-wing/core": ["../../core/src/index.ts"]
     }
   },
   "include": ["."]

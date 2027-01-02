@@ -1,4 +1,4 @@
-import { flow, type FlowScope } from 'flow-wing';
+import { flow, type FlowScope } from '@flow-wing/core';
 
 interface Order {
   paid: boolean;

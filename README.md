@@ -26,7 +26,7 @@ A **step** is any function, such as `loadCustomer`. A **flow** is an async funct
 Everything else in it is ordinary code.
 
 ```bash
-npm install flow-wing@beta # version 3 is in beta, so its API can still change
+npm install @flow-wing/core # version 3 is in beta, so its API can still change
 ```
 
 Needs Node 22.12 or later (22.18+ to run `.ts` files directly, as in [Try it](#try-it)), and works in the browser too.
@@ -78,7 +78,7 @@ stay reserved if the hotel is full or the customer closes the page:
 <!-- docs/samples/readme/reserve-trip.ts -->
 
 ```ts
-import { asResult, each, flow, withUndo } from 'flow-wing';
+import { asResult, each, flow, withUndo } from '@flow-wing/core';
 
 const findFlight = flow('findFlight', async (city: string, { run }) => {
   const airlines = await run(listAirlines, city);
@@ -116,7 +116,7 @@ Save this as `invoice.ts`, and run it with `node invoice.ts`:
 
 ```ts
 import { setTimeout as sleep } from 'node:timers/promises';
-import { asResult, createFlow, createRunner, logTo, type Scope } from 'flow-wing';
+import { asResult, createFlow, createRunner, logTo, type Scope } from '@flow-wing/core';
 
 interface Order {
   id: number;
@@ -236,6 +236,5 @@ step costs, and `pnpm pictures` draws the pictures again.
 All packages have the same version. Raise it in a pull request, and then run the "Publish to npm" workflow, which publishes the
 version on `main`:
 
-- The next beta: `pnpm --recursive version prerelease --preid beta --no-git-tag-version`. It gets the npm tag `beta`.
-- Version 3: `pnpm --recursive version major --no-git-tag-version`. It becomes the version that `npm install` picks, so also remove
-  `@beta` from the install commands.
+- The next beta: `pnpm --recursive version prerelease --preid beta --no-git-tag-version`
+- Version 3: `pnpm --recursive version major --no-git-tag-version`. Also remove the remark about the beta from the install command.

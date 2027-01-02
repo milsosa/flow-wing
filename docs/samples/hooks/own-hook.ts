@@ -1,4 +1,4 @@
-import type { Flow, Hook } from 'flow-wing';
+import type { Flow, Hook } from '@flow-wing/core';
 
 export const ownHook = async (
   placeOrder: Flow<number, void>,

@@ -1,4 +1,4 @@
-import { flow } from 'flow-wing';
+import { flow } from '@flow-wing/core';
 
 /** Stand for an MCP server and for Zod, with the parts that the sample uses. */
 interface Server {

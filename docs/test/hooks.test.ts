@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { flow, type FlowError } from 'flow-wing';
+import { flow, type FlowError } from '@flow-wing/core';
 import { describe, it } from 'vitest';
 import { logInStep } from '../samples/hooks/log-in-step.ts';
 import { logOne, logWith } from '../samples/hooks/log-to.ts';

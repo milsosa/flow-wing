@@ -9,7 +9,7 @@ node --input-type=commonjs -e "if (typeof require('@flow-wing/cloudflare').cloud
 npm install --silent --no-audit --no-fund @cloudflare/workers-types
 cat > worker.ts <<'TS'
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from 'cloudflare:workers';
-import { flow } from 'flow-wing';
+import { flow } from '@flow-wing/core';
 import { cloudflare } from '@flow-wing/cloudflare';
 const double = flow('double', async (n: number, { run }) => run((m: number) => m * 2, n));
 export class Double extends WorkflowEntrypoint<unknown, number> {

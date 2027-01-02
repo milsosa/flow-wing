@@ -1,4 +1,4 @@
-import type { Scope } from 'flow-wing';
+import type { Scope } from '@flow-wing/core';
 
 export const passSignal = (fetch: (url: string, options: { signal: AbortSignal }) => Promise<Response>) => {
   // #region

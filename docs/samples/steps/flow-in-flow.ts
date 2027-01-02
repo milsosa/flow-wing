@@ -1,4 +1,4 @@
-import { flow } from 'flow-wing';
+import { flow } from '@flow-wing/core';
 
 interface Services {
   loadUser: (id: string) => string;
