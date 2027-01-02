@@ -401,6 +401,17 @@ it('checks the types of the options', () => {
     appFlow('f', (_: void, { run }: FlowScope<{ db: string }, typeof plugins>) =>
       run(boom, undefined, { lock: 'one' }),
     );
+    // It can name fewer plugins than its flow has, but no others.
+    const withLock = (_: void, { run }: FlowScope<unknown, { lock: typeof plugins.lock }>) =>
+      run(boom, undefined, { lock: 'one' });
+    appFlow('f', withLock);
+    appFlow('f', (_: void, { run }: FlowScope<{ db: string }>) => run(boom));
+    // @ts-expect-error the plain `flow` has no plugins, so this one would run without its lock
+    flow('f', withLock);
+    // @ts-expect-error neither has this one
+    createFlow()('f', withLock);
+    // @ts-expect-error it has another plugin
+    createFlow({ plugins: { limit: limits } })('f', withLock);
     // @ts-expect-error without a plugin there is no such option
     flow('f', (_, { run }) => run(boom, undefined, { lock: 'one' }));
     // @ts-expect-error every step already has this option
