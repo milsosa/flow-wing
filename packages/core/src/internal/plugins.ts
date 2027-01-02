@@ -2,13 +2,13 @@ import type { StepInfo } from '../types/hooks.ts';
 import type { StepOptions } from '../types/options.ts';
 import type { Plugin, Plugins, PluginStep } from '../types/plugin.ts';
 import type { Scope } from '../types/step.ts';
+import { withCanceller } from './cancel.ts';
 import { trustOutputType } from './journal.ts';
 import { withInnerSteps } from './inner-steps.ts';
 import { undoOnFailure } from './undo.ts';
-import { makeWorkTracker, workReporter } from './track-work.ts';
+import { mark, markOf, plugins, workReporter } from './marks.ts';
+import { makeWorkTracker } from './track-work.ts';
 
-/** Where a scope keeps the plugins of the app, in the order in which they go around a step. */
-export const plugins = Symbol('plugins');
 export type PluginList = readonly NamedPlugin[];
 type NamedPlugin = readonly [name: string, plugin: Plugin<unknown>];
 
@@ -57,9 +57,13 @@ export function runInsidePlugins<Out, Context>(
     if (optionValue === undefined || !plugin[call.method] || (call.info.kind === 'undo' && plugin.skipUndo)) {
       return runInner;
     }
-    return (outerScope) => runInsidePlugin(plugin, optionValue, call, outerScope, runInner);
+    return (outerScope) =>
+      // A cancelled run must not take a lock, or a turn.
+      outerScope.signal.aborted
+        ? runInner(outerScope)
+        : runInsidePlugin(plugin, optionValue, call, outerScope, runInner);
   };
-  const run = scope[plugins]?.reduceRight(addPlugin, execute) ?? execute;
+  const run = markOf(scope, plugins)?.reduceRight(addPlugin, execute) ?? execute;
   return run(scope);
 }
 
@@ -73,12 +77,12 @@ const runInsidePlugin = <Out, Context>(
 ): Promise<Out> =>
   undoOnFailure(outerScope, (scope) =>
     withInnerSteps(scope, async (startStep) => {
-      scope.signal.throwIfAborted(); // or a cancelled run would still take a lock, or a turn
-      const { reportWork, trackExecution, waitUntilEnded } = makeWorkTracker(scope[workReporter]);
+      const { reportWork, trackExecution, waitUntilEnded } = makeWorkTracker(markOf(scope, workReporter));
       const startExecution = (stop: AbortSignal | undefined) =>
         startStep((inner) => {
-          const signal = stop ? AbortSignal.any([inner.signal, stop]) : inner.signal;
-          return execute({ ...scope, ...inner, signal, [workReporter]: reportWork });
+          const innerScope = mark(inner, { [workReporter]: reportWork });
+          if (!stop) return execute(innerScope);
+          return withCanceller({ ...innerScope, signal: AbortSignal.any([inner.signal, stop]) }, execute);
         });
       const step: PluginStep<Out> = {
         ...info,

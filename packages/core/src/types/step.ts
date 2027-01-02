@@ -1,11 +1,5 @@
-import type { outerFlowHasEnded } from '../internal/inner-steps.ts';
-import type { stepDefaults } from '../internal/options.ts';
-import type { PluginList, plugins } from '../internal/plugins.ts';
-import type { JournalPlace, journalPlace } from '../internal/journal.ts';
-import type { undoList, UndoList } from '../internal/undo.ts';
-import type { ReportWork, waitForAbandonedWork, workReporter } from '../internal/track-work.ts';
+import type { Marks } from '../internal/marks.ts';
 import type { Hooks } from './hooks.ts';
-import type { StepOptions } from './options.ts';
 import type { NoPlugins, OptionsWith, Plugins } from './plugin.ts';
 
 /** Any function, sync or async, that takes an input. Flows are steps too. */
@@ -36,7 +30,7 @@ export type Undo<In, Out, Context = unknown> = (
 ) => unknown;
 
 /** What every step receives next to its input. */
-export interface Scope<Context = unknown> {
+export interface Scope<Context = unknown> extends Marks {
   /** The value given as `context` when the flow was started, shared by every step. */
   readonly context: Context;
   /**
@@ -56,18 +50,4 @@ export interface Scope<Context = unknown> {
   readonly idempotencyKey: string;
   /** Told about every step, given by the caller. One, or several. */
   readonly hooks?: Hooks | readonly Hooks[] | undefined;
-  /** Options of the steps that don't set their own. Internal. */
-  readonly [stepDefaults]?: StepOptions | undefined;
-  /** Where the step is in the journal of the run. Internal. */
-  readonly [journalPlace]?: JournalPlace | undefined;
-  /** The plugins of the app. Internal. */
-  readonly [plugins]?: PluginList | undefined;
-  /** Told about the work inside a step that has an undo, or a plugin around it. Internal. */
-  readonly [workReporter]?: ReportWork | undefined;
-  /** How long an undo or a plugin waits for work that was given up on. Internal. */
-  readonly [waitForAbandonedWork]?: number | undefined;
-  /** Whether a flow around the step has ended by itself, so that nobody needs the step any more. Internal. */
-  readonly [outerFlowHasEnded]?: (() => boolean) | undefined;
-  /** Collects how to undo the steps that ran, for the step around them. Internal. */
-  readonly [undoList]?: UndoList | undefined;
 }

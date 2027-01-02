@@ -152,8 +152,8 @@ step, and:
 
 It is always the same, from the outside in:
 
-1. The [`journal`](saving.md): what it recorded is used, and nothing below runs.
-2. `asResult` turns the failure into a value, and the undo runs, once everything below has given up.
+1. `asResult` turns the failure into a value, and the undo runs, once everything below has given up.
+2. The [`journal`](saving.md): what it recorded is used, and nothing below runs.
 3. The `run` of plugins, and inside it the hooks.
 4. `retry`.
 5. The `attempt` of plugins. Waiting for a turn doesn't use up the time of a try.
