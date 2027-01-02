@@ -88,7 +88,7 @@ const placeOrder = flow('placeOrder', async (order: Order, { run }) => {
 });
 ```
 
-> [!IMPORTANT]
+> [!WARNING]
 > Turn retries off for a step that isn't safe to repeat.
 
 Two settings are easy to get wrong when you move a helper:
@@ -128,7 +128,7 @@ const placeOrder = flow('placeOrder', async (order: Order, { run }) => {
 });
 ```
 
-> [!IMPORTANT]
+> [!WARNING]
 > An undo must not touch what an earlier call did.
 
 If the same order comes in twice and the second call fails, a refund by the order's id would give back the first payment. So each step

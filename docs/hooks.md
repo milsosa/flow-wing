@@ -45,7 +45,8 @@ Two more functions are not about a moment:
 - **It can't break the run.** If a hook fails, its error goes to `console.error`, even when the hook is async. To send it somewhere
   else, catch it in the hook.
 
-Inputs and outputs are the real objects and not copies, so only read them.
+> [!WARNING]
+> Inputs and outputs are the real objects and not copies, so only read them.
 
 ## Where to put hooks
 

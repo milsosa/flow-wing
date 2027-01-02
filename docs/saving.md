@@ -50,8 +50,9 @@ await placeOrder(order, { context, journal });
 `work` returns normally when a step failed too, with the failure as plain data. So a step that failed stays failed after a crash,
 and the platform doesn't try it again on top of your own `retry`.
 
-DBOS and AWS durable functions only carry on a run whose steps end in the same order as before. So on these two, call steps one after
-another, and use `each` with `concurrency: 1`.
+> [!NOTE]
+> DBOS and AWS durable functions only carry on a run whose steps end in the same order as before. So on these two, call steps one after
+> another, and use `each` with `concurrency: 1`.
 
 If `record` fails, the step fails, and the run undoes what it did, because some platforms use this to signal that a run is over. So a journal
 of your own should retry on its own when its database is briefly unreachable.
@@ -63,7 +64,7 @@ Besides its `name`, a step has a `kind`, which is `step` or `undo`, and a `posit
 A run that carries on gets the code that is there now. If a step that it has done has another name or place in that code, the step can
 run again, and charge a card twice. Some platforms notice such a change and stop the run, but not all of them.
 
-> [!IMPORTANT]
+> [!WARNING]
 > Leave a flow as it is while runs of it are open.
 
 Add the changed flow next to it, as a workflow of its own on your platform, and

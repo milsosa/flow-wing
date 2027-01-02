@@ -95,7 +95,7 @@ const whenServerSays = (error: FlowError, failures: number) =>
 await run(loadCustomer, id, { retry: whenServerSays });
 ```
 
-> [!IMPORTANT]
+> [!WARNING]
 > A step that is tried again must be safe to repeat.
 
 Many services take an idempotency key for this, and do the work only once for
