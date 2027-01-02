@@ -108,9 +108,15 @@ the calls it makes:
 
 ![The flight and the hotel are searched at once. Then both are reserved, the hotel turns out to be full, and the flight is released](docs/pictures/reserve-trip.svg)
 
+<!-- website: watch-the-trip.md -->
+
 Run it with a real web server: [examples/reserve-trip.ts](examples/reserve-trip.ts).
 
+<!-- /website -->
+
 ## Try it
+
+<!-- website: first-run.md -->
 
 Save this as `invoice.ts`, and run it with `node invoice.ts`:
 
@@ -164,6 +170,8 @@ To jane@example.com: Jane, invoice 42, tax 19%, without logo
 ok        sendInvoice > sendEmail (0 ms)
 ok        sendInvoice (130 ms)
 ```
+
+<!-- /website -->
 
 ## The whole API
 

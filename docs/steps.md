@@ -1,6 +1,6 @@
 # Steps
 
-How to put a flow together. The [README](../README.md) shows a first one.
+How to put a flow together. The [first page](../README.md) shows a first one.
 
 A flow is one async function that calls its steps with `run`. Each step can use what the ones before it returned:
 
