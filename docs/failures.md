@@ -110,9 +110,9 @@ const chargeCard = (order: Order, { signal, idempotencyKey }: Scope) =>
   });
 ```
 
-It is made of the id of the run and the names of the steps, such as `order-42 > placeOrder > chargeCard`. So give the run an `id`
-that you know, and it is also the same when the run starts again after a crash. Keep the names to plain ASCII, because a header
-can't hold other characters.
+It is made of the id of the run and the names of the steps, such as `order-42 > placeOrder > chargeCard`. A run with a
+[journal](saving.md) gets its id from there; otherwise give it an `id` that you know, so the key stays the same when the run
+starts again after a crash. Keep the names to plain ASCII, because a header can't hold other characters.
 
 ## Set it once
 

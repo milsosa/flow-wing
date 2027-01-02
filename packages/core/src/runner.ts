@@ -1,5 +1,7 @@
+import { FlowError } from './errors.ts';
 import { combineHooks } from './internal/hooks.ts';
 import type { Watcher } from './internal/hooks.ts';
+import { runIdOf } from './internal/journal.ts';
 import { isInSavedRun, markOf } from './internal/marks.ts';
 import { OpenRuns } from './internal/open-runs.ts';
 import type { ShutdownOptions } from './internal/open-runs.ts';
@@ -10,13 +12,16 @@ import type { Hook } from './types/hooks.ts';
 export interface RunnerOptions {
   /** Told about every run, together with the hooks that one run is given. */
   readonly hooks?: Hook | readonly Hook[];
-  /** Gives each run its journal, by the id of the run. A run that is given a journal of its own uses that one. */
+  /** Gives each run its journal, by the id of the run, so every run needs an `id` unless it brings a journal of its own. */
   readonly journal?: (id: string) => Journal;
 }
 
 /** Runs the flows of an app. */
 export interface Runner {
-  /** Runs a flow, with the same options as calling it. A run without an `id` gets a random one. */
+  /**
+   * Runs a flow, with the same options as calling it. A run without an `id` gets a random one, or its journal's `id`; a runner
+   * with a `journal` needs an `id`.
+   */
   run<Out>(flow: Flow<void, Out>): Promise<Out>;
   run<In, Out, Context>(flow: Flow<In, Out, Context>, input: In, ...options: RunArgs<Context>): Promise<Out>;
   /**
@@ -47,12 +52,18 @@ export function createRunner({ hooks, journal: journalOf }: RunnerOptions = {}):
   const openRuns = new OpenRuns();
   function run<Out>(flow: Flow<void, Out>): Promise<Out>;
   function run<In, Out, Context>(flow: Flow<In, Out, Context>, input: In, ...options: RunArgs<Context>): Promise<Out>;
-  function run<In, Out>(flow: Flow<In | undefined, Out>, input?: In, options: Partial<RunOptions<unknown>> = {}) {
-    const { id = crypto.randomUUID(), signal, path = [] } = options;
+  async function run<In, Out>(
+    flow: Flow<In | undefined, Out>,
+    input?: In,
+    options: Partial<RunOptions<unknown>> = {},
+  ): Promise<Out> {
+    const { signal, path = [] } = options;
     /** A step runs this flow by hand. */
     const isPartOfRun = path.length > 0;
+    const flowPath = [...path, flow.name];
     // Then it isn't saved on its own, because that step is.
-    const journal = options.journal ?? (isPartOfRun ? undefined : journalOf?.(id));
+    const journal = journalForRun(options, journalOf, isPartOfRun, flowPath);
+    const id = runIdOf({ id: options.id, journal }, flowPath);
     const canCarryOn = journal !== undefined || markOf(options, isInSavedRun) === true;
     return openRuns.track(flow.name, { id, signal, isPartOfRun, canCarryOn }, (signal, watching) =>
       flow(input, { ...options, id, journal, hooks: combineHooks(options.hooks, hooks, watching), signal }),
@@ -63,4 +74,19 @@ export function createRunner({ hooks, journal: journalOf }: RunnerOptions = {}):
     watch: (id, watcher) => openRuns.watch(id, watcher),
     shutdown: (options) => openRuns.shutdown(options),
   };
+}
+
+function journalForRun(
+  options: Partial<RunOptions<unknown>>,
+  journalOf: RunnerOptions['journal'],
+  isPartOfRun: boolean,
+  flowPath: readonly string[],
+): Journal | undefined {
+  if (options.journal) return options.journal;
+  if (isPartOfRun || !journalOf) return undefined;
+  if (!options.id) {
+    const message = 'a runner with a journal needs an id for each run, such as the id of the order';
+    throw new FlowError(flowPath, new TypeError(message));
+  }
+  return journalOf(options.id);
 }

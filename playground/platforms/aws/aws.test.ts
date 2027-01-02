@@ -26,6 +26,7 @@ testPlatform(
         const mine = life;
         const answer = withDurableExecution((input: Start, durable) =>
           runFlow(input, mine.settings, {
+            id: input.id,
             record: ({ name }, work) =>
               mine.dead ? never : durable.step(name, async () => work().then((record) => (mine.dead ? never : record))),
           }),

@@ -72,9 +72,11 @@ describe('createRunner', () => {
     expect(app.seen).toHaveLength(4);
   });
 
-  it('gives each run a journal by its id, unless it brings its own, and an id of its own if it has none', async () => {
+  it('gives each run a journal by its id, unless it brings its own, and an id of its own without a journal', async () => {
     const saved: string[] = [];
-    const journalOf = (id: string): Journal => ({ record: ({ name }, work) => (saved.push(`${id}: ${name}`), work()) });
+    const journalOf = vi.fn(
+      (id: string): Journal => ({ id, record: ({ name }, work) => (saved.push(`${id}: ${name}`), work()) }),
+    );
     const runner = createRunner({ journal: journalOf });
     const ids: unknown[] = [];
     const f: Flow<void, void> = flow('f', (_, { run }) =>
@@ -83,21 +85,82 @@ describe('createRunner', () => {
       }),
     );
     await runner.run(f, undefined, { id: 'a' });
-    await runner.run(f, undefined, { id: 'b', journal: journalOf('own') });
-    expect(saved.splice(0)).toEqual(['a: f > step', 'own: f > step']);
-    await runner.run(f);
-    await runner.run(f);
-    expect(saved).toEqual(ids.slice(2).map((id) => `${String(id)}: f > step`));
+    await runner.run(f, undefined, { journal: journalOf('own') });
+    expect(saved).toEqual(['a: f > step', 'own: f > step']);
+    expect(journalOf.mock.calls).toEqual([['a'], ['own']]);
+    const plain = createRunner();
+    await plain.run(f);
+    await plain.run(f);
+    expect(ids.slice(0, 2)).toEqual(['a', 'own']);
     expect(new Set(ids).size).toBe(4);
+  });
+
+  it('rejects before anything runs when a runner with a journal gets no id and no journal of its own', async () => {
+    const journalOf = vi.fn((id: string): Journal => ({ id, record: (_, work) => work() }));
+    const body = vi.fn();
+    const runner = createRunner({ journal: journalOf });
+    const f = flow('f', body);
+    for (const options of [undefined, { id: '' }]) {
+      const promise = runner.run(f, undefined, options);
+      expect(promise).toBeInstanceOf(Promise);
+      const error = await failure(promise);
+      expect(error.path).toEqual(['f']);
+      expect(error.cause).toBeInstanceOf(TypeError);
+      expect(error.message).toBe('f: a runner with a journal needs an id for each run, such as the id of the order');
+    }
+    expect(journalOf).not.toHaveBeenCalled();
+    expect(body).not.toHaveBeenCalled();
+  });
+
+  it('rejects before anything runs when a run journal has no id or disagrees with id', async () => {
+    const body = vi.fn();
+    const record = vi.fn((_, work: () => Promise<unknown>) => work());
+    const f = flow('f', body);
+    const runner = createRunner();
+    const mismatch = runner.run(f, undefined, { id: 'a', path: ['app'], journal: { id: 'b', record } });
+    expect(mismatch).toBeInstanceOf(Promise);
+    const mismatchError = await failure(mismatch);
+    expect(mismatchError.path).toEqual(['app', 'f']);
+    expect(mismatchError.cause).toBeInstanceOf(TypeError);
+    expect(mismatchError.message).toBe("app > f: the run has the id 'a', but its journal is for 'b'");
+
+    const missing = await failure(runner.run(f, undefined, { journal: { record } as unknown as Journal }));
+    expect(missing.path).toEqual(['f']);
+    expect(missing.cause).toBeInstanceOf(TypeError);
+    expect(missing.message).toBe('f: a journal needs the id of its run, the one that the platform gives it');
+
+    const wrongFromRunner = createRunner({ journal: () => ({ id: 'other', record }) });
+    const wrongError = await failure(wrongFromRunner.run(f, undefined, { id: 'a' }));
+    expect(wrongError.message).toBe("f: the run has the id 'a', but its journal is for 'other'");
+    expect(body).not.toHaveBeenCalled();
+    expect(record).not.toHaveBeenCalled();
   });
 
   it('does not save a flow that a step runs by hand, because the step is saved', async () => {
     const saved: string[] = [];
-    const runner = createRunner({ journal: () => ({ record: ({ name }, work) => (saved.push(name), work()) }) });
-    const inner = flow('inner', (_, { run }) => run(() => 1));
+    const journalOf = vi.fn((id: string): Journal => ({ id, record: ({ name }, work) => (saved.push(name), work()) }));
+    const runner = createRunner({ journal: journalOf });
+    const keys: string[] = [];
+    const note = (_: void, { idempotencyKey }: Scope) => (keys.push(idempotencyKey), 1);
+    const inner = flow('inner', (_, { run }) => run(note));
     const byHand = (_: void, scope: Scope) => runner.run(inner, undefined, scope);
-    expect(await runner.run(flow('outer', (_, { run }) => run(byHand)))).toBe(1);
+    const outer = flow('outer', (_, { run }) => run(byHand));
+    expect(await runner.run(outer, undefined, { id: 'a' })).toBe(1);
     expect(saved).toEqual(['outer > byHand']);
+    expect(keys).toEqual(['a > outer > byHand > inner > note']);
+    expect(journalOf).toHaveBeenCalledExactlyOnceWith('a');
+
+    // Also when the run brings a journal of its own.
+    const own = createRunner();
+    const viaRunner = (_: void, scope: Scope) => own.run(inner, undefined, scope);
+    expect(
+      await own.run(
+        flow('outer', (_, { run }) => run(viaRunner)),
+        undefined,
+        { journal: { id: 'b', record: (_, work) => work() } },
+      ),
+    ).toBe(1);
+    expect(keys.at(-1)).toBe('b > outer > viaRunner > inner > note');
   });
 });
 
@@ -161,9 +224,27 @@ describe('watch', () => {
     expect(seen).toEqual(['end step', 'end inner', 'end byHand', 'end outer']);
   });
 
+  it('uses the id of a run journal to join it with watch', async () => {
+    for (const hasJournal of [false, true]) {
+      const journalOf = vi.fn((id: string): Journal => ({ id, record: (_, work) => work() }));
+      const runner = createRunner(hasJournal ? { journal: journalOf } : {});
+      const { seen, hooks } = recordingHooks();
+      const first = () => void runner.watch('own', hooks);
+      const second = () => {};
+      const f = flow('f', async (_, { run }) => {
+        await run(first);
+        await run(second);
+      });
+      await runner.run(f, undefined, { journal: { id: 'own', record: (_, work) => work() } });
+      expect(seen).toEqual(['end first', 'start second', 'end second', 'end f']);
+      expect(journalOf).not.toHaveBeenCalled();
+    }
+  });
+
   it('tells about steps that come back from the journal, and how they ended', async () => {
     const records = new Map<string, unknown>();
-    const journal = (): Journal => ({
+    const journal = (id: string): Journal => ({
+      id,
       async record({ name }, work) {
         if (!records.has(name)) records.set(name, await work());
         return records.get(name);
@@ -186,8 +267,9 @@ describe('watch', () => {
       await run(pay);
       await run(boom);
     });
-    await failure(runner.run(f));
+    await failure(runner.run(f, undefined, { id: 'a' }));
     expect(replays).toEqual([]);
+    seen.length = 0;
     await failure(runner.run(f, undefined, { id: 'a' }));
     expect(replays).toEqual([
       ['f > pay', 'step', 'paid'],
@@ -221,7 +303,7 @@ describe('shutdown', () => {
 
   it('leaves a run with a journal as it is, because it carries on later', async () => {
     const { log, runner, order } = setUp();
-    const journal: Journal = { record: (_, work) => work() };
+    const journal: Journal = { id: 'run-1', record: (_, work) => work() };
     const open = runner.run(order, 50, { journal });
     await runner.shutdown({ timeout: 5 });
     expect(log).toEqual(['reserve']);
@@ -232,6 +314,7 @@ describe('shutdown', () => {
     const { log, runner, order } = setUp();
     const records: unknown[] = [];
     const journal: Journal = {
+      id: 'run-1',
       async record(_, work) {
         const record = await work();
         records.push(record);

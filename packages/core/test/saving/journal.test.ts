@@ -1,23 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { asResult, createFlow, each, flow, named, withUndo } from '../../src/index.ts';
-import type {
-  Flow,
-  FlowError,
-  Hook,
-  Journal,
-  JournalStep,
-  Plugin,
-  Scope,
-  Step,
-  StepOptions,
-} from '../../src/index.ts';
+import type { Flow, FlowError, Hook, Journal, JournalStep, Plugin, Scope, Step, StepOptions } from '../../src/index.ts';
 import { boom, failure, sleep } from '../helpers.ts';
 
 /** Keeps what it records as text, as a platform does. */
-const memoryJournal = () => {
+const memoryJournal = (id = 'run-1') => {
   const records = new Map<string, string>();
   const steps: JournalStep[] = [];
   const journal: Journal = {
+    id,
     async record(step, work) {
       steps.push(step);
       if (!records.has(step.name)) records.set(step.name, JSON.stringify(await work()));
@@ -27,7 +18,7 @@ const memoryJournal = () => {
   return { journal, records, steps, names: () => [...records.keys()] };
 };
 /** Remembers nothing. */
-const forgetful: Journal = { record: (_, work) => work() };
+const forgetful: Journal = { id: 'run-1', record: (_, work) => work() };
 const charge = (n: number) => `paid ${n}`;
 
 describe('journal', () => {
@@ -89,6 +80,7 @@ describe('journal', () => {
     it('is undone too when it ends while the flow does, before it is saved', async () => {
       const { journal, records } = memoryJournal();
       const slowToSave: Journal = {
+        id: journal.id,
         async record(step, work) {
           const record = await work();
           if (step.name === 'f > hold') await sleep(20);
@@ -123,7 +115,10 @@ describe('journal', () => {
         return Promise.race([run(named('winner', () => sleep(10).then(() => 'won'))), loser()]);
       });
       expect(await f(undefined, { journal })).toBe('won');
-      const again: Journal = { record: (step, work) => sleep(ms).then(() => journal.record(step, work)) };
+      const again: Journal = {
+        id: journal.id,
+        record: (step, work) => sleep(ms).then(() => journal.record(step, work)),
+      };
       expect(await f(undefined, { journal: ms ? again : journal })).toBe('won');
       expect(undo).not.toHaveBeenCalled();
       expect([...records.keys()]).toEqual(['f > charge', 'f > charge #2', 'f > winner', 'f > slow']);
@@ -131,6 +126,7 @@ describe('journal', () => {
 
     it('fails the flow when it was saved meanwhile and can not be undone', async () => {
       const slowToSave: Journal = {
+        id: 'run-1',
         record: async (step, work) => {
           const record = await work();
           if (step.name === 'f > charge') await sleep(20);
@@ -144,7 +140,10 @@ describe('journal', () => {
     });
 
     it('is undone too when the run is cancelled before it is saved', async () => {
-      const saving: Journal = { record: (_, work) => work().then((record) => sleep(20).then(() => record)) };
+      const saving: Journal = {
+        id: 'run-1',
+        record: (_, work) => work().then((record) => sleep(20).then(() => record)),
+      };
       const undo = vi.fn();
       const f = flow('f', (_, { run }) => run(withUndo(charge, undo), 1));
       await failure(f(undefined, { journal: saving, signal: AbortSignal.timeout(10) }));
@@ -391,7 +390,10 @@ describe('journal', () => {
       const first = await how(start(undefined, { journal, ...(signal && { signal }) }));
       expect(undone.splice(0)).toEqual([4, 3, 2, 1]);
       for (const name of records.keys()) if (name.includes('undo')) records.delete(name);
-      const slowJournal: Journal = { record: (step, work) => sleep(1).then(() => journal.record(step, work)) };
+      const slowJournal: Journal = {
+        id: journal.id,
+        record: (step, work) => sleep(1).then(() => journal.record(step, work)),
+      };
       expect(await how(start(undefined, { journal: slowJournal }))).toBe(first);
       expect(undone).toEqual([4, 3, 2, 1]);
     };
@@ -417,7 +419,10 @@ describe('journal', () => {
       ['takes a moment', 1],
     ])('when its code was just between two steps, with a journal that %s', async (_, ms) => {
       const { journal, records } = memoryJournal();
-      const again: Journal = { record: (step, work) => sleep(ms).then(() => journal.record(step, work)) };
+      const again: Journal = {
+        id: journal.id,
+        record: (step, work) => sleep(ms).then(() => journal.record(step, work)),
+      };
       const undo = vi.fn<(n: number) => void>();
       const f = flow('f', (_, { run }) => {
         const other = async () => {
@@ -525,7 +530,10 @@ describe('journal', () => {
     });
 
     it('still fails a flow that took too long while its last step was being saved', async () => {
-      const slowToSave: Journal = { record: (_, work) => work().then((record) => sleep(20).then(() => record)) };
+      const slowToSave: Journal = {
+        id: 'run-1',
+        record: (_, work) => work().then((record) => sleep(20).then(() => record)),
+      };
       const inner = flow('inner', (_, { run }) => run(charge, 1));
       const f = flow('f', (_, { run }) => run(inner, undefined, { timeout: 5 }));
       expect((await failure(f(undefined, { journal: slowToSave }))).message).toBe('f > inner: took longer than 5 ms');
@@ -586,6 +594,7 @@ describe('journal', () => {
 
   it('takes the record of another process that was first, also when that one failed', async () => {
     const other: Journal = {
+      id: 'run-1',
       record: (_, work) => work().then(() => ({ ok: false, error: { name: 'Error', message: 'refused' } })),
     };
     const { message } = await failure(flow('f', (_, { run }) => run(charge, 1))(undefined, { journal: other }));
@@ -659,6 +668,7 @@ describe('journal', () => {
     const refunds: string[] = [];
     let alive = true;
     const crashing: Journal = {
+      id: journal.id,
       async record(step, work) {
         if (!alive) return new Promise(() => {});
         const record = await journal.record(step, work);
@@ -738,6 +748,7 @@ describe('journal', () => {
     const { journal } = memoryJournal();
     const recorded: unknown[] = [];
     const watch: Journal = {
+      id: journal.id,
       record: async (step, work) => recorded.at(recorded.push(await journal.record(step, work)) - 1),
     };
     class Declined extends Error {
@@ -785,7 +796,7 @@ describe('journal', () => {
 
   it('runs the step once when the platform tries again because it could not save', async () => {
     const pay = vi.fn(() => 'paid');
-    const journal: Journal = { record: async (_, work) => (await work(), work()) };
+    const journal: Journal = { id: 'run-1', record: async (_, work) => (await work(), work()) };
     expect(await flow('f', (_, { run }) => run(pay))(undefined, { journal })).toBe('paid');
     expect(pay).toHaveBeenCalledOnce();
   });
@@ -829,6 +840,7 @@ describe('journal', () => {
     const names = new Map<string, string>();
     const { journal } = memoryJournal();
     const strict: Journal = {
+      id: journal.id,
       async record(step, work) {
         const before = names.get(step.position) ?? step.name;
         if (before !== step.name) throw new Error(`it did "${before}", and now it is "${step.name}"`);
@@ -860,6 +872,7 @@ describe('journal', () => {
     });
     for (const broken of ['f > charge', 'f > ship', 'f > undo charge']) {
       const journal: Journal = {
+        id: 'run-1',
         async record({ name }, work) {
           const record = await work();
           if (name === broken || (broken === 'f > undo charge' && name === 'f > ship'))
@@ -882,4 +895,65 @@ it('the id of the run reaches steps, hooks and flows inside', async () => {
   const f = flow('f', (_, { run }) => run(inner));
   await f(undefined, { id: 'order-1', hooks });
   expect(ids).toEqual(Array(4).fill('order-1'));
+});
+
+describe('the id of a journal', () => {
+  it('becomes the id of the run, and the same id option next to it is fine', async () => {
+    const seen: [string, string][] = [];
+    const hooks: Hook = { onStart: ({ id, idempotencyKey }) => void seen.push([id, idempotencyKey]) };
+    const pay = (_: void, { id, idempotencyKey }: Scope) => void seen.push([id, idempotencyKey]);
+    const f = flow('f', (_, { run }) => run(pay));
+    const journal: Journal = { id: 'order-42', record: (_, work) => work() };
+    await f(undefined, { journal, hooks });
+    expect(seen.splice(0)).toEqual([
+      ['order-42', 'order-42 > f'],
+      ['order-42', 'order-42 > f > pay'],
+      ['order-42', 'order-42 > f > pay'],
+    ]);
+    await f(undefined, { id: 'order-42', journal });
+    expect(seen).toEqual([['order-42', 'order-42 > f > pay']]);
+  });
+
+  it('rejects before anything runs when the id option differs from the journal id', async () => {
+    const body = vi.fn();
+    const record = vi.fn((_, work: () => Promise<unknown>) => work());
+    const f = flow('f', body);
+    const promise = f(undefined, { id: 'a', path: ['app'], journal: { id: 'b', record } });
+    expect(promise).toBeInstanceOf(Promise);
+    const error = await failure(promise);
+    expect(error.path).toEqual(['app', 'f']);
+    expect(error.cause).toBeInstanceOf(TypeError);
+    expect(error.message).toBe("app > f: the run has the id 'a', but its journal is for 'b'");
+    expect(body).not.toHaveBeenCalled();
+    expect(record).not.toHaveBeenCalled();
+  });
+
+  it.each<[string, unknown]>([
+    ['missing', undefined],
+    ['empty', ''],
+  ])('rejects before anything runs when the journal id is %s', async (_, id) => {
+    const body = vi.fn();
+    const record = vi.fn((_, work: () => Promise<unknown>) => work());
+    const f = flow('f', body);
+    const journal = (id === undefined ? { record } : { id, record }) as unknown as Journal;
+    const promise = f(undefined, { journal });
+    expect(promise).toBeInstanceOf(Promise);
+    const error = await failure(promise);
+    expect(error.path).toEqual(['f']);
+    expect(error.cause).toBeInstanceOf(TypeError);
+    expect(error.message).toBe('f: a journal needs the id of its run, the one that the platform gives it');
+    expect(body).not.toHaveBeenCalled();
+    expect(record).not.toHaveBeenCalled();
+  });
+
+  it('stays the id when a step calls another flow by hand with its scope', async () => {
+    const seen: [string, string][] = [];
+    const note = (_: void, { id, idempotencyKey }: Scope) => void seen.push([id, idempotencyKey]);
+    const inner = flow('inner', (_, { run }) => run(note));
+    const byHand = (_: void, scope: Scope) => inner(undefined, scope);
+    const { journal, names } = memoryJournal('order-7');
+    await flow('outer', (_, { run }) => run(byHand))(undefined, { journal });
+    expect(seen).toEqual([['order-7', 'order-7 > outer > byHand > inner > note']]);
+    expect(names()).toEqual(['outer > byHand']);
+  });
 });

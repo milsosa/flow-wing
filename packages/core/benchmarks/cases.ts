@@ -83,7 +83,7 @@ export function casesOf({ createFlow, each, flow, withUndo }: typeof FlowWing): 
     'with a plugin': { steps, call: withPlugin },
     'with a journal': {
       steps,
-      call: () => makeFlowOf(addOne)(undefined, { journal: { record: (_, work) => work() } }),
+      call: () => makeFlowOf(addOne)(undefined, { journal: { id: 'bench', record: (_, work) => work() } }),
     },
     'each over 10,000 items, with timeout and retry': { steps: items.length, call: list },
   };
