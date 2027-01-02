@@ -126,7 +126,7 @@ jobs:
         env:
           REPORT_FILE: reports/${{ matrix.platform }}.json
       - if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: playground-report-${{ matrix.platform }}
           path: playground/reports/${{ matrix.platform }}.json
@@ -144,7 +144,7 @@ jobs:
         with:
           node-version: '22'
       - run: node --test --no-warnings playground/shared/matrix.test.ts
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: playground-report-*
           merge-multiple: true
