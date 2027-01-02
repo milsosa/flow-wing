@@ -1,9 +1,9 @@
 // Run it: node examples/orders/demo.ts
-import type { Hooks } from 'flow-wing';
+import type { Hook } from 'flow-wing';
 import { onOrderPlaced } from './order.ts';
 import { InMemory, Refused } from './services.ts';
 
-const log: Hooks = {
+const log: Hook = {
   onEnd: ({ path, kind }, { ok }) => console.log(ok ? '  ok    ' : '  failed', kind, path.join(' > ')),
 };
 
