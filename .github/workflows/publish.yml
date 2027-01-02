@@ -1,6 +1,6 @@
 name: Publish to npm
 
-# Publishes the version that is on `main`. To change it, see "Releasing" in the README.
+# Publishes the version that is on `main`. To change it, see RELEASING.md.
 on:
   workflow_dispatch:
 
