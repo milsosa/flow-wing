@@ -35,14 +35,14 @@ What stays with you are the decisions that only you can make, such as how long i
 - **Automatic rollback (`withUndo`)**: in-process sagas that undo finished steps in reverse order on failure or cancel.
 - **Parallel steps and bounded concurrency (`each`)** with `asResult` for partial failures.
 - **Logs, OpenTelemetry, and hooks** without cluttering your flow code.
-- **Crash recovery (`journal`)** to run the same flow on Cloudflare Workflows, DBOS, Restate, or your own store.
-- **Zero dependencies**, strict TypeScript types, Node 22.12+ and browsers.
+- **Crash recovery (`journal`)** to run the same flow on Cloudflare Workflows, DBOS, or your own store.
+- **Zero dependencies**, strict TypeScript types, and works in the browser too.
 
 ```bash
 npm install flow-wing
 ```
 
-Needs Node 22.12 or later, and works in the browser too.
+Needs Node 22.12 or later (22.18+ to run `.ts` files directly, as in [Try it](#try-it)).
 
 ## Where it fits
 
@@ -107,7 +107,7 @@ Run it with a real web server: [examples/hold-trip.ts](examples/hold-trip.ts).
 
 ## Try it
 
-Save this as `invoice.ts`, and run it with `node invoice.ts` (needs Node 22.18+ to run `.ts` directly, or use `tsx`):
+Save this as `invoice.ts`, and run it with `node invoice.ts`:
 
 <!-- docs/samples/readme/try-it.ts -->
 
@@ -208,6 +208,8 @@ const user = await signup('jane@example.com', {
 
 If it fails, it rejects with a `FlowError`. Its `path` and message name the step, `signup > createUser: no connection`, and
 `cause` is the original error.
+
+A few things to keep in mind:
 
 - TypeScript checks what each step gets, the context that the steps need, and the options.
 - Only what you call with `run` gets the defaults, an undo and a log line. So put the work into steps.

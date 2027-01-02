@@ -57,13 +57,13 @@ const placeOrder = flow('placeOrder', (order: Order, { run }: FlowScope<Services
  * Turns success or failure into the one outcome of this order. It starts a run of its own, so an order that is placed
  * stays placed if saving or publishing fails later.
  */
-async function decide(order: Order, { context, id, path, hooks, signal }: OrderScope): Promise<Outcome> {
+async function decide(order: Order, { context, id, path, hooks }: OrderScope): Promise<Outcome> {
   const orderId = order.id;
   try {
     return {
       type: 'OrderShipped',
       orderId,
-      tracking: await placeOrder(order, { context, id, path, hooks, signal }),
+      tracking: await placeOrder(order, { context, id, path, hooks }),
     };
   } catch (error) {
     const { message: reason, undoErrors } = error as FlowError;
