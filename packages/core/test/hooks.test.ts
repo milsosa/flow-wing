@@ -1,7 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { describe, expect, it, vi } from 'vitest';
-import { asResult, createRunner, flow, withUndo } from '../src/index.ts';
-import type { Flow, Hook, Journal, StepInfo } from '../src/index.ts';
+import { asResult, createRunner, flow, named, withUndo } from '../src/index.ts';
+import type { Flow, Hook, Journal, Scope, Step, StepInfo } from '../src/index.ts';
 import { boom, failure, sleep } from './helpers.ts';
 
 describe('hooks', () => {
@@ -30,6 +30,52 @@ describe('hooks', () => {
     ]);
   });
 
+  it('tell the outermost flow from a flow that is a step of it', async () => {
+    const seen: [path: string, isOutermostFlow: boolean][] = [];
+    const hooks: Hook = { onStart: ({ path, isOutermostFlow }) => seen.push([path.join(' > '), isOutermostFlow]) };
+    const inner = flow('inner', (_, { run }) => run(function work() {}));
+    await inner(undefined, { hooks });
+    expect(seen.splice(0)).toEqual([
+      ['inner', true],
+      ['inner > work', false],
+    ]);
+
+    const asStep = [
+      ['outer', true],
+      ['outer > inner', false],
+      ['outer > inner > work', false],
+    ];
+    const steps: Step<void, unknown>[] = [inner, asResult(inner), named('inner', inner), withUndo(inner, () => {})];
+    for (const step of steps) {
+      await flow('outer', (_, { run }) => run(step))(undefined, { hooks });
+      expect(seen.splice(0)).toEqual(asStep);
+    }
+  });
+
+  it('tell whether a flow that a step calls by hand is a part of its run', async () => {
+    const seen: [path: string, isOutermostFlow: boolean, id: string][] = [];
+    const hooks: Hook = {
+      onStart: ({ path, isOutermostFlow, id }) => seen.push([path.join(' > '), isOutermostFlow, id]),
+    };
+    const inner = flow('inner', () => {});
+    const outer = flow('outer', async (_, { run }) => {
+      await run(function withScope(_: void, scope: Scope) {
+        return inner(undefined, scope);
+      });
+      await run(function withoutScope() {
+        return inner(undefined, { hooks, id: 'b' });
+      });
+    });
+    await outer(undefined, { hooks, id: 'a' });
+    expect(seen).toEqual([
+      ['outer', true, 'a'],
+      ['outer > withScope', false, 'a'],
+      ['outer > withScope > inner', false, 'a'],
+      ['outer > withoutScope', false, 'a'],
+      ['inner', true, 'b'], // a run of its own
+    ]);
+  });
+
   it('get the output or the error, the time it took, and the same step object at the start and end', async () => {
     const onStart = vi.fn();
     const onEnd = vi.fn();
@@ -43,6 +89,7 @@ describe('hooks', () => {
           name: 'double',
           path: ['f', 'double'],
           kind: 'step',
+          isOutermostFlow: false,
           id: expect.any(String),
           idempotencyKey: expect.any(String),
           input: 2,
@@ -55,6 +102,7 @@ describe('hooks', () => {
           name: 'boom',
           path: ['f', 'boom'],
           kind: 'step',
+          isOutermostFlow: false,
           id: expect.any(String),
           idempotencyKey: expect.any(String),
           input: 4,
@@ -67,6 +115,7 @@ describe('hooks', () => {
           name: 'f',
           path: ['f'],
           kind: 'step',
+          isOutermostFlow: true,
           id: expect.any(String),
           idempotencyKey: expect.any(String),
           input: 2,

@@ -28,6 +28,8 @@ A hook only watches. To change how a step runs, such as letting it wait for its 
 Nested steps, undos and the flow itself are included.
 
 - **The step** has a `name`, its `path`, its `input`, and its `kind`, which is `step` or `undo`. All functions get the same object.
+- **The outermost flow**, which started the run, is told like a step, with `isOutermostFlow: true`. It starts first and ends last. A
+  flow that runs as a step of another one has `isOutermostFlow: false`.
 - **The result** is `{ ok: true, value, ms }` or `{ ok: false, error, ms }`. A failure that `asResult` turned into a value also has
   `handled: true`.
 
@@ -106,7 +108,7 @@ repeated, a cancelled step, or a failure that `asResult` turned into a value. Th
 
 ```ts
 const sentry: Hook = {
-  when: ({ path }) => path.length === 1, // the flow itself. The path of the error names the step
+  when: ({ isOutermostFlow }) => isOutermostFlow, // the path of the error names the step
   onFail: (_, error) => Sentry.captureException(error),
 };
 ```

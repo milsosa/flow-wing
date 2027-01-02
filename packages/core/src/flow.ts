@@ -79,7 +79,8 @@ function makeFlow<In, Out, Context, Given extends Plugins, Meta>(
         [plugins]: setup?.plugins,
       },
     );
-    return withCanceller(scope, (runScope) => callStep(startRun, input, runScope, { label: name }));
+    const isOutermostFlow = path.length === 0; // with a path, a step of another flow calls it by hand
+    return withCanceller(scope, (runScope) => callStep(startRun, input, runScope, { label: name, isOutermostFlow }));
   };
   const runAsStep = (input: In, outerScope: Scope<Context>) => {
     const scope = setup ? mark(outerScope, { [stepDefaults]: setup }) : outerScope;

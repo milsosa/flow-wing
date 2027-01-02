@@ -9,8 +9,8 @@ export const showProgress = (
   // #region
   const stop = runner.watch(order.id, {
     onStart: ({ name }) => send(`${name} started`),
-    onEnd: ({ path }) => {
-      if (path.length === 1) send('done'); // the flow itself
+    onEnd: ({ isOutermostFlow }) => {
+      if (isOutermostFlow) send('done');
     },
   });
   if (!stop) send('not running'); // it has ended, or runs in another process

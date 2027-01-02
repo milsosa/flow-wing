@@ -20,6 +20,8 @@ export interface StepCall {
   /** Its name in paths. */
   readonly label: string;
   readonly kind?: StepInfo['kind'];
+  /** Whether it is the flow that starts the run. */
+  readonly isOutermostFlow?: boolean;
   readonly options?: StepOptions | undefined;
   /** Whether `asResult` turns its failure into a value. */
   readonly handled?: boolean;
@@ -35,14 +37,23 @@ export async function callStep<In, Out, Context>(
   call: StepCall,
 ): Promise<Awaited<Out>> {
   if (isWrapped(step)) return callWrapped(step, input, parent, call);
-  const { label, kind = 'step', handled = false, place = nextPlace(parent, label) } = call;
+  const { label, kind = 'step', isOutermostFlow = false, handled = false, place = nextPlace(parent, label) } = call;
   const path = [...parent.path, label];
   const settings = ownSettingsOf(step);
   if (settings.plugins && !canRunInside(settings.plugins, markOf(parent, plugins))) {
     throw toFlowError(new TypeError('this flow was made with other plugins than the flow around it'), path);
   }
   const { idempotencyKey } = place;
-  const info: StepInfo = { name: label, path, kind, id: parent.id, idempotencyKey, input, signal: parent.signal };
+  const info: StepInfo = {
+    name: label,
+    path,
+    kind,
+    isOutermostFlow,
+    id: parent.id,
+    idempotencyKey,
+    input,
+    signal: parent.signal,
+  };
   const options = mergeOptions(isGroup(step) ? settings.options : markOf(parent, stepDefaults), call.options);
 
   // From the outside in. Each layer can change the scope for the ones inside it.

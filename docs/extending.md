@@ -130,8 +130,8 @@ A plugin can have:
 | `skipUndo` | `true` leaves out the undo of a step. Otherwise an undo gets the same plugin options as its step |
 | `priority` | the highest goes around the others. 0 by default                                                 |
 
-Both functions get the value of the option, and the `step`. It has the `name`, `path`, `kind`, `input`, `signal` and `options` of the
-step, and:
+Both functions get the value of the option, and the `step`. It has the `name`, `path`, `kind`, `isOutermostFlow`, `input`,
+`signal` and `options` of the step, and:
 
 | Method                | What it does                                                                                                                                                                                                                  |
 | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

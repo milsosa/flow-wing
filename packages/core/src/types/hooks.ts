@@ -20,7 +20,7 @@ export interface Hook {
   /**
    * Called after `onEnd` when a step failed for good: after its last try, and not when it was cancelled or `asResult` handled
    * it. The flows around it fail too, so `when` can pick the outermost one, to report each failed run once.
-   * @example { when: ({ path }) => path.length === 1, onFail: (_, error) => Sentry.captureException(error) }
+   * @example { when: ({ isOutermostFlow }) => isOutermostFlow, onFail: (_, error) => Sentry.captureException(error) }
    */
   readonly onFail?: (step: StepInfo, error: FlowError) => void;
   /**
@@ -37,6 +37,8 @@ export interface StepInfo {
   readonly path: readonly string[];
   /** `undo` when the step is undoing another one. */
   readonly kind: 'step' | 'undo';
+  /** Whether this is the flow that started the run, and not a step of another flow. It starts first and ends last. */
+  readonly isOutermostFlow: boolean;
   /** The id of the run. */
   readonly id: string;
   /** Tells apart two calls of the same step in one run, which have the same path. */
