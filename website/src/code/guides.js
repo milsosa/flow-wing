@@ -66,5 +66,5 @@ export const guides = [
   guide('Guides', 'saving', 'After a crash', 'docs/saving.md'),
   guide('Guides', 'plugins', 'Plugins', 'docs/plugins.md', own('plugins.md')), // not in the repository yet
   guide('Guides', 'extending', 'Extending', 'docs/extending.md'),
-  guide('Older versions', 'migrate', 'Coming from flow-wing 1 or 2', 'docs/migration.md'),
+  guide('Older versions', 'migrate', 'Coming from previous versions', 'docs/migration.md'),
 ];
