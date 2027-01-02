@@ -51,6 +51,11 @@ describe('flow', () => {
 
   it('calls a step without a name "step"', async () => {
     expect((await failure(flow('f', (_, { run }) => run(() => boom()))())).path).toEqual(['f', 'step']);
+    const byHand = withUndo(
+      () => boom(),
+      () => {},
+    );
+    expect((await failure(flow('f', (_, scope) => byHand(undefined, scope))())).path).toEqual(['f', 'step']);
   });
 
   it('names itself for an error in its own code', async () => {
@@ -161,5 +166,14 @@ describe('Promise.all in a flow', () => {
     });
     expect(await f()).toBe('done');
     expect(aborted).toHaveBeenCalledOnce();
+  });
+
+  it('does not wait for anything at its end, without a journal', async () => {
+    const order: string[] = [];
+    const timer = sleep(0).then(() => order.push('timer'));
+    await flow('f', (_, { run }) => Promise.all([run(() => 1), run(() => 2)]))();
+    order.push('flow');
+    await timer;
+    expect(order).toEqual(['flow', 'timer']);
   });
 });

@@ -7,10 +7,8 @@ import { boom, failure, sleep } from './helpers.ts';
 const setUp = () => {
   const log: string[] = [];
   const runner = createRunner();
-  const reserve = withUndo(
-    () => void log.push('reserve'),
-    () => void log.push('release'),
-  );
+  const book = () => void log.push('reserve');
+  const reserve = withUndo(book, () => void log.push('release'));
   const ship = async (ms: number, { signal }: Scope) => {
     await sleep(ms);
     if (!signal.aborted) log.push('ship');
@@ -213,6 +211,39 @@ describe('shutdown', () => {
     await runner.shutdown({ timeout: 5 });
     expect(log).toEqual(['reserve']);
     expect(await open).toBe('done');
+  });
+
+  it('leaves a flow alone that a step of such a run calls by hand, or the step would be saved as failed', async () => {
+    const { log, runner, order } = setUp();
+    const records: unknown[] = [];
+    const journal: Journal = {
+      async record(_, work) {
+        const record = await work();
+        records.push(record);
+        return record;
+      },
+    };
+    const byHand = (_: void, scope: Scope) => runner.run(order, 50, scope);
+    const inner = flow('inner', (_, { run }) => run(byHand));
+    const innerByHand = (_: void, scope: Scope) => runner.run(inner, undefined, scope);
+    const open = runner.run(
+      flow('outer', (_, { run }) => run(innerByHand)),
+      undefined,
+      { journal },
+    );
+    await runner.shutdown({ timeout: 5 });
+    expect(log).toEqual(['reserve']);
+    expect(await open).toBe('done');
+    expect(records).toEqual([{ ok: true, output: 'done' }]);
+  });
+
+  it('cancels a flow that a step calls by hand when nothing is saved', async () => {
+    const { runner, order } = setUp();
+    const byHand = (_: void, scope: Scope) => runner.run(order, 50, scope);
+    const open = failure(flow('outer', (_, { run }) => run(byHand))());
+    await sleep(1);
+    await runner.shutdown({ timeout: 5 });
+    expect((await open).message).toContain('the app is shutting down');
   });
 
   it('still obeys the signal of the caller, and still lets a step of an open run call a flow by hand', async () => {

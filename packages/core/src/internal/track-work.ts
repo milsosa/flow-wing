@@ -1,13 +1,10 @@
 import type { Scope } from '../types/step.ts';
+import { longestWait, markOf } from './marks.ts';
+import type { Marks } from './marks.ts';
 import { sleep } from './timers.ts';
 
-/** Where a scope keeps how to report what is still working inside a step, if its undo or a plugin around it may ask. */
-export const workReporter = Symbol('workReporter');
 export type ReportWork = (work: Promise<unknown>, scope: WorkScope) => void;
-type WorkScope = Pick<Scope, 'signal' | typeof waitForAbandonedWork>;
-
-/** Where a scope keeps how long to wait for work after the flow gave up on it: the closest `timeout` around it once more. */
-export const waitForAbandonedWork = Symbol('waitForAbandonedWork');
+type WorkScope = Marks & Pick<Scope, 'signal'>;
 
 /** Remembers what works inside a step, also after the step has given up on it. */
 export function makeWorkTracker(reportToOuter: ReportWork | undefined) {
@@ -39,12 +36,13 @@ function keepUntilSettled<Value>(unsettled: Map<Promise<unknown>, Value>, promis
 const longestWaitWithoutTimeout = 5000;
 
 /** Tells how much longer to wait. The time starts when the flow gives up on the work, so a failure much later doesn't wait again. */
-function makeCountdown({ signal, [waitForAbandonedWork]: longestWait = longestWaitWithoutTimeout }: WorkScope) {
+function makeCountdown(scope: WorkScope) {
+  const wait = markOf(scope, longestWait) ?? longestWaitWithoutTimeout;
   let givenUpAt: number | undefined;
-  signal.addEventListener('abort', () => (givenUpAt = performance.now()));
+  scope.signal.addEventListener('abort', () => (givenUpAt = performance.now()));
   return () => {
     const now = performance.now();
-    return Math.max(0, (givenUpAt ?? now) + longestWait - now);
+    return Math.max(0, (givenUpAt ?? now) + wait - now);
   };
 }
 

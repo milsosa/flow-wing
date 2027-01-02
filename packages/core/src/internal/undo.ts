@@ -1,9 +1,8 @@
 import { toFlowError, errorToRejectWith, addUndoErrors } from '../errors.ts';
 import type { FlowError } from '../errors.ts';
 import type { Scope } from '../types/step.ts';
+import { mark, markOf, undoList } from './marks.ts';
 
-/** Where a scope keeps how to undo the steps that ran. */
-export const undoList = Symbol('undoList');
 export type UndoList = (() => Promise<unknown>)[];
 
 /** Leaves the undos to the step around this one, which can still fail and then has to undo these steps too. */
@@ -28,8 +27,8 @@ export async function undoOnFailure<Out, Context>(
   const { signal, path } = scope;
   const undos: UndoList = [];
   try {
-    const output = await code({ ...scope, [undoList]: undos });
-    passUndosTo(undos, scope[undoList]);
+    const output = await code(mark(scope, { [undoList]: undos }));
+    passUndosTo(undos, markOf(scope, undoList));
     return output;
   } catch (cause) {
     throw await rollBack(undos, errorToRejectWith(cause, signal, path), path);
