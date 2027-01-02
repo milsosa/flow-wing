@@ -1,10 +1,10 @@
 import { toFlowError } from '../errors.ts';
-import type { Hooks, StepInfo, StepReplay, StepResult, StepRetry } from '../types/hooks.ts';
+import type { Hook, StepInfo, StepReplay, StepResult, StepRetry } from '../types/hooks.ts';
 
-type GivenHooks = Hooks | readonly Hooks[] | undefined;
+type GivenHooks = Hook | readonly Hook[] | undefined;
 
 /** Hooks of the app, of a flow and of a run add up. The same ones are told once. */
-export const combineHooks = (...given: GivenHooks[]): readonly Hooks[] => [
+export const combineHooks = (...given: GivenHooks[]): readonly Hook[] => [
   ...new Set(given.flat().filter((hooks) => hooks !== undefined)),
 ];
 
@@ -17,11 +17,11 @@ export const tellReplay = (step: StepInfo, given: GivenHooks, result: StepReplay
   callHooks(hooksFor(step, given), (hook) => hook.onReplay?.(step, result));
 
 /** Hooks that can join or leave while a run is going on. `runInside` isn't one of them: what is running already can't be put inside. */
-export type Watcher = Omit<Hooks, 'runInside'>;
+export type Watcher = Omit<Hook, 'runInside'>;
 
 /** Hooks that pass on everything to the watchers that are there at that moment. */
-export function passOnTo(watchers: ReadonlySet<Watcher>): Hooks {
-  const tell = (step: StepInfo, call: (hook: Hooks) => void) => callHooks(hooksFor(step, [...watchers]), call);
+export function passOnTo(watchers: ReadonlySet<Watcher>): Hook {
+  const tell = (step: StepInfo, call: (hook: Hook) => void) => callHooks(hooksFor(step, [...watchers]), call);
   return {
     onStart: (step) => tell(step, (hook) => hook.onStart?.(step)),
     onRetry: (step, retry) => tell(step, (hook) => hook.onRetry?.(step, retry)),
@@ -56,7 +56,7 @@ export async function runWithHooks<Out>(
 }
 
 /** A cancelled step isn't handled: `asResult` lets the run end. */
-function callFailureHooks(hooks: readonly Hooks[], step: StepInfo, cause: unknown, handled: boolean, ms: number) {
+function callFailureHooks(hooks: readonly Hook[], step: StepInfo, cause: unknown, handled: boolean, ms: number) {
   const error = toFlowError(cause, step.path);
   const cancelled = step.signal.aborted;
   const result: StepResult = { ok: false, error, handled: handled && !cancelled, ms };
@@ -64,16 +64,16 @@ function callFailureHooks(hooks: readonly Hooks[], step: StepInfo, cause: unknow
   if (!handled && !cancelled) callHooks(hooks, (hook) => hook.onFail?.(step, error));
 }
 
-function callHooks(hooks: readonly Hooks[], call: (hook: Hooks) => unknown) {
+function callHooks(hooks: readonly Hook[], call: (hook: Hook) => unknown) {
   for (const hook of hooks) callSafely(() => call(hook));
 }
 
 /** Runs the step inside the `runInside` of every hook. The first hook is the closest to the step. */
-const runInsideHooks = <Out>(hooks: readonly Hooks[], step: StepInfo, execute: () => Promise<Out>): Promise<Out> =>
+const runInsideHooks = <Out>(hooks: readonly Hook[], step: StepInfo, execute: () => Promise<Out>): Promise<Out> =>
   hooks.reduce((runInner, hook) => () => runInsideHook(hook, step, runInner), execute)();
 
 /** The step runs once, whatever the hook does. */
-function runInsideHook<Out>(hook: Hooks, step: StepInfo, execute: () => Promise<Out>): Promise<Out> {
+function runInsideHook<Out>(hook: Hook, step: StepInfo, execute: () => Promise<Out>): Promise<Out> {
   let result: Promise<Out> | undefined;
   const executeOnce = () => (result ??= execute());
   // The hook doesn't get the promise, or an async one would fail on its own when the step does.

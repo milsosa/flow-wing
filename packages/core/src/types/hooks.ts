@@ -4,11 +4,11 @@ import type { FlowError } from '../errors.ts';
  * Called when a step starts and ends, for logs, metrics and tracing. Hooks only watch: they can't change or delay a step.
  * You can give them to all runs or to one run. All of them get the same `step` object. A hook that fails doesn't fail the step: its error goes to `console.error`.
  * @example
- * const log: Hooks = {
+ * const log: Hook = {
  *   onEnd: ({ path }, { ok, ms }) => console.log(ok ? 'ok' : 'failed', path.join(' > '), ms),
  * };
  */
-export interface Hooks {
+export interface Hook {
   /** Which steps to tell these hooks about. Every step, by default. */
   readonly when?: (step: StepInfo) => boolean;
   readonly onStart?: (step: StepInfo) => void;
