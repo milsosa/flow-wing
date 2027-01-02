@@ -1,9 +1,9 @@
 import { flow, withUndo } from 'flow-wing';
 
-type OnPhoto = (photo: Photo) => void;
 interface Photo {
   name: string;
 }
+type OnPhoto = (photo: Photo & { id: string }) => void;
 interface Services {
   uploadPhoto: OnPhoto;
   deletePhoto: OnPhoto;
@@ -18,10 +18,11 @@ export const undoUploads = (services: Services) => {
   const savePhoto = withUndo(uploadPhoto, deletePhoto);
   const savePreview = withUndo(uploadPreview, deletePreview, { timeout: 5000, retry: { attempts: 10 } });
 
-  const publishPhoto = flow('publishPhoto', async (photo: Photo, { run }) => {
-    await run(savePhoto, photo);
-    await run(savePreview, photo);
-    return run(saveRecord, photo);
+  const publishPhoto = flow('publishPhoto', async (photo: Photo, scope) => {
+    const { run, idempotencyKey: id } = scope; // `id` is new for each call
+    await run(savePhoto, { ...photo, id });
+    await run(savePreview, { ...photo, id });
+    return run(saveRecord, { ...photo, id });
   });
   // #endregion
   return publishPhoto;

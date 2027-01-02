@@ -98,8 +98,9 @@ const reserveTrip = flow('reserveTrip', async (city: string, { run }) => {
 const offers = await reserveTrip('Lisbon', { signal }); // aborted when the customer leaves
 ```
 
-`reserve`, `release` and the others are plain functions that call a service. This is what the flow does when the hotel is full,
-with each line of code above the calls it makes:
+`reserve`, `release` and the others are plain functions that call a service. Each search gives its offers new ids, so that a release
+never touches what another customer has reserved. This is what the flow does when the hotel is full, with each line of code above
+the calls it makes:
 
 ![The flight and the hotel are searched at once. Then both are reserved, the hotel turns out to be full, and the flight is released](docs/pictures/reserve-trip.svg)
 

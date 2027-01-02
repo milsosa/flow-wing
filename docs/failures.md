@@ -184,10 +184,11 @@ halfway. Here, files without a record:
 const savePhoto = withUndo(uploadPhoto, deletePhoto);
 const savePreview = withUndo(uploadPreview, deletePreview, { timeout: 5000, retry: { attempts: 10 } });
 
-const publishPhoto = flow('publishPhoto', async (photo: Photo, { run }) => {
-  await run(savePhoto, photo);
-  await run(savePreview, photo);
-  return run(saveRecord, photo);
+const publishPhoto = flow('publishPhoto', async (photo: Photo, scope) => {
+  const { run, idempotencyKey: id } = scope; // `id` is new for each call
+  await run(savePhoto, { ...photo, id });
+  await run(savePreview, { ...photo, id });
+  return run(saveRecord, { ...photo, id });
 });
 ```
 
@@ -201,6 +202,9 @@ What to know when you write an undo:
   [saves its steps](saving.md). Clean up leftovers with a regular job if they matter.
 - **It also runs for the step that failed**, because an upload that timed out may still have arrived. So it must be safe to run
   when there is nothing to undo.
+- **It must not touch what an earlier call did.** If the same photo is published twice and the second time fails, deleting it by its
+  name would delete the first one. So the photo gets an `id` that is new for each call: the `idempotencyKey` of the flow, or an id
+  that a service made. Runs that you start with the same `id` share their keys.
 - **It waits until the step has really ended.** JavaScript can't stop a function, so an upload that was cut short may still finish,
   and deleting it before that would leave it there. A step that passes `signal` on ends at once. Otherwise it gets the closest
   `timeout` around the step once more (including one on an outer flow), or 5 seconds if none is set, counted from when the flow

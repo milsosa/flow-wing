@@ -4,6 +4,7 @@ import { asResult, each, flow, withUndo } from 'flow-wing';
 import type { Result, Step } from 'flow-wing';
 
 interface Offer {
+  id: string;
   from: string;
   price: number;
 }

@@ -14,12 +14,14 @@ import { asResult, createRunner, each, flow, logTo, withUndo } from 'flow-wing';
 import type { Scope } from 'flow-wing';
 
 interface Offer {
+  /** New for each search, so that releasing one customer's offer leaves the others alone. */
+  id: string;
   from: string;
   price: number;
 }
 
 // The services: plain functions, which know nothing about flow-wing. Only `signal` tells them to stop.
-const reserved = new Set<string>();
+export const reserved = new Set<string>();
 const airlines: Record<string, { ms: number; price: number }> = {
   'Air One': { ms: 30, price: 180 },
   'Fly Two': { ms: 50, price: 120 },
@@ -29,21 +31,21 @@ const askAirline = async ({ airline, city }: { airline: string; city: string }, 
   const { ms, price } = airlines[airline]!;
   await sleep(ms, undefined, { signal });
   if (city === 'Oslo') throw new Error('no connection');
-  return { from: airline, price };
+  return { id: crypto.randomUUID(), from: airline, price };
 };
 const askHotels = async (city: string, { signal }: Scope): Promise<Offer> => {
   await sleep(40, undefined, { signal });
-  return { from: `Hotel ${city}`, price: 200 };
+  return { id: crypto.randomUUID(), from: `Hotel ${city}`, price: 200 };
 };
-const reserve = async ({ from }: Offer, { signal }: Scope) => {
+const reserve = async ({ id, from }: Offer, { signal }: Scope) => {
   await sleep(from.startsWith('Hotel') ? 100 : 20, undefined, { signal });
   if (from === 'Hotel Paris') throw new Error('the hotel is full');
-  reserved.add(from);
+  reserved.add(id);
   console.log(`  reserved ${from}`);
 };
-const release = async ({ from }: Offer) => {
+const release = async ({ id, from }: Offer) => {
   await sleep(25);
-  if (reserved.delete(from)) console.log(`  released ${from}`);
+  if (reserved.delete(id)) console.log(`  released ${from}`);
 };
 
 // An airline that fails or takes too long is left out.
