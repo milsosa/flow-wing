@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { flow, type FlowError } from 'flow-wing';
 import { describe, it } from 'vitest';
-import { logInStep } from '../samples/watching/log-in-step.ts';
-import { logOne, logWith } from '../samples/watching/log-to.ts';
-import { trace } from '../samples/watching/open-telemetry.ts';
-import { ownHook } from '../samples/watching/own-hook.ts';
-import { reportTo } from '../samples/watching/report-failures.ts';
-import { someSteps } from '../samples/watching/some-steps.ts';
+import { logInStep } from '../samples/hooks/log-in-step.ts';
+import { logOne, logWith } from '../samples/hooks/log-to.ts';
+import { measureWith } from '../samples/hooks/measure.ts';
+import { trace } from '../samples/hooks/open-telemetry.ts';
+import { ownHook } from '../samples/hooks/own-hook.ts';
+import { reportTo } from '../samples/hooks/report-failures.ts';
+import { someSteps } from '../samples/hooks/some-steps.ts';
 import { recorder, spy } from './helpers.ts';
 
 /** An order whose card is declined. */
@@ -18,7 +19,7 @@ const placeOrder = flow('placeOrder', async (order: number, { run }) => {
 });
 const outer = flow('outer', (order: number, { run }) => run(placeOrder, order));
 
-describe.concurrent('docs/watching.md', () => {
+describe.concurrent('docs/hooks.md', () => {
   it('logTo, for all runs and for one run', async () => {
     const all = recorder();
     await assert.rejects(logWith(all).run(placeOrder, 1));
@@ -57,9 +58,24 @@ describe.concurrent('docs/watching.md', () => {
   it('logging inside a step, next to hooks', async () => {
     const info = spy<[data: object, text: string], void>(() => {});
     const shown = recorder();
-    await logInStep({ id: 1 }, { bank: { charge: async () => ({ code: 7 }) }, log: { info } }, shown);
-    assert.deepEqual(info.calls, [[{ orderId: 1, bankCode: 7 }, 'charged']]);
+    await logInStep({ id: 1 }, { payments: { charge: async () => ({ code: 7 }) }, log: { info } }, shown);
+    assert.deepEqual(info.calls, [[{ orderId: 1, paymentCode: 7 }, 'charged']]);
     assert.equal(shown.lines.length, 2);
+  });
+
+  it('measuring steps with prom-client', async () => {
+    const observed: unknown[] = [];
+    const measure = measureWith(
+      class {
+        observe = (labels: object, seconds: number) => void observed.push([labels, seconds < 1]);
+      },
+    );
+    await assert.rejects(placeOrder(1, { hooks: measure }));
+    assert.deepEqual(observed, [
+      [{ step: 'placeOrder.reserveStock', ok: 'true' }, true],
+      [{ step: 'placeOrder.chargeCard', ok: 'false' }, true],
+      [{ step: 'placeOrder', ok: 'false' }, true],
+    ]);
   });
 
   // What it records is tested in packages/otel/test/otel.test.ts

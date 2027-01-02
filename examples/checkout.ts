@@ -1,6 +1,6 @@
 // Pay for an order
 //
-// One checkout with three ways to pay. It retries when the bank doesn't answer, but not when the card is declined.
+// One checkout with three ways to pay. It retries when the payment service is silent, but not when the card is declined.
 //
 // Run it: node examples/checkout.ts
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -22,7 +22,7 @@ interface Bill {
   total: number;
 }
 
-class BankTimeout extends Error {}
+class PaymentTimeout extends Error {}
 class CardDeclined extends Error {}
 class SoldOut extends Error {}
 
@@ -35,19 +35,19 @@ const checkStock = async (item: string) => {
 const calculateTotal = async (order: Order) => order.items.length * 400;
 const review = async (bill: Bill) => sleep(120, `a person will review the ${bill.total} transfer`);
 
-let bankIsBusyFor = 0; // how many calls
-const callBank = async ({ card, total }: { card: string; total: number }) => {
+let serviceIsBusyFor = 0; // how many calls
+const callPaymentService = async ({ card, total }: { card: string; total: number }) => {
   await sleep(240);
   if (card === '4000') throw new CardDeclined('no funds');
-  if (card === '5000' || bankIsBusyFor-- > 0) throw new BankTimeout('no answer');
+  if (card === '5000' || serviceIsBusyFor-- > 0) throw new PaymentTimeout('no answer');
   return `charged ${total} to ${card}`;
 };
 
 // Retry on a condition: a timeout is worth another try, a declined card is not.
 const chargeCard = flow('chargeCard', (payment: { card: string; total: number }, { run }) =>
-  run(callBank, payment, {
+  run(callPaymentService, payment, {
     timeout: 500,
-    retry: { attempts: 3, delay: 20, shouldRetry: isMatching({ cause: P.instanceOf(BankTimeout) }) },
+    retry: { attempts: 3, delay: 20, shouldRetry: isMatching({ cause: P.instanceOf(PaymentTimeout) }) },
   }),
 );
 
@@ -86,12 +86,12 @@ const buyLamp = (payment: Payment) => checkout({ items: ['lamp'], payment });
 
 /** What can happen. Each case tells what the customer reads. */
 export const cases = {
-  'The bank answers the third time': () => {
-    bankIsBusyFor = 2;
+  'The payment service answers the third time': () => {
+    serviceIsBusyFor = 2;
     return buyLamp({ type: 'card', number: '4111' });
   },
   'The card has no funds': () => buyLamp({ type: 'card', number: '4000' }),
-  'The bank never answers': () => buyLamp({ type: 'card', number: '5000' }),
+  'The payment service never answers': () => buyLamp({ type: 'card', number: '5000' }),
   'An item is sold out': () => checkout({ items: ['lamp', 'unicorn'], payment: { type: 'voucher', code: 'XMAS' } }),
   'A small transfer': () => buyLamp({ type: 'transfer', iban: 'DE89' }),
   'A large transfer': () => checkout({ items: ['lamp', 'desk', 'sofa'], payment: { type: 'transfer', iban: 'DE89' } }),

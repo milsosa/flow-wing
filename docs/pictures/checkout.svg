@@ -16,7 +16,7 @@
 <path d="M90 218H560" stroke="#9ca3af" stroke-width="1.5" fill="none" />
 <path d="M90 218V262m-4 -5l4 5l4 -5" stroke="#9ca3af" stroke-width="1.5" fill="none" />
 <text x="90" y="242" fill="#6b7280" font-size="12" text-anchor="middle" stroke="#fff" stroke-width="8" paint-order="stroke">card</text>
-<text x="90" y="280" fill="#374151" font-size="14" text-anchor="middle">callBank</text>
+<text x="90" y="280" fill="#374151" font-size="14" text-anchor="middle">callPaymentService</text>
 <path d="M250 218V262m-4 -5l4 5l4 -5" stroke="#9ca3af" stroke-width="1.5" fill="none" />
 <text x="250" y="242" fill="#6b7280" font-size="12" text-anchor="middle" stroke="#fff" stroke-width="8" paint-order="stroke">transfer over 1000</text>
 <text x="250" y="280" fill="#374151" font-size="14" text-anchor="middle">review</text>

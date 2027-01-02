@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-20 -16 680 204" width="680" height="204" role="img" aria-label="The bank times out, is busy, and then answers" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-20 -16 680 204" width="680" height="204" role="img" aria-label="The payment service times out, is busy, and then answers" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14">
 <style>@keyframes f0s0{0%,0.01%{transform:scaleX(0)}25.32%,100%{transform:scaleX(1)}}.f0s0{animation:f0s0 9.4s linear infinite;transform-origin:145px 0}@keyframes f0s1{0%,0.01%{opacity:0}1.51%,100%{opacity:1}}.f0s1{animation:f0s1 9.4s linear infinite;transform-origin:0 0}@keyframes f0s2{0%,25.32%{opacity:0}26.82%,100%{opacity:1}}.f0s2{animation:f0s2 9.4s linear infinite;transform-origin:0 0}@keyframes f0s3{0%,25.32%{opacity:0}26.82%,100%{opacity:1}}.f0s3{animation:f0s3 9.4s linear infinite;transform-origin:0 0}@keyframes f0s4{0%,32.91%{transform:scaleX(0)}43.04%,100%{transform:scaleX(1)}}.f0s4{animation:f0s4 9.4s linear infinite;transform-origin:348.97px 0}@keyframes f0s5{0%,32.91%{opacity:0}34.41%,100%{opacity:1}}.f0s5{animation:f0s5 9.4s linear infinite;transform-origin:0 0}@keyframes f0s6{0%,43.04%{opacity:0}44.54%,100%{opacity:1}}.f0s6{animation:f0s6 9.4s linear infinite;transform-origin:0 0}@keyframes f0s7{0%,43.04%{opacity:0}44.54%,100%{opacity:1}}.f0s7{animation:f0s7 9.4s linear infinite;transform-origin:0 0}@keyframes f0s8{0%,50.63%{transform:scaleX(0)}63.29%,100%{transform:scaleX(1)}}.f0s8{animation:f0s8 9.4s linear infinite;transform-origin:458.79px 0}@keyframes f0s9{0%,50.63%{opacity:0}52.13%,100%{opacity:1}}.f0s9{animation:f0s9 9.4s linear infinite;transform-origin:0 0}@keyframes f0s10{0%,63.29%{opacity:0}64.79%,100%{opacity:1}}.f0s10{animation:f0s10 9.4s linear infinite;transform-origin:0 0}@keyframes f0s11{0%,63.29%{transform:scaleX(0)}73.42%,100%{transform:scaleX(1)}}.f0s11{animation:f0s11 9.4s linear infinite;transform-origin:537.24px 0}@keyframes f0s12{0%,73.42%{opacity:0}74.92%,100%{opacity:1}}.f0s12{animation:f0s12 9.4s linear infinite;transform-origin:0 0}@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style>
 <rect x="-20" y="-16" width="680" height="204" rx="12" fill="#fff"/>
 <g transform="translate(0 0)">
-<text x="0" y="15" fill="#111827" font-weight="600">The bank is asked again</text>
+<text x="0" y="15" fill="#111827" font-weight="600">The payment service is asked again</text>
 <text x="0" y="44" fill="#6b7280" font-size="12">steps of <tspan font-weight="600">pay</tspan></text>
 <text x="632" y="44" fill="#6b7280" font-size="12" text-anchor="end">time</text>
 <path d="M145 52H632m-5 -4l5 4l-5 4" stroke="#6b7280" fill="none"/>
@@ -19,7 +19,7 @@
 <path d="M537.24 48V52" stroke="#6b7280" fill="none"/>
 <text x="537.24" y="44" fill="#6b7280" font-size="12" text-anchor="middle">2.5 s</text>
 <path d="M145 82H600" stroke="#e5e7eb" fill="none"/>
-<text x="0" y="87" fill="#374151">call bank</text>
+<text x="0" y="87" fill="#374151">call payments</text>
 <text x="0" y="101" fill="#6b7280" font-size="11">up to 3 tries, 1 s each</text>
 <path d="M145 126H600" stroke="#e5e7eb" fill="none"/>
 <text x="0" y="131" fill="#374151">receipt</text>

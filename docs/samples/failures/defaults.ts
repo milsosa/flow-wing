@@ -4,7 +4,7 @@ interface Order {
   id: number;
 }
 
-// The bank is busy twice, and the parcel service doesn't answer
+// The payment service is busy twice, and the parcel service doesn't answer
 export const calls = { chargeCard: 0, shipParcel: 0 };
 const chargeCard = async ({ id }: Order) => {
   if (++calls.chargeCard < 3) throw new Error(`busy with order ${id}`);

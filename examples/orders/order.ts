@@ -18,12 +18,12 @@ const flow = createFlow({
 type OrderScope = Scope<Services>;
 const startOrder = ({ id }: Order, { context }: OrderScope) => context.orders.start(id);
 const reserveStock = ({ id }: Order, { context }: OrderScope) => context.stock.reserve(id);
-const chargeCard = ({ id }: Order, { context }: OrderScope) => context.bank.charge(id);
+const chargeCard = ({ id }: Order, { context }: OrderScope) => context.payments.charge(id);
 const shipParcel = ({ id }: Order, { context }: OrderScope) => context.courier.ship(id);
 
 const cancelOrder = ({ id }: Order, { context }: OrderScope) => context.orders.cancel(id);
 const cancelParcel = ({ id }: Order, { context }: OrderScope) => context.courier.cancel(id);
-const refundCard = ({ id }: Order, { context }: OrderScope) => context.bank.refund(id);
+const refundCard = ({ id }: Order, { context }: OrderScope) => context.payments.refund(id);
 const releaseStock = ({ id }: Order, { context }: OrderScope) => context.stock.release(id);
 
 /** `startOrder` is refused if an earlier run began to cancel this order. */
