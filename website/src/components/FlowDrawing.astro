@@ -124,7 +124,7 @@ const ms = (time) => `--t:${time}ms`;
       </text>
     </g>
   ))}
-  {steps.flatMap(({ bricks, bricksAt, brickNames, at, point: [x, y] }) =>
+  {steps.flatMap(({ bricks, bricksAt, brickNames, brickNamesAt, at, point: [x, y] }) =>
     bricks.map((Brick, index) => {
       const [dx, dy] = turned(bricksAt[index], DOCKED);
       const [fromX, fromY] = turned(bricksAt[index], 22);
@@ -134,7 +134,11 @@ const ms = (time) => `--t:${time}ms`;
             <rect x={-BRICK / 2} y={-BRICK / 2} width={BRICK} height={BRICK} rx="4" />
             <Brick x={-ICON / 2} y={-ICON / 2} {...size} />
             {brickNames && (
-              <text x={BRICK / 2 + 6} y="5">
+              <text
+                x={brickNamesAt.offsets[index][0]}
+                y={brickNamesAt.offsets[index][1]}
+                text-anchor={brickNamesAt.anchor}
+              >
                 {brickNames[index]}
               </text>
             )}
