@@ -39,9 +39,9 @@ await placeOrder(order, { hooks: log });
 - `onEnd(step, result)` gets the same `step` object, and `{ ok: true, value, ms }` or `{ ok: false, error, ms }`. A failure that
   `asResult` turned into a value also has `handled: true`.
 - `onFail(step, error)` is called for each failure, after the last try. See [Reporting failures](#reporting-failures).
-- `when(step)` chooses the steps that the hooks are told about. Without it, they are told about every step.
+- `when(step)` chooses the steps that the hook is told about. Without it, it is told about every step.
 - Hooks only watch. They can't change, delay or fail a step, so a flow does the same with or without them.
-- A hook that fails doesn't affect the run or the process. Its error goes to `console.error`, also when the hook is async. To send
+- A hook that fails doesn't affect the run or the process. Its error goes to `console.error`, even when the hook is async. To send
   it somewhere else, catch it in the hook.
 - `runInside(step, call)` is for tools that keep track of what is running, such as tracing with `AsyncLocalStorage`. Most hooks
   don't need it.

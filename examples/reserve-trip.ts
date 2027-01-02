@@ -1,11 +1,11 @@
-// Hold a flight and a hotel
+// Reserve a flight and a hotel
 //
-// A customer picks a city, and the web shop holds the cheapest flight and a hotel for them, while they wait for the page.
+// A customer picks a city, and the web shop reserves the cheapest flight and a hotel for them, while they wait for the page.
 //
 // It takes about a second, so it doesn't have to survive a crash: the customer tries again. This relies on the airline
-// and the hotel: they have to end a hold that nobody confirms.
+// and the hotel: they have to end a reservation that nobody confirms.
 //
-// Run it: node examples/hold-trip.ts
+// Run it: node examples/reserve-trip.ts
 import { once } from 'node:events';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -19,7 +19,7 @@ interface Offer {
 }
 
 // The services: plain functions, which know nothing about flow-wing. Only `signal` tells them to stop.
-const held = new Set<string>();
+const reserved = new Set<string>();
 const airlines: Record<string, { ms: number; price: number }> = {
   'Air One': { ms: 30, price: 180 },
   'Fly Two': { ms: 50, price: 120 },
@@ -33,15 +33,15 @@ const askHotels = async (city: string, { signal }: Scope): Promise<Offer> => {
   await sleep(40, undefined, { signal });
   return { from: `Hotel ${city}`, price: 200 };
 };
-const hold = async ({ from }: Offer, { signal }: Scope) => {
+const reserve = async ({ from }: Offer, { signal }: Scope) => {
   await sleep(from.startsWith('Hotel') ? 100 : 20, undefined, { signal });
   if (from === 'Hotel Paris') throw new Error('the hotel is full');
-  held.add(from);
-  console.log(`  held ${from}`);
+  reserved.add(from);
+  console.log(`  reserved ${from}`);
 };
 const release = async ({ from }: Offer) => {
   await sleep(25);
-  if (held.delete(from)) console.log(`  released ${from}`);
+  if (reserved.delete(from)) console.log(`  released ${from}`);
 };
 
 // An airline that fails or takes too long is left out.
@@ -52,14 +52,14 @@ const findFlight = flow('findFlight', async (_city: string, { run }) => {
   return offers.reduce((best, offer) => (offer.price < best.price ? offer : best));
 });
 
-const holdOffer = withUndo(hold, release);
+const reserveOffer = withUndo(reserve, release);
 
-const holdTrip = flow('holdTrip', async (city: string, { run }) => {
+const reserveTrip = flow('reserveTrip', async (city: string, { run }) => {
   const [flight, hotel] = await Promise.all([
     run(findFlight, city),
     run(askHotels, city, { timeout: 200, retry: { attempts: 2 } }),
   ]);
-  await run(each(holdOffer), [flight, hotel]); // both at once. If one can't be held, the other is released
+  await run(each(reserveOffer), [flight, hotel]); // both at once. If one can't be reserved, the other is released
   return { offers: [flight.from, hotel.from], total: flight.price + hotel.price };
 });
 
@@ -74,19 +74,23 @@ const server = createServer(async (request, response) => {
 
   const city = new URL(request.url ?? '', 'http://localhost').searchParams.get('city') ?? 'Lisbon';
   try {
-    const { offers, total } = await runner.run(holdTrip, city, { signal: page.signal });
+    const { offers, total } = await runner.run(reserveTrip, city, { signal: page.signal });
     response.end(`${offers.join(' and ')} for ${total}`);
   } catch {
     response.writeHead(409).end('Sorry, that trip is not available');
   }
 });
 
-await once(server.listen(0, 'localhost'), 'listening');
-const { port } = server.address() as AddressInfo;
+let listening: Promise<number> | undefined;
+const startServer = () =>
+  (listening ??= once(server.listen(0, 'localhost'), 'listening').then(() => {
+    server.unref();
+    return (server.address() as AddressInfo).port;
+  }));
 
 const visit = async (city: string, signal?: AbortSignal) => {
   try {
-    const page = await fetch(`http://localhost:${port}/?city=${city}`, { signal: signal ?? null });
+    const page = await fetch(`http://localhost:${await startServer()}/?city=${city}`, { signal: signal ?? null });
     return `the customer sees: ${await page.text()}`;
   } catch {
     return 'the customer is gone';

@@ -123,7 +123,7 @@ export const caching = (saved: Map<string, unknown>): Plugin<string> => ({
 
 A plugin can have:
 
-|            |                                                                                                  |
+| Property   | Meaning                                                                                          |
 | ---------- | ------------------------------------------------------------------------------------------------ |
 | `run`      | goes around the step with all its tries. For a cache or a lock                                   |
 | `attempt`  | goes around each try, before its time starts. For a limit or a circuit breaker                   |
@@ -133,11 +133,11 @@ A plugin can have:
 Both functions get the value of the option, and the `step`. It has the `name`, `path`, `kind`, `input`, `signal` and `options` of the
 step, and:
 
-|                       |                                                                                                                                                                                                                               |
+| Method                | What it does                                                                                                                                                                                                                  |
 | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `execute(signal)`     | runs the step, or one try of it in `attempt`. The signal is optional, and can stop it                                                                                                                                         |
 | `resolveWith(output)` | gives an output from somewhere else, instead of running the step                                                                                                                                                              |
-| `waitUntilEnded()`    | resolves when the step has really stopped working, also after a timeout, so a lock can wait for it. After the flow gives up on the step, it waits at most the closest `timeout` around it once more, or 5 seconds without one |
+| `waitUntilEnded()`    | resolves when the step has really stopped working, even after a timeout, so a lock can wait for it. After the flow gives up on the step, it waits at most the closest `timeout` around it once more, or 5 seconds without one |
 
 ### Several plugins
 
@@ -162,7 +162,7 @@ It is always the same, from the outside in:
 
 For another order, [put one flow inside another](failures.md#set-it-once).
 
-## Offering flows to others
+## Attaching metadata
 
 A flow can carry facts about itself as `meta`, for code that offers flows to others, such as an MCP server with its list of tools.
 flow-wing makes no use of it. The code that reads it decides what it has to hold, and a flow without that is a type error:

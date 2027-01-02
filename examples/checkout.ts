@@ -32,7 +32,7 @@ const checkStock = async (item: string) => {
   if (item === 'unicorn') throw new SoldOut('the unicorn is sold out');
   return item;
 };
-const addUp = async (order: Order) => order.items.length * 400;
+const calculateTotal = async (order: Order) => order.items.length * 400;
 const review = async (bill: Bill) => sleep(120, `a person will review the ${bill.total} transfer`);
 
 let bankIsBusyFor = 0; // how many calls
@@ -63,7 +63,7 @@ const pay = flow('pay', (bill: Bill, { run }) =>
 
 // Compose: small flows and functions become steps of a bigger flow.
 const placeOrder = flow('placeOrder', async (order: Order, { run }) => {
-  const [total] = await Promise.all([run(addUp, order), run(each(checkStock), order.items)]);
+  const [total] = await Promise.all([run(calculateTotal, order), run(each(checkStock), order.items)]);
   return run(pay, { payment: order.payment, total });
 });
 
@@ -82,20 +82,20 @@ const checkout = flow('checkout', async (order: Order, { run }) => {
     .exhaustive();
 });
 
-const lamp = (payment: Payment) => checkout({ items: ['lamp'], payment });
+const buyLamp = (payment: Payment) => checkout({ items: ['lamp'], payment });
 
 /** What can happen. Each case tells what the customer reads. */
 export const cases = {
   'The bank answers the third time': () => {
     bankIsBusyFor = 2;
-    return lamp({ type: 'card', number: '4111' });
+    return buyLamp({ type: 'card', number: '4111' });
   },
-  'The card has no funds': () => lamp({ type: 'card', number: '4000' }),
-  'The bank never answers': () => lamp({ type: 'card', number: '5000' }),
+  'The card has no funds': () => buyLamp({ type: 'card', number: '4000' }),
+  'The bank never answers': () => buyLamp({ type: 'card', number: '5000' }),
   'An item is sold out': () => checkout({ items: ['lamp', 'unicorn'], payment: { type: 'voucher', code: 'XMAS' } }),
-  'A small transfer': () => lamp({ type: 'transfer', iban: 'DE89' }),
+  'A small transfer': () => buyLamp({ type: 'transfer', iban: 'DE89' }),
   'A large transfer': () => checkout({ items: ['lamp', 'desk', 'sofa'], payment: { type: 'transfer', iban: 'DE89' } }),
-  'A voucher': () => lamp({ type: 'voucher', code: 'XMAS' }),
+  'A voucher': () => buyLamp({ type: 'voucher', code: 'XMAS' }),
   'Only the card, without the rest': () => chargeCard({ card: '4111', total: 400 }),
 };
 

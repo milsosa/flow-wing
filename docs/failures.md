@@ -4,7 +4,7 @@ What to do when a step fails, takes too long, or isn't needed any more.
 
 A flow rejects with a `FlowError`:
 
-- `path` names the step that failed, such as `['holdTrip', 'findFlight', 'listAirlines']`. The message has it too, so you still
+- `path` names the step that failed, such as `['reserveTrip', 'findFlight', 'listAirlines']`. The message has it too, so you still
   see it where a stack trace gets cut off.
 - `cause` is the original error, with its stack.
 - `undoErrors` lists the [undos](#undoing) that failed too.
@@ -111,8 +111,8 @@ const chargeCard = (order: Order, { signal, idempotencyKey }: Scope) =>
 ```
 
 It is made of the id of the run and the names of the steps, such as `order-42 > placeOrder > chargeCard`. So give the run an `id`
-that you know, and it is also the same when the run starts again after a crash. Keep the names to plain letters, because a header
-can't hold others.
+that you know, and it is also the same when the run starts again after a crash. Keep the names to plain ASCII, because a header
+can't hold other characters.
 
 ## Set it once
 
@@ -202,9 +202,9 @@ What to know when you write an undo:
 - **It also runs for the step that failed**, because an upload that timed out may still have arrived. So it must be safe to run
   when there is nothing to undo.
 - **It waits until the step has really ended.** JavaScript can't stop a function, so an upload that was cut short may still finish,
-  and deleting it before that would leave it there. A step that passes `signal` on ends at once. Any other gets the closest
-  `timeout` around it once more, counted from when the flow gave up on it, or 5 seconds without one. To change that, set a
-  `timeout` for the step, or [once](#set-it-once) for all of them.
+  and deleting it before that would leave it there. A step that passes `signal` on ends at once. Otherwise it gets the closest
+  `timeout` around the step once more (including one on an outer flow), or 5 seconds if none is set, counted from when the flow
+  gave up on it. To change that, set a `timeout` for the step, or [once](#set-it-once) for all of them.
 - **After that it runs anyway**, and the step may still finish later. If a step can take longer, give it a longer `timeout`, or let
   the service refuse work that was already undone.
 - It gets the step's input, and a scope with the step's `output`, which is `undefined` if the step failed.
