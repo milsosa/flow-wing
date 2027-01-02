@@ -15,7 +15,7 @@ await runner.run(placeOrder, order, { id: order.id, context: { db } });
 ```
 
 - **`run`** takes a flow, its input, and the same options as calling the flow. TypeScript asks for the `context` if the flow needs one.
-- **`hooks`** are told about every run. See [Watching a run](watching.md).
+- **`hooks`** are told about every run. See [Hooks](hooks.md).
 - **`journal`** gets the id of a run and returns its [journal](saving.md). Nobody can forget to save one run, or to encrypt it. On a
   platform that gives each run its own journal, such as Cloudflare, pass it to `run` instead.
 - **`id`** is random if you leave it out, unless the run gets a `journal`. A runner with a `journal` needs an `id` for each run,
@@ -46,7 +46,7 @@ if (!stop) send('not running'); // it has ended, or runs in another process
 request.signal.addEventListener('abort', () => stop?.()); // the visitor left again, and the order carries on
 ```
 
-They are told what happens from now on. All [hooks](watching.md#hooks) can join, except `runInside`.
+They are told what happens from now on. All [hooks](hooks.md) can join, except `runInside`.
 
 ## Stopping the app
 
