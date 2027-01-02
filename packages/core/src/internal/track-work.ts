@@ -33,13 +33,14 @@ export function reportWork(promise: Promise<unknown>, scope: WorkScope): void {
 export class WorkTracker {
   private readonly outer: WorkTracker | undefined;
   private readonly executions = new Set<Promise<unknown>>();
-  private readonly running = new Set<Work | WorkTracker>();
+  readonly running = new Set<Work | WorkTracker>();
 
   constructor(outer: WorkTracker | undefined) {
     this.outer = outer;
   }
 
   add(work: Work | WorkTracker): void {
+    // Stryker disable next-line ConditionalExpression: adding it again changes nothing, but would take longer with every plugin
     if (this.running.size === 0) this.outer?.add(this);
     this.running.add(work);
   }

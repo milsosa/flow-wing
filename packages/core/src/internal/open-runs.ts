@@ -68,7 +68,7 @@ export class OpenRuns {
 
   /** Lets hooks join the open run with this id. Returns what makes them leave, or `undefined` if there is no such run. */
   watch(id: string, watcher: Watcher): (() => void) | undefined {
-    const joined = [...(this.runsById.get(id) ?? [])].flatMap(({ watchers }) => watchers ?? []);
+    const joined = [...(this.runsById.get(id) ?? new Set<OpenRun>())].flatMap(({ watchers }) => watchers ?? []);
     if (joined.length === 0) return undefined;
     for (const watchers of joined) watchers.add(watcher);
     return () => {
