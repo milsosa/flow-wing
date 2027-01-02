@@ -31,8 +31,7 @@ a step of another flow. Everything else in it is ordinary code.
 
 What stays with you are the decisions that only you can make, such as how long is too long, and whether a step is safe to repeat.
 
-Other libraries can retry, time out and cancel too. [Where it fits](#where-it-fits) says why to choose this one, and when to choose
-another.
+[Where it fits](#where-it-fits) says when to use it, and when something else is a better fit.
 
 ## Try it
 
@@ -98,33 +97,24 @@ ok        sendInvoice (130 ms)
 Use it **inside one process**, where one piece of work makes several calls that can fail or hang: a web request that asks a few
 services, a background job, a script, or the handler of one message from a queue.
 
-Something else is a better fit when:
+It makes that work reliable, but it doesn't replace the architecture between your services. Calling a few of them from one flow is
+fine. If they should keep working while another one is down, or if several react to the same event, let them talk through events or
+a queue. A flow then fits inside each handler.
 
-- **Two or three simple steps are enough.** Use plain `await`.
-- **The steps belong to different services.** Let them talk through your queue or event bus. Each service can still use a flow
-  inside its own handler.
-- **All the writes go to one database.** Use a transaction.
-
-If the work has to survive a crash, or waits for days, run the flow on a platform that saves its steps, such as Cloudflare Workflows
-or DBOS. The flow stays the same: see [Carrying on after a crash](docs/saving.md).
-
-### Compared to other libraries
-
-Retries, time limits and cancelling exist in other libraries too. Choose flow-wing for how they come together:
+It fits code that you already have:
 
 - **Your code stays as it is.** Steps are the functions you already have, and errors are thrown and caught as usual.
 - **Protection is set once.** A step that differs says so where it is called.
 - **You can start with one flow.** There are no dependencies to add, and the rest of the application doesn't change.
 - **The same flow runs in more than one place:** in plain Node.js, in a test, or on a platform that saves its steps.
 
-Each of these is a good choice for something else:
+Something else is a better fit when:
 
-| Library                                              | Choose it when                                                                                      |
-| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| [awaitly](https://github.com/jagreehal/awaitly)      | You want the errors of a flow in its types. A run returns a result object instead of throwing.      |
-| [kompensa](https://github.com/sirelves/kompensa)     | You want a flow as a chain of named steps, with locks and saved runs in Postgres or Redis included. |
-| [Effect](https://effect.website)                     | You want one way to handle errors, concurrency and resources in the whole application.              |
-| [cockatiel](https://github.com/connor4312/cockatiel) | You want to protect single calls, for example with a circuit breaker.                               |
+- **Two or three simple steps are enough.** Use plain `await`.
+- **All the writes go to one database.** Use a transaction.
+
+If the work has to survive a crash, or waits for days, run the flow on a platform that saves its steps, such as Cloudflare Workflows
+or DBOS. The flow stays the same: see [Carrying on after a crash](docs/saving.md).
 
 ## A real use
 
