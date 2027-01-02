@@ -46,6 +46,10 @@ interface PluginCall {
   readonly options: StepOptions;
 }
 
+/** What a step was given for a plugin. Not what every object has, such as `toString`. */
+const optionFor = (name: string, options: StepOptions): unknown =>
+  Object.hasOwn(options, name) ? Reflect.get(options, name) : undefined;
+
 /** Runs a step, or one try of it, inside the plugins that it has an option for. */
 export function runInsidePlugins<Out, Context>(
   call: PluginCall,
@@ -53,7 +57,7 @@ export function runInsidePlugins<Out, Context>(
   execute: (scope: Scope<Context>) => Promise<Out>,
 ): Promise<Out> {
   const addPlugin = (runInner: typeof execute, [name, plugin]: NamedPlugin): typeof execute => {
-    const optionValue: unknown = Reflect.get(call.options, name);
+    const optionValue = optionFor(name, call.options);
     if (optionValue === undefined || !plugin[call.method] || (call.info.kind === 'undo' && plugin.skipUndo)) {
       return runInner;
     }

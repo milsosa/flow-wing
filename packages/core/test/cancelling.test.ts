@@ -1,3 +1,4 @@
+import { getEventListeners } from 'node:events';
 import { describe, expect, it, vi } from 'vitest';
 import { flow, withUndo } from '../src/index.ts';
 import type { FlowScope, Hook, Scope } from '../src/index.ts';
@@ -211,6 +212,24 @@ describe('steps end with the flow that started them', () => {
     }
     expect(open.size).toBeGreaterThan(2);
     expect([...open.values()].filter((left) => left !== 0)).toEqual([]);
+  });
+
+  it('leaves no listener behind for each try of a step, while the step is still being tried', async () => {
+    const listening: number[] = [];
+    const load = (_: void, { signal }: Scope) => {
+      listening.push(getEventListeners(signal, 'abort').length);
+      if (listening.length < 10) boom();
+    };
+    const save = withUndo(load, () => {});
+    await flow('f', (_, { run }) => run(save, undefined, { retry: { attempts: 10, delay: 0 } }))();
+    expect(listening).toEqual(Array(10).fill(listening[0]));
+  });
+
+  it('leaves no listener behind for one that never ends', async () => {
+    let stepSignal: AbortSignal | undefined;
+    const hang = (_: void, { signal }: Scope) => new Promise(() => (stepSignal = signal));
+    await failure(flow('f', (_, { run }) => run(hang, undefined, { timeout: 5 }))());
+    expect(getEventListeners(stepSignal!, 'abort')).toEqual([]);
   });
 
   it('does not wait for one that never ends when another fails', async () => {

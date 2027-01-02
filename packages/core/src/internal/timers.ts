@@ -1,18 +1,14 @@
 import type { Scope } from '../types/step.ts';
-import { withCanceller } from './cancel.ts';
+import { onAbort, withCanceller } from './cancel.ts';
 
 /** Waits. If the run is cancelled, it stops waiting. */
-export function sleep(ms: number, signal: AbortSignal): Promise<void> {
-  return new Promise((resolve) => {
-    const wake = () => {
-      clearTimeout(timer);
-      signal.removeEventListener('abort', wake);
-      resolve();
-    };
-    const timer = setTimeout(wake, ms);
-    if (signal.aborted) wake();
-    signal.addEventListener('abort', wake);
-  });
+export async function sleep(ms: number, signal: AbortSignal): Promise<void> {
+  const { promise: awake, resolve: wake } = Promise.withResolvers<void>();
+  const timer = setTimeout(wake, ms);
+  const stopListening = onAbort(signal, wake);
+  await awake;
+  clearTimeout(timer);
+  stopListening();
 }
 
 /** Runs `work` in a scope that is cancelled after `ms` milliseconds, if there is a limit. */

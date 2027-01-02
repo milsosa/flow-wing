@@ -1,6 +1,7 @@
+import { getEventListeners } from 'node:events';
 import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 import { asResult, each, flow, withUndo } from '../src/index.ts';
-import type { FlowError, FlowScope, Scope, Step, StepOptions } from '../src/index.ts';
+import type { FlowError, FlowScope, RetryOptions, Scope, Step, StepOptions } from '../src/index.ts';
 import { sleep as wait } from '../src/internal/timers.ts';
 import { boom, failure, sleep } from './helpers.ts';
 
@@ -49,8 +50,8 @@ describe('retry', () => {
       vi.restoreAllMocks();
     });
 
-    /** How long it waits before each of eleven more tries. */
-    const waits = async (retry: Omit<Extract<StepOptions['retry'], { attempts: number }>, 'attempts'>) => {
+    /** How long it waits before each other try, eleven of them unless `attempts` says otherwise. */
+    const waits = async (retry: Partial<RetryOptions>) => {
       const times: number[] = [];
       const step = () => {
         times.push(performance.now());
@@ -82,6 +83,10 @@ describe('retry', () => {
     it('always the same with a constant backoff', async () => {
       expect(new Set(await waits({ delay: 50, backoff: 'constant' }))).toEqual(new Set([50]));
       expect(new Set(await waits({ backoff: 'constant' }))).toEqual(new Set([200]));
+    });
+
+    it('not at all with a delay of 0, however often it fails', async () => {
+      expect(await waits({ delay: 0, attempts: 1100 })).toEqual(Array(1099).fill(0));
     });
 
     it('as long as your own function says', async () => {
@@ -125,11 +130,14 @@ describe('retry', () => {
   it('stops waiting when the run is cancelled, and leaves no timer or listener behind', async () => {
     const { signal } = new AbortController();
     const clear = vi.spyOn(globalThis, 'clearTimeout');
-    const [add, remove] = [vi.spyOn(signal, 'addEventListener'), vi.spyOn(signal, 'removeEventListener')];
     await wait(1, signal);
     expect(clear).toHaveBeenCalledOnce();
-    expect(remove.mock.calls).toEqual(add.mock.calls);
+    expect(getEventListeners(signal, 'abort')).toEqual([]);
     clear.mockRestore();
+
+    const cancelled = AbortSignal.abort();
+    await wait(60_000, cancelled);
+    expect(getEventListeners(cancelled, 'abort')).toEqual([]);
 
     const step = failsWithEachOf('1');
     const retry = { attempts: 2, delay: 60_000 };

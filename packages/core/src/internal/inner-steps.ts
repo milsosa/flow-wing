@@ -1,7 +1,7 @@
 import { undoErrorsOf, errorToRejectWith, addUndoErrors } from '../errors.ts';
 import type { FlowError } from '../errors.ts';
 import type { Scope } from '../types/step.ts';
-import { isCancelledWithItsFlow } from './cancel.ts';
+import { isCancelledWithItsFlow, onAbort } from './cancel.ts';
 import { hasJournal } from './journal.ts';
 import { mark, markOf, outerFlowHasEnded, workReporter } from './marks.ts';
 import { untilAborted } from './until-aborted.ts';
@@ -40,7 +40,7 @@ class InnerSteps<Context> {
   /** One for each running step, because a signal gets slow when thousands of steps listen to it. */
   private readonly controllers = new Set<AbortController>();
   private readonly scope: Scope<Context>;
-  private readonly onParentAbort = () => this.cancelAll(this.scope.signal.reason);
+  private readonly stopListening: () => void;
   /** `byItself` when its code ended, and not because it was cancelled. */
   private ended: { readonly reason: unknown; readonly byItself: boolean } | undefined;
   /** The first one after it was cancelled. */
@@ -55,8 +55,7 @@ class InnerSteps<Context> {
   constructor(scope: Scope<Context>) {
     this.scope = scope;
     this.hasEnded = () => this.ended?.byItself || (markOf(scope, outerFlowHasEnded)?.() ?? false);
-    if (scope.signal.aborted) this.onParentAbort();
-    scope.signal.addEventListener('abort', this.onParentAbort);
+    this.stopListening = onAbort(scope.signal, () => this.cancelAll(scope.signal.reason));
   }
 
   start<Out>(call: (scope: Scope<Context>) => Promise<Out>): Promise<Out> {
@@ -107,7 +106,7 @@ class InnerSteps<Context> {
 
   /** Cancels the ones that are still running, and waits until they have undone their work. */
   async cancelAndWait(reason: unknown) {
-    this.scope.signal.removeEventListener('abort', this.onParentAbort);
+    this.stopListening();
     this.cancelAll(reason, true);
     // Not for the others, because that takes a moment, and could change which flow wins a race.
     if (this.hasBranches || this.running.size > 0) await this.waitUntilEnded();
