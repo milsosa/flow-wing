@@ -15,6 +15,6 @@ export type { Flow, Journal, JournalStep, MakeFlow, MetaOption, RunOptions } fro
 export type { EachOptions, FlowDefaults, Result, RetryFunction, RetryOptions, StepOptions } from './types/options.ts';
 export type { Codec } from './with-codec.ts';
 export type { Logger } from './log-to.ts';
-export type { Hooks, StepInfo, StepReplay, StepResult, StepRetry } from './types/hooks.ts';
+export type { Hook, StepInfo, StepReplay, StepResult, StepRetry } from './types/hooks.ts';
 export type { NoPlugins, OptionsWith, Plugin, Plugins, PluginStep } from './types/plugin.ts';
 export type { FlowScope, Run, Scope, Step, Undo } from './types/step.ts';

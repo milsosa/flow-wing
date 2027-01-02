@@ -3,7 +3,7 @@ import { asResult, createFlow, each, flow, named, withUndo } from '../../src/ind
 import type {
   Flow,
   FlowError,
-  Hooks,
+  Hook,
   Journal,
   JournalStep,
   Plugin,
@@ -228,7 +228,7 @@ describe('journal', () => {
 
     it('and a flow in it that caught that does not count as done', async () => {
       const ends: [string, boolean][] = [];
-      const hooks: Hooks = { onEnd: ({ name }, { ok }) => ends.push([name, ok]) };
+      const hooks: Hook = { onEnd: ({ name }, { ok }) => ends.push([name, ok]) };
       const inner = flow('inner', (_, { run }) => run(hangs).catch(() => 'never mind'));
       const f = flow('f', (_, { run }) => run(inner));
       await failure(f(undefined, { journal: forgetful, hooks, signal: AbortSignal.timeout(5) }));
@@ -481,7 +481,7 @@ describe('journal', () => {
       const { journal, names } = memoryJournal();
       const next = vi.fn();
       const started: string[] = [];
-      const hooks: Hooks = { onStart: ({ name }) => started.push(name) };
+      const hooks: Hook = { onStart: ({ name }) => started.push(name) };
       const controller = new AbortController();
       const f = goesOn(async () => controller.abort(new Error('closed the tab')), next);
       const { message } = await failure(f(undefined, { journal, hooks, signal: controller.signal }));
@@ -725,7 +725,7 @@ describe('journal', () => {
     const { journal } = memoryJournal();
     const calls: string[] = [];
     const note: Plugin<true> = { run: (_, step) => (calls.push('plugin'), step.execute()) };
-    const hooks: Hooks = { onStart: ({ name }) => calls.push(`start ${name}`) };
+    const hooks: Hook = { onStart: ({ name }) => calls.push(`start ${name}`) };
     const step = () => calls.push('step');
     const f = createFlow({ plugins: { note } })('f', (_, { run }) => run(step, undefined, { note: true }));
     await f(undefined, { journal, hooks });
@@ -876,7 +876,7 @@ describe('journal', () => {
 
 it('the id of the run reaches steps, hooks and flows inside', async () => {
   const ids: unknown[] = [];
-  const hooks: Hooks = { onStart: ({ id }) => ids.push(id) };
+  const hooks: Hook = { onStart: ({ id }) => ids.push(id) };
   const step = (_: void, { id }: { id?: string | undefined }) => ids.push(id);
   const inner = flow('inner', (_, { run }) => run(step));
   const f = flow('f', (_, { run }) => run(inner));

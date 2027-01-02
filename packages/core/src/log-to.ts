@@ -1,6 +1,6 @@
 import { messageOf } from './errors.ts';
 import type { FlowError } from './errors.ts';
-import type { Hooks } from './types/hooks.ts';
+import type { Hook } from './types/hooks.ts';
 
 /** Anything with these two methods, such as `console` or a pino logger. */
 export interface Logger {
@@ -15,7 +15,7 @@ export interface Logger {
  * Inputs and outputs are not logged, because they may be private.
  * @example const runner = createRunner({ hooks: logTo(console) })
  */
-export function logTo(logger: Logger): Hooks {
+export function logTo(logger: Logger): Hook {
   const loggedErrors = new WeakSet<object>();
   return {
     onEnd: ({ path, signal }, result) => {
