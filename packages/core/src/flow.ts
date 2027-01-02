@@ -8,7 +8,7 @@ import { sortPlugins } from './internal/plugins.ts';
 import type { PluginList } from './internal/plugins.ts';
 import { callStep } from './internal/run-step.ts';
 import { runIdOf, startJournal, stepNameIn } from './internal/journal.ts';
-import { spareTheStack } from './internal/spare-the-stack.ts';
+import { spareTheStack } from './internal/depth.ts';
 import type { Flow, MakeFlow, MetaOption, RunOptions } from './types/flow.ts';
 import type { FlowDefaults, StepOptions } from './types/options.ts';
 import type { NoPlugins, Plugins } from './types/plugin.ts';
@@ -19,6 +19,8 @@ import type { FlowScope, Run, Scope, Step } from './types/step.ts';
  * input. Everything else in it is ordinary code, and a flow can be a step of another flow.
  *
  * Options such as `timeout` count for the flow as a whole, wherever it is called.
+ *
+ * A flow can call itself with `run`, such as for each folder in a folder. It fails when more than 1000 steps are inside each other.
  *
  * Only what is called with `run` shows in errors and hooks, is cancelled, and is undone. So put the work into steps.
  * @example

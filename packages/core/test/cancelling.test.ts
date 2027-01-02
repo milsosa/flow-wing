@@ -150,29 +150,69 @@ describe('cancelling', () => {
   });
 });
 
-describe('a flow that calls itself a thousand times, each time inside the last', () => {
-  const visitThen = (last: Step<void, unknown>, signal?: AbortSignal) => {
-    const visit: Flow<number, unknown> = flow('visit', (left: number, { run }) =>
-      left > 0 ? run(visit, left - 1) : run(last),
+describe('a flow that calls itself', () => {
+  /** Starts a flow inside itself until there are `levels` of them, and then runs `last`. */
+  const visitThen = (last: Step<void, unknown>, { levels = 1000, signal = new AbortController().signal } = {}) => {
+    const visit: Flow<number, unknown> = flow('visit', (level: number, { run }) =>
+      level < levels ? run(visit, level + 1) : run(last),
     );
-    return visit(1000, signal && { signal });
+    return visit(1, { signal });
   };
+  const hang = () => new Promise(() => {});
 
-  it('works, and fails like any other', async () => {
+  it('works a thousand times, and fails like any other', async () => {
     expect(await visitThen(() => 'done')).toBe('done');
     expect((await failure(visitThen(boom))).message).toMatch(/visit > boom: boom$/);
   });
 
-  it('is cancelled at once, down to its last step', async () => {
-    const stop = new AbortController();
-    const lastSignal = Promise.withResolvers<AbortSignal>();
-    const hang = (_: void, { signal }: Scope) => new Promise(() => lastSignal.resolve(signal));
-    const failed = failure(visitThen(hang, stop.signal));
-    const signal = await lastSignal.promise;
-    expect(signal.aborted).toBe(false);
-    stop.abort('left');
-    expect(signal.reason).toBe('left'); // without waiting
-    expect((await failed).cause).toBe('left');
+  it('fails when it does so without end, and undoes what it did', async () => {
+    const open = new Set<number>();
+    const openPage = withUndo(
+      (page: number) => open.add(page),
+      (page) => open.delete(page),
+    );
+    const visitPage: Flow<number, unknown> = flow('visitPage', async (page: number, { run }) => {
+      await run(openPage, page);
+      if (page === 500) expect(open.size).toBe(500);
+      return run(visitNext, page + 1);
+    });
+    const visitNext = flow('visitNext', (page: number, { run }) => run(visitPage, page));
+    const error = await failure(visitPage(1));
+    expect(error.cause).toEqual(
+      new RangeError('more than 1000 steps are inside each other. Does "visitPage" call itself without end?'),
+    );
+    expect([open.size, error.undoErrors]).toEqual([0, []]);
+  });
+
+  it('can still undo the deepest step with a flow', async () => {
+    const undone = vi.fn();
+    const undo = flow('undo', (_: void, { run }) => run(undone));
+    await failure(visitThen(withUndo(boom, undo)));
+    expect(undone).toHaveBeenCalledOnce();
+  });
+
+  it('is cancelled at once, down to its last step, and however deep that is, the stack stays short', async () => {
+    const stackTraceLimit = Error.stackTraceLimit;
+    Error.stackTraceLimit = Infinity;
+    /** How many functions are running inside each other when the last step hears of the cancel. */
+    const callsAtCancel = async (levels: number) => {
+      const stop = new AbortController();
+      const lastSignal = Promise.withResolvers<AbortSignal>();
+      const last = (_: void, { signal }: Scope) => (lastSignal.resolve(signal), hang());
+      const failed = failure(visitThen(last, { levels, signal: stop.signal }));
+      const signal = await lastSignal.promise;
+      let calls: number | undefined;
+      signal.addEventListener('abort', () => (calls = new Error().stack?.split('\n').length));
+      stop.abort('left');
+      expect(signal.reason).toBe('left'); // without waiting
+      expect((await failed).cause).toBe('left');
+      return calls;
+    };
+    try {
+      expect(await callsAtCancel(1000)).toBe(await callsAtCancel(10));
+    } finally {
+      Error.stackTraceLimit = stackTraceLimit;
+    }
   });
 });
 

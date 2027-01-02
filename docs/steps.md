@@ -77,6 +77,10 @@ const sendReport = flow('sendReport', async (id: string, { run }) => {
 
 An error names the whole way to the step that failed, `sendReport > loadAccount > loadOrders: no connection`.
 
+A flow can also call itself with `run`, such as for each folder in a folder. When more than 1,000 steps are inside each other, it
+fails with an error that names the flow, and undoes what it did. Without that limit, a flow that calls itself without end would fill
+the memory and end the process.
+
 ## What a step gets
 
 A step is called as `step(input, scope)`. Most steps only need the input. The scope has the rest:
