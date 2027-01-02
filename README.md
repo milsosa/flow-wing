@@ -2,12 +2,8 @@
 
 > Composable async flows for TypeScript. Retry, time out, cancel, undo and trace any step. No dependencies.
 
-Most of what an application does is a flow: load this, check that, save it, tell someone. We write it as if everything works.
-But real services are slow, fail, or stop halfway, so sooner or later a flow needs retries, time limits, a way to cancel, and
-logs. They often come late and one at a time, until the few lines that matter are hidden among the code that protects them.
-
-JavaScript gives us good building blocks for this, such as `async`/`await` and `AbortSignal`. flow-wing is a small layer on top of
-them. The happy path stays the code you read, and what protects it has a fixed place beside it:
+Most of what an application does is a flow: load this, check that, save it, tell someone. With flow-wing you write it as if
+everything works, and say beside a step what it needs when something doesn't:
 
 <!-- docs/samples/readme/set-once.ts -->
 
@@ -26,23 +22,29 @@ const runner = createRunner({ hooks: logTo(console) });
 await runner.run(sendInvoice, order);
 ```
 
-A **step** is any function, such as `loadCustomer`. A **flow** is an async function that calls its steps with `run`, and it can be
-a step of another flow. Everything else in it is ordinary code.
-
-What stays with you are the decisions that only you can make, such as how long is too long, and whether a step is safe to repeat.
-
-- **Retries, timeouts, and cancellation** set once as defaults or per step, built on `AbortSignal`.
-- **Automatic rollback (`withUndo`)**: in-process sagas that undo finished steps in reverse order on failure or cancel.
-- **Parallel steps and bounded concurrency (`each`)** with `asResult` for partial failures.
-- **Logs, OpenTelemetry, and hooks** without cluttering your flow code.
-- **Crash recovery (`journal`)** to run the same flow on Cloudflare Workflows, DBOS, or your own store.
-- **Zero dependencies**, strict TypeScript types, and works in the browser too.
+A **step** is any function, such as `loadCustomer`. A **flow** is an async function that calls its steps with `run`.
+Everything else in it is ordinary code.
 
 ```bash
 npm install flow-wing
 ```
 
-Needs Node 22.12 or later (22.18+ to run `.ts` files directly, as in [Try it](#try-it)).
+Needs Node 22.12 or later (22.18+ to run `.ts` files directly, as in [Try it](#try-it)), and works in the browser too.
+
+## The vision
+
+AI has made software cheaper to write, but the services it depends on still fail. Protecting it from those failures, and recovering
+from them, has to be a goal, not an afterthought. AI can write the code for that too, just not always with the right abstractions.
+
+- **You write the happy path.** Time limits, retries, undo and cancelling come with flow-wing, so you don't build and maintain your
+  own helpers for them. You say beside a step what it needs, and your flow becomes robust with little extra code.
+- **You extend a step without changing it.** Hooks let you log, measure and trace every step. Plugins give steps options of your own,
+  such as a cache or a lock. To carry on after a crash, plug in a journal that saves what each step did.
+- **Good abstractions compose.** In flow-wing, a step is a plain function, and a flow can be a step of another flow. Retries, time
+  limits, cancelling and undo sit beside your happy path, not inside it.
+
+What stays with you are the decisions that only you can make: how long is too long, whether a step is safe to repeat, and how to
+undo it.
 
 ## Where it fits
 
