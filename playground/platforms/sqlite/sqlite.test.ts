@@ -19,15 +19,15 @@ testPlatform(
     limits: {
       // It compares the names, as docs/saving.md says. But an undo takes a position too, and has no name there until it runs, so
       // these look like steps that the run has not done yet
-      'before a done one': 'repeats reserve, charge and never undoes reserve, charge',
-      'moved into a flow': 'repeats charge and never undoes reserve, charge',
-      'a done step renamed': 'stops',
-      'a done step removed': 'stops',
-      'order of done steps changed': 'stops',
+      'code-change.insert-before-done': 'repeats reserve, charge and never undoes reserve, charge',
+      'code-change.move-into-subflow': 'repeats charge and never undoes reserve, charge',
+      'code-change.rename-done': 'stops',
+      'code-change.remove-done': 'stops',
+      'code-change.reorder-done': 'stops',
       // It's for one server, and the app has to start a run only once
-      'started twice': /^runs .* twice$/,
-      'two apps': /^runs .* twice$/,
+      'concurrency.started-twice': { match: /^runs .* twice$/, label: 'runs twice' },
+      'concurrency.two-workers': { match: /^runs .* twice$/, label: 'runs twice' },
     },
-    skip: [/by the platform/],
+    skip: [/^cancel\.platform-api$/],
   },
 );

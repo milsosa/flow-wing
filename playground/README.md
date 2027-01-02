@@ -17,20 +17,21 @@ docker run --rm -p 5432:5432 -e POSTGRES_PASSWORD=postgres postgres:16
 ```
 
 The others bring what they need with `pnpm install`. After a change of the library, run `pnpm build:library`. `SHOW_LOGS=1`
-shows what the platform and the app write.
+shows what the platform and the app write. Set `REPORT_FILE=reports/sqlite.json` when running a platform test to save a JSON
+report, then run `pnpm report reports` to print a Markdown comparison matrix.
 
 ## What is tested
 
 The flows are in `shared/flows.ts`, and the tests in `shared/tests.ts`. The services that a flow calls live in the process of the tests.
 They kill the app in the middle of a call, and it starts again.
 
-- **Crashes:** before and after every step and every undo, with one step after the other and with two flows at once.
-- **A failed step that would work after the crash:** the run has to stay failed, because other steps were undone.
-- **Changed code:** six changes while a run is open.
-- **Two at once:** a run that is started twice, and two apps that find the same open run.
-- **Cancelling:** while the app is down, and with the platform's own way.
+- **Crash recovery & rollback:** crashes before and after every step and every undo, both sequentially (`order`) and with two flows in parallel (`trip`).
+- **Rollback stays failed if failing step recovers:** if `ship` fails and later recovers after a crash during rollback, the run stays failed and finishes undoing.
+- **In-flight code changes (replay safety):** six code edits deployed while a run is open.
+- **Concurrency & deduplication:** starting the same run ID twice concurrently, and two workers resuming the same interrupted run.
+- **Cancellation & rollback:** cancelling via `AbortSignal` while the worker is down, and via the platform's own cancel API while a step runs.
 
-A platform lists its known limits in its test file. When one of them changes, its test fails.
+A platform lists its known limits in its test file by stable test ID. When one of them changes, its test fails.
 
 ## How real it is
 

@@ -15,7 +15,9 @@
     "test:inngest": "node --test-force-exit --no-warnings platforms/inngest/inngest.test.ts",
     "test:restate": "node --test-force-exit --no-warnings platforms/restate/restate.test.ts",
     "test:cloudflare": "node --test-force-exit --no-warnings platforms/cloudflare/cloudflare.test.ts",
-    "test:aws": "node --test-force-exit --no-warnings platforms/aws/aws.test.ts"
+    "test:aws": "node --test-force-exit --no-warnings platforms/aws/aws.test.ts",
+    "test:matrix": "node --test --no-warnings shared/matrix.test.ts",
+    "report": "node --no-warnings shared/matrix.ts"
   },
   "dependencies": {
     "@aws/durable-execution-sdk-js": "^3.3.0",

@@ -71,19 +71,18 @@ testPlatform(
   {
     limits: {
       // Shipping had begun, so for AWS that step was reached. It notices only after it has run the new one
-      'not reached': 'never undoes reserve, charge',
-      'while a run is open': 'stops', // it compares the name and the place of each step
-      'trip, killed after ship': /^ends with .*Non-deterministic/,
+      'code-change.add-unreached': 'never undoes reserve, charge',
+      'code-change.': 'stops', // it compares the name and the place of each step
+      'crash.trip.after-ship': { match: /^ends with .*Non-deterministic/, label: 'non-deterministic' },
     },
     skip: [
       // The simulator has nothing for these
-      /started twice/,
-      /two apps/,
-      /by the platform/,
+      /^concurrency\.started-twice$/,
+      /^concurrency\.two-workers$/,
+      /^cancel\.platform-api$/,
       // The steps of two flows at once come back in another order after a crash, and AWS stops the run then. How it ends depends on
       // how fast each step is, so only one of these is tested
-      /^trip, killed (?!after ship)/,
-      /^trip that fails at breakfast, killed/,
+      /^crash\.trip\.(?!baseline$|after-ship$|fail-at-breakfast\.baseline$)/,
     ],
   },
 );

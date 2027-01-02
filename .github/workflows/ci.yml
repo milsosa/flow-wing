@@ -123,3 +123,30 @@ jobs:
           timeout 60 sh -c 'until docker exec postgres pg_isready -h 127.0.0.1; do sleep 1; done'
       - run: pnpm test:${{ matrix.platform }}
         working-directory: playground
+        env:
+          REPORT_FILE: reports/${{ matrix.platform }}.json
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playground-report-${{ matrix.platform }}
+          path: playground/reports/${{ matrix.platform }}.json
+          if-no-files-found: ignore
+
+  crashes-summary:
+    if: always() && !cancelled() && github.event_name == 'pull_request'
+    needs: crashes
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+      - name: Use Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - run: node --test --no-warnings playground/shared/matrix.test.ts
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: playground-report-*
+          merge-multiple: true
+          path: playground/reports
+      - run: node --no-warnings playground/shared/matrix.ts playground/reports >> "$GITHUB_STEP_SUMMARY"

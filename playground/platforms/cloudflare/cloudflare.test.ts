@@ -56,14 +56,14 @@ testPlatform(
   {
     limits: {
       // It finds a step by its name only, so it can't tell that the code has changed
-      'a done step renamed': 'repeats charge',
-      'moved into a flow': 'repeats charge',
-      'a done step removed': 'never undoes reserve',
-      'while a run is open': 'carries on',
-      'by the platform': 'never undoes reserve, charge', // it stops the run at once, so cancel with the signal
+      'code-change.rename-done': 'repeats charge',
+      'code-change.move-into-subflow': 'repeats charge',
+      'code-change.remove-done': 'never undoes reserve',
+      'code-change.': 'carries on',
+      'cancel.platform-api': 'never undoes reserve, charge', // it stops the run at once, so cancel with the signal
     },
     patience: 30_000,
     waits: 10_000,
-    skip: [/two apps/], // the platform decides which app gets a run
+    skip: [/^concurrency\.two-workers$/], // the platform decides which app gets a run
   },
 );
